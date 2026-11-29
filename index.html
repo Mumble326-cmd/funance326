@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1db86a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
      Loading it eagerly lets Google auto-trigger FedCM/One Tap popups on startup. -->
 <!-- Supabase JS — email/password login + cloud sync. Loaded async; the app works
      fully without it (signed out / offline), all sync code guards on sbInit(). -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async onload="window.sbInit&&sbInit()"></script>
 <title>Funance</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
@@ -25,7 +25,7 @@
     --ink:#eef2f0; --muted:#7c8a85; --accent:#2fd07f; --accent-2:#1a8f57; --accent-dim:#1e4634; --bad:#f0796a; --gold:#e0bd7a;
     --green-1:#1db86a; --green-2:#0e7c46;
     --display:'Fraunces',Georgia,serif; --mono:'Spline Sans Mono',monospace;
-    --c0:#2fd07f; --c1:#e0bd7a; --c2:#f0796a; --c3:#6bb8e0; --c4:#c39bd4; --c5:#d4c98f; --c6:#7fd4bd; --c7:#e09b9b;
+    --c0:#2fd07f; --c1:#e0bd7a; --c2:#f0796a; --c3:#6bb8e0; --c4:#c39bd4; --c5:#d4c98f; --c6:#7fd4bd; --c7:#e09b9b; --c8:#9bb0e0; --c9:#e0a86b; --c10:#8fd46b; --c11:#d48fbf; --c12:#6be0d4; --c13:#e0d46b; --c14:#b09be0;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
   html { -webkit-text-size-adjust:100%; }
@@ -206,6 +206,19 @@
   .cat-head .chev { font-size:10px; color:var(--muted); margin-left:4px; transition:transform .2s; }
   .cat-head .chev.open { transform:rotate(90deg); }
   .cat-items { margin:6px 0 2px 17px; display:none; }
+  .bud { height:3px; border-radius:3px; background:var(--line-soft); margin:6px 0 0 17px; overflow:hidden; }
+  .bud > div { height:100%; border-radius:3px; transition:width .4s; }
+  .bud-txt { font-size:10px; color:var(--muted); margin:3px 0 0 17px; font-variant-numeric:tabular-nums; }
+  .bud-txt.over { color:var(--bad); }
+  .cat-item .nm-tap { cursor:pointer; }
+  .cat-item .nm-tap:hover { text-decoration:underline dotted; }
+  select.recat { margin-left:6px; padding:3px 6px; font-size:11px; width:auto; }
+  .exp-search { width:100%; margin:4px 0 10px; }
+  .tag-hint { font-size:10px; color:var(--accent); min-height:13px; margin:-2px 0 4px; }
+  .delta { font-size:9px; margin-left:6px; opacity:.85; }
+  .delta.up { color:var(--bad); } .delta.down { color:var(--accent); }
+  .cat-chip .cname-tap { cursor:pointer; } .cat-chip .bud-tag { color:var(--gold); font-size:10px; margin-left:4px; }
+  details.rules summary { cursor:pointer; font-size:12px; color:var(--muted); margin-top:12px; }
   .cat-items.open { display:block; }
   .cat-item { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); padding:4px 0; border-bottom:1px solid var(--line-soft); }
   .cat-item:last-child { border-bottom:none; }
@@ -429,6 +442,7 @@
   <div class="card">
     <h2><span>Spending <span class="scope-tag">this month</span></span><span class="card-sum" id="expenseSum"></span></h2>
     <div class="hint">Rough number or real spend — they add up per category.</div>
+    <input type="search" id="expSearch" class="exp-search" placeholder="Search spending (uber, keells, &gt;5000)" oninput="setExpQuery(this.value)" aria-label="Search spending">
     <div id="expenseList"></div>
     <div class="entry-form">
       <div class="mode-toggle">
@@ -436,14 +450,15 @@
         <button id="modeRough" onclick="setSpendMode('rough')">Rough number</button>
       </div>
       <div class="line l-3">
-        <input type="text" id="expName" placeholder="What (Dinner)">
+        <input type="text" id="expName" placeholder="What (Dinner)" oninput="autoTag()" aria-label="What">
         <input type="number" id="expAmt" placeholder="Amount">
         <select id="expCur"></select>
       </div>
       <div class="line l-2">
-        <select id="expCat" onchange="toggleOtherExp(this.value)"></select>
+        <select id="expCat" onchange="catTouched=true;toggleOtherExp(this.value)" aria-label="Category"></select>
         <select id="expType"></select>
       </div>
+      <div class="tag-hint" id="tagHint"></div>
       <input type="text" id="expOtherCat" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
       <div class="line l-2">
         <input type="date" id="expDate">
@@ -484,12 +499,14 @@
   <!-- Categories -->
   <div class="card no-print">
     <h2><span>Your categories</span></h2>
-    <div class="hint">Colour the breakdown pie.</div>
+    <div class="hint">Tap a category name to set a monthly budget.</div>
     <div class="cat-chips" id="catChips"></div>
     <div class="add-form" style="grid-template-columns:1fr">
       <input type="text" id="catName" placeholder="New category (Coffee, Film)">
       <button onclick="addCat()">Add category</button>
     </div>
+    <details class="rules"><summary>Auto-tag rules you've taught Funance <span id="rulesCount"></span></summary>
+      <div id="rulesList"></div></details>
   </div>
 
   <!-- Currency -->
@@ -548,7 +565,8 @@
 const DEFAULT_CURRENCIES = ["LKR","USD","BDT","EUR","INR"];
 function curList(){ return (state && state.currencies) ? state.currencies : DEFAULT_CURRENCIES; }
 const DEFAULT_RATES = { LKR:1, USD:300, BDT:2.5, EUR:325, INR:3.6 };
-const CAT_COLORS = ['var(--c0)','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--c5)','var(--c6)','var(--c7)'];
+const CAT_COLORS = Array.from({length:15},(_,i)=>`var(--c${i})`);
+function catColor(c){ const i=state.categories.indexOf(c); return i>=0?CAT_COLORS[i%CAT_COLORS.length]:'var(--muted)'; }
 const INCOME_TYPES = ["Salary","Freelance","Bonus","Reimbursement","Other"];
 const EXPENSE_TYPES = ["One-off","Recurring","Subscription","Cash"];
 const EYE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -565,7 +583,7 @@ function thisKey(){ return keyOf(new Date()); }
 function keyFromIndex(i){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()+i); return keyOf(d); }
 function labelOf(key){ const [y,m]=key.split("-"); return new Date(y,m-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"}); }
 function shortLabel(key){ const [y,m]=key.split("-"); return new Date(y,m-1,1).toLocaleDateString("en-GB",{month:"short"}); }
-function todayISO(){ return new Date().toISOString().slice(0,10); }
+function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 
 function seed(){
   return {
@@ -602,7 +620,9 @@ function toLkr(amt,cur){ return amt*(state.rates[cur]||1); }
 function fromLkr(lkr,cur){ return lkr/(state.rates[cur]||1); }
 function fmt(lkr,cur){ const v=fromLkr(lkr,cur);
   return cur+" "+v.toLocaleString(undefined,{maximumFractionDigits:cur==="LKR"?0:2}); }
-function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+// Safe JS string literal for use inside an HTML attribute handler, e.g. onclick="f(${jsq(x)})"
+function jsq(s){ return esc(JSON.stringify(String(s))); }
 function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }
 
 let saveTimer=null;
@@ -616,6 +636,13 @@ function save(){
 function load(){
   try{ const r=localStorage.getItem("ledger_v7"); if(r) state=JSON.parse(r); }catch(e){}
   if(!state) state=seed();
+  applyDefaults();
+  ensureMonth(thisKey());
+  render();
+  applyPrivacy();
+}
+/* Fill in any keys missing from older saves or backups. Only ever ADDS keys. */
+function applyDefaults(){
   state.rates={ ...DEFAULT_RATES, ...(state.rates||{}) };
   if(!state.categories) state.categories=["Food","Transport","Shopping","Bills","Fun","Other"];
   if(!state.currencies) state.currencies=[...DEFAULT_CURRENCIES];
@@ -632,9 +659,8 @@ function load(){
   if(state.driveFileId===undefined) state.driveFileId=null;
   if(state.driveHint===undefined) state.driveHint=null;
   if(state.lastBackupTimestamp===undefined) state.lastBackupTimestamp=0;
-  ensureMonth(thisKey());
-  render();
-  applyPrivacy();
+  if(!state.rules) state.rules=[];      // learned auto-tag rules [{id,kw,cat,type}]
+  if(!state.budgets) state.budgets={};  // monthly budget per category, in LKR
 }
 
 function stepMonth(dir){ viewIndex+=dir; if(viewIndex>0) viewIndex=0; render(); }
@@ -648,12 +674,14 @@ function applyPrivacy(){
   if(btn){ btn.innerHTML=on?EYE_OFF_SVG:EYE_SVG; btn.title=on?'Show figures':'Hide figures'; }
 }
 function togglePrivacy(){ state.privacyMode=!state.privacyMode; applyPrivacy(); save(); }
+const openCats=new Set(); // category names whose blocks are expanded (survives re-render)
 function toggleCat(id){
   const items=document.getElementById('ci-'+id);
   const chev=document.getElementById('ch-'+id);
   if(!items) return;
-  items.classList.toggle('open');
-  if(chev) chev.classList.toggle('open');
+  const open=items.classList.toggle('open');
+  if(chev) chev.classList.toggle('open',open);
+  const cat=items.dataset.cat; if(cat!=null){ open?openCats.add(cat):openCats.delete(cat); }
 }
 function toggleAcct(id){
   const ex=state.acctExclude; const i=ex.indexOf(id);
@@ -662,6 +690,120 @@ function toggleAcct(id){
 }
 function toggleOtherInc(v){ document.getElementById("incOther").style.display=v==="Other"?"block":"none"; }
 function toggleOtherExp(v){ document.getElementById("expOtherCat").style.display=v==="Other"?"block":"none"; }
+
+/* ============================================================
+   Auto-tagging
+   - SEED_RULES: built-in keyword guesses (Sri Lankan merchants included).
+   - state.rules: rules learned from your corrections. Learned beats built-in.
+   - Longest matching keyword wins, so "uber eats" beats "uber".
+   - A rule is only used if its category exists in your category list.
+   ============================================================ */
+const SEED_RULES = [
+  ['uber eats','Food delivery','One-off'],['pickme food','Food delivery','One-off'],
+  ['uber','Transport','One-off'],['pickme','Transport','One-off'],['lmt','Transport','One-off'],['bus','Transport','One-off'],['train','Transport','One-off'],['tuk','Transport','One-off'],['taxi','Transport','One-off'],['fuel','Transport','One-off'],
+  ['keells','Groceries','One-off'],['cargills','Groceries','One-off'],['arpico','Groceries','One-off'],['glomark','Groceries','One-off'],['spar','Groceries','One-off'],['groceries','Groceries','One-off'],
+  ['anthropic','Subscriptions','Subscription'],['claude','Subscriptions','Subscription'],['spotify','Subscriptions','Subscription'],['google one','Subscriptions','Subscription'],['icloud','Subscriptions','Subscription'],['apple','Subscriptions','Subscription'],['netflix','Subscriptions','Subscription'],['youtube','Subscriptions','Subscription'],['telegram','Subscriptions','Subscription'],
+  ['mobitel','Phone','Recurring'],['dialog','Phone','Recurring'],['airtel','Phone','Recurring'],['hutch','Phone','Recurring'],['reload','Phone','Recurring'],['pixel payment','Phone','Recurring'],
+  ['rent','Rent','Recurring'],['seetu','Savings','Recurring'],['savings','Savings','Recurring'],['atm','Cash','Cash'],['withdrawal','Cash','Cash'],
+  ['ceb','Bills','Recurring'],['leco','Bills','Recurring'],['water bill','Bills','Recurring'],['electricity','Bills','Recurring'],['mintpay','Bills','Recurring'],
+  ['pharmacy','Health','One-off'],['hospital','Health','One-off'],['doctor','Health','One-off'],['nawaloka','Health','One-off'],['asiri','Health','One-off'],
+  ['steam','Fun','One-off'],['cinema','Fun','One-off'],['scope','Fun','One-off'],['movie','Fun','One-off'],
+  ['cafe','Food','One-off'],['coffee','Food','One-off'],['restaurant','Food','One-off'],['lunch','Food','One-off'],['dinner','Food','One-off'],['breakfast','Food','One-off'],['kottu','Food','One-off'],
+  ['flight','Travel','One-off'],['airline','Travel','One-off'],['hotel','Travel','One-off'],['visa','Travel','One-off'],['airbnb','Travel','One-off'],
+].map(([kw,cat,type])=>({kw,cat,type,seed:true}));
+let catTouched=false, suggested=null;
+function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
+function matchRule(name){
+  const n=' '+cleanName(name)+' ';
+  if(!n.trim()) return null;
+  const fits=r=>state.categories.includes(r.cat) && n.includes(' '+r.kw+' ');
+  const best=list=>list.filter(fits).sort((a,b)=>b.kw.length-a.kw.length)[0];
+  return best(state.rules||[]) || best(SEED_RULES) || null;
+}
+function autoTag(){
+  const hint=document.getElementById('tagHint');
+  if(catTouched) return;
+  const r=matchRule(document.getElementById('expName').value);
+  if(!r){ suggested=null; if(hint) hint.textContent=''; return; }
+  document.getElementById('expCat').value=r.cat; toggleOtherExp(r.cat);
+  if(r.type && EXPENSE_TYPES.includes(r.type)) document.getElementById('expType').value=r.type;
+  suggested=r.cat;
+  if(hint) hint.textContent='Auto-tagged: '+r.cat+(r.seed?'':' (learned)');
+}
+function learnRule(name,cat,type){
+  const kw=cleanName(name); if(kw.length<2) return;
+  state.rules=(state.rules||[]).filter(r=>r.kw!==kw);
+  state.rules.push({ id:id(), kw, cat, type:type||null });
+}
+function removeRule(rid){ state.rules=(state.rules||[]).filter(r=>r.id!==rid); render(); save(); }
+function drawRules(){
+  const el=document.getElementById('rulesList'); if(!el) return;
+  const rs=state.rules||[];
+  const rc=document.getElementById('rulesCount'); if(rc) rc.textContent=rs.length?'('+rs.length+')':'';
+  el.innerHTML = rs.length
+    ? rs.slice().sort((a,b)=>a.kw.localeCompare(b.kw)).map(r=>`<div class="entry-row"><span class="nm">${esc(r.kw)} <span class="meta">→ ${esc(r.cat)}</span></span><span></span><span class="x" role="button" aria-label="Remove rule" onclick="removeRule(${jsq(r.id)})">✕</span></div>`).join('')
+    : `<div class="empty">None yet. Tap any expense to change its category and Funance remembers it.</div>`;
+}
+/* Tap an expense name to re-categorise it. Every entry with the same name
+   (in every month) moves too, and the choice becomes a rule for next time. */
+function openRecat(el, rid){
+  if(el.querySelector('select')) return;
+  const e=(viewMonth().expenses||[]).find(x=>x.id===rid); if(!e) return;
+  const sel=document.createElement('select'); sel.className='recat'; sel.setAttribute('aria-label','Change category');
+  state.categories.forEach(c=>sel.add(new Option(c,c))); sel.value=e.category;
+  sel.onclick=ev=>ev.stopPropagation();
+  sel.onchange=()=>recatExpense(rid, sel.value);
+  sel.onblur=()=>setTimeout(render,150);
+  el.appendChild(sel); sel.focus();
+}
+function recatExpense(rid, cat){
+  const e=(viewMonth().expenses||[]).find(x=>x.id===rid); if(!e||!cat) return;
+  const key=cleanName(e.name);
+  Object.values(state.months).forEach(mo=>(mo.expenses||[]).forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)) x.category=cat; }));
+  learnRule(e.name, cat, e.type);
+  render(); save();
+}
+
+/* ---- Search ---- */
+let expQuery='';
+function setExpQuery(v){ expQuery=v.trim(); drawExpenses(viewMonth()); }
+function expMatches(e){
+  const q=expQuery.toLowerCase(); if(!q) return true;
+  const num=q.match(/^([<>])\s*([\d,.]+)$/);
+  if(num){ const n=parseFloat(num[2].replace(/,/g,'')); return num[1]==='>'?e.amount>n:e.amount<n; }
+  return (e.name+' '+e.category).toLowerCase().includes(q);
+}
+
+/* ---- Budgets ---- */
+function setBudget(cat){
+  const curB=state.budgets[cat];
+  const v=prompt(`Monthly budget for ${cat} in LKR (leave empty to remove):`, curB?Math.round(curB):'');
+  if(v===null) return;
+  const n=parseFloat(String(v).replace(/,/g,''));
+  if(!String(v).trim()||isNaN(n)||n<=0) delete state.budgets[cat]; else state.budgets[cat]=n;
+  render(); save();
+}
+
+/* ---- Pace: where this month is heading (current month only) ---- */
+const FIXED_CATS=['Rent','Savings','Phone','Subscriptions'];
+function isFixedExp(e){ return e.type==='Recurring'||e.type==='Subscription'||FIXED_CATS.includes(e.category); }
+function monthPace(){
+  const m=state.months[thisKey()]; if(!m) return null;
+  const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  const ex=m.expenses||[];
+  const fixed=ex.filter(isFixedExp).reduce((s,e)=>s+e.amount,0);
+  const variable=ex.filter(e=>!isFixedExp(e)).reduce((s,e)=>s+e.amount,0);
+  const earned=(m.income||[]).reduce((s,e)=>s+e.amount,0);
+  const base=Math.max(earned, state.incomeBaseline||0);
+  if(!base && !ex.length) return null;
+  const projected=fixed+variable/day*dim;
+  return { projected, end: base-projected, base, day, dim };
+}
+function catSpendTo(key, day){
+  const out={}; ((state.months[key]||{}).expenses||[]).forEach(e=>{
+    if(day==null || new Date(e.date).getDate()<=day) out[e.category]=(out[e.category]||0)+e.amount; });
+  return out;
+}
 
 /* Mutations — per-month */
 function setSpendMode(m){ spendMode=m;
@@ -688,6 +830,8 @@ function addExpense(){
     if(a){ acctDeduct=fromLkr(lkr, a.cur||"LKR"); a.amount=+(a.amount-acctDeduct).toFixed(2); } }
   const mk=keyOf(d); ensureMonth(mk);
   state.months[mk].expenses.push({ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString(), acctId:acctId||null, acctDeduct });
+  if(nameRaw && catTouched && cat!==suggested) learnRule(nameRaw, cat, type);
+  catTouched=false; suggested=null; const th=document.getElementById('tagHint'); if(th) th.textContent='';
   document.getElementById("expName").value=""; document.getElementById("expAmt").value="";
   document.getElementById("expOtherCat").value=""; document.getElementById("expOtherCat").style.display="none";
   render(); save();
@@ -736,7 +880,7 @@ function addGoal(){
   document.getElementById("goalName").value=""; document.getElementById("goalAmt").value="";
   render(); save();
 }
-function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=parseFloat(val)||0; render(); save(); } }
+function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=toLkr(parseFloat(val)||0,state.viewCur); render(); save(); } }
 
 /* removal — month-scoped or continuous */
 function removeMonth(field,rid){ const m=viewMonth();
@@ -810,11 +954,11 @@ function render(){
   ["liqCur","expCur","goalCur","incCur"].forEach(idd=>fillSelect(document.getElementById(idd),curList(),"LKR"));
   const ea=document.getElementById("expAcct");
   if(ea){ const prev=ea.value;
-    ea.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("");
+    ea.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ea.value=prev; }
   const ia=document.getElementById("incAcct");
   if(ia){ const prev=ia.value;
-    ia.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join("");
+    ia.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ia.value=prev; }
   fillSelect(document.getElementById("expType"),EXPENSE_TYPES);
   const ecEl=document.getElementById("expCat"); const prevCat=ecEl?ecEl.value:null;
@@ -831,20 +975,21 @@ function render(){
   // rates editor
   document.getElementById("ratesBox").innerHTML =
     curList().filter(c=>c!=="LKR").map(c=>`
-      <div class="rate-item"><span>1 ${c} =</span>
-        <input type="number" value="${(state.rates[c]||0).toFixed(2)}" onchange="setRate('${c}', this.value)">
-        <span class="x" onclick="removeCurrency('${c}')">✕</span></div>`).join("")
+      <div class="rate-item"><span>1 ${esc(c)} =</span>
+        <input type="number" value="${(state.rates[c]||0).toFixed(2)}" onchange="setRate(${jsq(c)}, this.value)">
+        <span class="x" onclick="removeCurrency(${jsq(c)})">✕</span></div>`).join("")
     +`<div class="rate-add"><input id="newCurCode" placeholder="AED" maxlength="4"><input id="newCurRate" type="number" placeholder="LKR per 1"><button onclick="addCurrency()">Add</button></div>`
     +`<div class="rate-status">LKR is the base. Rate = LKR per 1 unit. Add any currency you like.</div>`;
 
   // categories
   document.getElementById("catChips").innerHTML = state.categories.map((c,i)=>`
-    <span class="cat-chip"><span class="dot" style="background:${CAT_COLORS[i%8]}"></span>${esc(c)}
-      <span class="rm" onclick="removeCat('${esc(c)}')">✕</span></span>`).join("")||`<span class="empty">No categories.</span>`;
+    <span class="cat-chip"><span class="dot" style="background:${CAT_COLORS[i%CAT_COLORS.length]}"></span><span class="cname-tap" role="button" onclick="setBudget(${jsq(c)})">${esc(c)}${state.budgets[c]?`<span class="bud-tag">${Math.round(state.budgets[c]/1000)}k/mo</span>`:''}</span>
+      <span class="rm" onclick="removeCat(${jsq(c)})">✕</span></span>`).join("")||`<span class="empty">No categories.</span>`;
 
   // per-month lists
   drawIncome(m);
   drawExpenses(m);
+  drawRules();
 
   // continuous
   drawAccounts(); drawGoals();
@@ -858,7 +1003,7 @@ function render(){
   const lb=document.getElementById("leftBig");
   lb.textContent=fmt(cash,cur); lb.classList.toggle("negative",cash<0);
   document.getElementById("leftBreak").innerHTML = state.liquids.length
-    ? state.liquids.map(a=>`<button class="acct-chip${excl.has(a.id)?" off":""}" onclick="toggleAcct('${a.id}')">${esc(a.name)}</button>`).join("")
+    ? state.liquids.map(a=>`<button class="acct-chip${excl.has(a.id)?" off":""}" onclick="toggleAcct(${jsq(a.id)})">${esc(a.name)}</button>`).join("")
     : `add an account below to begin`;
   fillSelect(document.getElementById("baselineCurPick"), curList(), state.baselineCur);
   const bi=document.getElementById("baselineInput");
@@ -882,10 +1027,15 @@ function render(){
       { max:14, cls:"sick",     msg:"It's been a while… anything to account for?" },
       { max:Infinity, cls:"cold", msg:"Come back… I'll be here when you're ready." },
     ];
-    const mood=MOODS.find(m=>days<=m.max)||MOODS[MOODS.length-1];
+    let mi=MOODS.findIndex(m=>days<=m.max); if(mi<0) mi=MOODS.length-1;
+    const pace=monthPace(); let hot=false;
+    if(pace && pace.end<0 && mi<3){ mi=Math.min(mi+1,3); hot=true; }
+    const mood=MOODS[mi];
+    const img=document.getElementById('mascotImg');
+    if(img){ const src=`funance_0${mi+1}_${mood.cls}.png`; if(!img.src.endsWith(src)) img.src=src; }
     const hc=document.getElementById("heroCard");
     if(hc){ hc.className=hc.className.replace(/\bmood-\w+/g,"").trim()+" mood-"+mood.cls; }
-    const mm=document.getElementById("moodMsg"); if(mm) mm.textContent=mood.msg;
+    const mm=document.getElementById("moodMsg"); if(mm) mm.textContent=hot?"We're running hot this month… easy does it?":mood.msg;
     const lu=document.getElementById("lastUpd");
     if(lu) lu.textContent=latest?(days===0?"logged today":days===1?"logged yesterday":"logged "+days+" days ago"):"nothing logged yet";
   }
@@ -928,7 +1078,7 @@ function drawMonthEntries(elId,arr,field,dir){
     const meta=bits.length?`<span class="meta">${bits.join(" · ")}</span>`:"";
     return `<div class="entry-row"><span class="nm">${esc(i.name)} ${meta}</span>
       <span class="${cls}">${pre}${fmt(lkr,state.viewCur)}</span>
-      <span class="x" onclick="removeMonth('${field}','${i.id}')">✕</span></div>`;
+      <span class="x" onclick="removeMonth(${jsq(field)},${jsq(i.id)})">✕</span></div>`;
   }).join("");
 }
 
@@ -944,40 +1094,46 @@ function drawIncome(m){
     const meta=`<span class="meta">${bits.join(" · ")}</span>`;
     return `<div class="entry-row"><span class="nm">${esc(e.name)} ${meta}</span>
       <span class="amt in">+${fmt(e.amount,cur)}</span>
-      <span class="x" onclick="removeMonth('income','${e.id}')">✕</span></div>`;
+      <span class="x" onclick="removeMonth('income',${jsq(e.id)})">✕</span></div>`;
   }).join("");
 }
 
 function drawExpenses(m){
   const el=document.getElementById("expenseList"); const cur=state.viewCur;
-  const exps=m.expenses||[];
-  document.getElementById("expenseSum").textContent = exps.length?fmt(exps.reduce((s,e)=>s+e.amount,0),cur):"";
-  if(!exps.length){ el.innerHTML=`<div class="empty">Nothing logged this month yet.</div>`; return; }
+  const all=m.expenses||[];
+  const exps=expQuery?all.filter(expMatches):all;
+  const sumTxt=fmt(exps.reduce((s,e)=>s+e.amount,0),cur);
+  document.getElementById("expenseSum").textContent = !all.length?"":(expQuery?`${exps.length} of ${all.length} · ${sumTxt}`:sumTxt);
+  if(!all.length){ el.innerHTML=`<div class="empty">Nothing logged this month yet.</div>`; return; }
+  if(!exps.length){ el.innerHTML=`<div class="empty">No matches for “${esc(expQuery)}”.</div>`; return; }
+  const catTotal={}; all.forEach(e=>{ catTotal[e.category]=(catTotal[e.category]||0)+e.amount; });
   const groups={}; exps.forEach(e=>{ (groups[e.category]=groups[e.category]||[]).push(e); });
   const ordered=Object.keys(groups).sort((a,b)=>
     groups[b].reduce((s,e)=>s+e.amount,0)-groups[a].reduce((s,e)=>s+e.amount,0));
-  el.innerHTML=ordered.map(cat=>{
+  el.innerHTML=ordered.map((cat,idx)=>{
     const items=groups[cat]; const tot=items.reduce((s,e)=>s+e.amount,0);
-    const ci=state.categories.indexOf(cat); const color=ci>=0?CAT_COLORS[ci%8]:'var(--muted)';
-    const cid=btoa(cat).replace(/[^a-z0-9]/gi,'');
+    const color=catColor(cat);
+    const cid='c'+idx; const isOpen=openCats.has(cat)||!!expQuery;
+    const bud=state.budgets[cat], bt=catTotal[cat]||0, bp=bud?Math.min(100,bt/bud*100):0;
+    const budHtml=bud&&!expQuery?`<div class="bud"><div style="width:${bp}%;background:${bt>bud?'var(--bad)':bt>bud*0.85?'var(--gold)':'var(--accent)'}"></div></div><div class="bud-txt${bt>bud?' over':''}">${fmt(bt,cur)} of ${fmt(bud,cur)} budget${bt>bud?' · over by '+fmt(bt-bud,cur):' · '+fmt(bud-bt,cur)+' left'}</div>`:'';
     const count=items.length;
     const rows=items.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(e=>{
       const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
       const label=e.rough?`<span class="rough">~</span> ${esc(e.name)||'rough estimate'}`:esc(e.name);
-      return `<div class="cat-item"><span>${label} <span style="color:var(--muted);font-size:10px">${day}</span></span>
-        <span class="ci-amt">${fmt(e.amount,cur)}<span class="x" onclick="removeMonth('expenses','${e.id}')">✕</span></span></div>`;
+      return `<div class="cat-item"><span class="nm-tap" title="Tap to change category" onclick="openRecat(this,${jsq(e.id)})">${label} <span style="color:var(--muted);font-size:10px">${day}</span></span>
+        <span class="ci-amt">${fmt(e.amount,cur)}<span class="x" onclick="removeMonth('expenses',${jsq(e.id)})">✕</span></span></div>`;
     }).join("");
     return `<div class="cat-block">
-      <div class="cat-head" onclick="toggleCat('${cid}')"><div class="left">
+      <div class="cat-head" onclick="toggleCat(${jsq(cid)})"><div class="left">
         <span class="dot" style="background:${color}"></span>
         <span class="cname">${esc(cat)}</span>
         <span style="font-size:10px;color:var(--muted)">${count} item${count>1?'s':''}</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
         <span class="ctot">−${fmt(tot,cur)}</span>
-        <span class="chev" id="ch-${cid}">▶</span>
-      </div></div>
-      <div class="cat-items" id="ci-${cid}">${rows}</div></div>`;
+        <span class="chev${isOpen?" open":""}" id="ch-${cid}">▶</span>
+      </div></div>${budHtml}
+      <div class="cat-items${isOpen?" open":""}" id="ci-${cid}" data-cat="${esc(cat)}">${rows}</div></div>`;
   }).join("");
 }
 
@@ -986,10 +1142,10 @@ function drawAccounts(){
   if(!state.liquids.length){ el.innerHTML=`<div class="empty">No accounts.</div>`; return; }
   el.innerHTML=state.liquids.map(a=>`
     <div class="acct-row">
-      <input class="acct-name" value="${esc(a.name)}" onchange="setAcctName('${a.id}', this.value)">
-      <input class="acct-amt" type="number" value="${a.amount}" onchange="setAcctAmt('${a.id}', this.value)">
-      <select onchange="setAcctCur('${a.id}', this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${c}</option>`).join("")}</select>
-      <span class="x" onclick="remove('liquids','${a.id}')">✕</span>
+      <input class="acct-name" value="${esc(a.name)}" onchange="setAcctName(${jsq(a.id)}, this.value)">
+      <input class="acct-amt" type="number" value="${Number(a.amount)||0}" onchange="setAcctAmt(${jsq(a.id)}, this.value)">
+      <select onchange="setAcctCur(${jsq(a.id)}, this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${esc(c)}</option>`).join("")}</select>
+      <span class="x" onclick="remove('liquids',${jsq(a.id)})">✕</span>
     </div>`).join("");
 }
 
@@ -1000,11 +1156,11 @@ function drawGoals(){
     const saved=g.saved||0; const pct=g.target>0?Math.min(100,(saved/g.target)*100):0;
     return `<div class="goal"><div class="goal-top"><span class="goal-nm">${esc(g.name)}</span>
       <span class="goal-fig"><b>${fmt(saved,cur)}</b> / ${fmt(g.target,cur)}
-        <span class="x" onclick="remove('goals','${g.id}')">✕</span></span></div>
+        <span class="x" onclick="remove('goals',${jsq(g.id)})">✕</span></span></div>
       <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>
       <div class="pct">${pct.toFixed(0)}% there</div>
       <div class="goal-edit"><label>Saved</label>
-        <input type="number" value="${saved}" onchange="setGoalSaved('${g.id}', this.value)"></div></div>`;
+        <input type="number" value="${+fromLkr(saved,cur).toFixed(cur==="LKR"?0:2)}" onchange="setGoalSaved(${jsq(g.id)}, this.value)"></div></div>`;
   }).join("");
 }
 
@@ -1052,7 +1208,7 @@ function drawPie(){
   const total=entries.reduce((s,[,v])=>s+v,0); const cx=100,cy=100,r=80; let ang=-Math.PI/2,paths="",legend="";
   entries.forEach(([cat,v])=>{ const frac=v/total,a2=ang+frac*Math.PI*2;
     const x1=cx+r*Math.cos(ang),y1=cy+r*Math.sin(ang),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
-    const large=frac>0.5?1:0; const ci=state.categories.indexOf(cat); const color=CAT_COLORS[(ci>=0?ci:0)%8];
+    const large=frac>0.5?1:0; const color=catColor(cat);
     paths+=`<path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large} 1 ${x2},${y2} Z" fill="${color}" stroke="var(--bg)" stroke-width="2"/>`;
     legend+=`<div class="legend-item"><span class="sw" style="background:${color}"></span>${esc(cat)}<span style="color:var(--ink);margin-left:4px">${(frac*100).toFixed(0)}%</span></div>`; ang=a2; });
   view.innerHTML=`<svg viewBox="0 0 200 200" width="100%" style="max-height:220px">${paths}
@@ -1081,6 +1237,10 @@ function drawHeroBreak(){
   const byCat={};
   (m.expenses||[]).forEach(e=>{ byCat[e.category]=(byCat[e.category]||0)+e.amount; });
   const topCats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const isNow=viewIndex===0, pace=isNow?monthPace():null;
+  const prev=catSpendTo(keyFromIndex(viewIndex-1), isNow?new Date().getDate():null);
+  const delta=(c,v)=>{ const p=prev[c]; if(!p) return ''; const d=Math.round((v-p)/p*100); if(!d) return '';
+    return `<span class="delta ${d>0?'up':'down'}">${d>0?'↑':'↓'}${Math.abs(d)}%</span>`; };
   const el=document.getElementById('heroBreakContent');
   const tEl=document.getElementById('heroBreakTitle');
   if(tEl) tEl.textContent=labelOf(vk);
@@ -1089,9 +1249,10 @@ function drawHeroBreak(){
     <div class="hb-row"><span>Income</span><span class="hb-val hb-in">${earned?fmt(earned,cur):"—"}</span></div>
     <div class="hb-row"><span>Spending</span><span class="hb-val hb-out">${spent?fmt(spent,cur):"—"}</span></div>
     <div class="hb-row hb-net"><span>Net</span><span class="hb-val ${net>=0?"hb-in":"hb-out"}">${net>=0?"+":"−"}${fmt(Math.abs(net),cur)}</span></div>
+    ${pace?`<div class="hb-row"><span>At this pace, month ends</span><span class="hb-val ${pace.end>=0?"hb-in":"hb-out"}">${pace.end>=0?"+":"−"}${fmt(Math.abs(pace.end),cur)}</span></div>`:""}
     ${topCats.length?`<div class="hb-cats">`+topCats.map(([c,v])=>{
-      const ci=state.categories.indexOf(c); const color=CAT_COLORS[ci>=0?ci%8:0];
-      return `<div class="hb-cat-row"><span class="hb-cat-dot" style="background:${color}"></span><span>${esc(c)}</span><span class="hb-val">${fmt(v,cur)}</span></div>`;
+      const color=catColor(c);
+      return `<div class="hb-cat-row"><span class="hb-cat-dot" style="background:${color}"></span><span>${esc(c)}${delta(c,v)}</span><span class="hb-val">${fmt(v,cur)}</span></div>`;
     }).join("")+`</div>`:""}`;
 }
 
@@ -1127,16 +1288,7 @@ function importJSON(){
         if(!data||typeof data!=="object"||!data.months) throw new Error("Not a valid Funance backup");
         if(!confirm("Replace ALL your current data with this backup?")) return;
         state=data;
-        state.rates={ ...DEFAULT_RATES, ...(state.rates||{}) };
-        if(!state.categories) state.categories=["Food","Transport","Shopping","Bills","Fun","Other"];
-        if(!state.currencies) state.currencies=[...DEFAULT_CURRENCIES];
-        state.currencies.forEach(c=>{ if(state.rates[c]==null) state.rates[c]=1; });
-        if(!state.months) state.months={};
-        if(!state.liquids) state.liquids=[];
-        if(!state.goals) state.goals=[];
-        if(state.incomeBaseline===undefined) state.incomeBaseline=0;
-        if(!state.baselineCur) state.baselineCur="LKR";
-        if(state.privacyMode===undefined) state.privacyMode=false;
+        applyDefaults();
         ensureMonth(thisKey()); viewIndex=0; render(); save(); applyPrivacy();
       }catch(err){ alert("Import failed: "+err.message); }
     };
@@ -1147,7 +1299,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261129060711';
+const BUILD = 'funance-20261129063836';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -1428,6 +1580,10 @@ function sbInit(){
   sb.auth.onAuthStateChange((event, session)=>{
     const before = sbUser && sbUser.id;
     sbUser = session ? session.user : null;
+    if((sbUser && sbUser.id) !== before){
+      syncBlocked = false;
+      const box=document.getElementById('syncChoice'); if(box) box.style.display='none';
+    }
     renderSyncUI();
     // Don't call Supabase inside this callback (it can deadlock): defer it.
     if(sbUser && sbUser.id !== before) setTimeout(syncNow, 0);
@@ -1441,9 +1597,24 @@ async function fetchCloud(){
   return data; // null when this account has no row yet
 }
 
-async function pushNow(){
-  if(!sb || !sbUser || syncBlocked) return;
+/* Push local state up. Refuses (and asks) if the cloud copy changed since this
+   device last synced, so a stale device can never silently overwrite newer data.
+   force=true is only used after the user explicitly chose "upload this device". */
+async function pushNow(force){
+  if(!sb || !sbUser || (syncBlocked && !force)) return;
   clearTimeout(pushTimer);
+  const meta = syncMeta();
+  if(!force){
+    try{
+      const cloud = await fetchCloud();
+      const cloudHas = !!(cloud && cloud.data && Object.keys(cloud.data).length);
+      if(cloudHas && meta.userId !== sbUser.id){ askWhichCopy(cloud); return; }
+      if(cloudHas && meta.lastSyncedAt && Math.abs(ts(cloud.updated_at) - ts(meta.lastSyncedAt)) > 1){
+        askWhichCopy(cloud, 'Your account was updated on another device since this one last synced. Which copy should we keep?');
+        return;
+      }
+    }catch(e){ syncMsg('Sync failed: '+e.message); return; }
+  }
   const updated_at = new Date().toISOString();
   const { error } = await sb.from('ledgers').upsert({ user_id: sbUser.id, data: cloudPayload(), updated_at });
   if(error){ syncMsg('Sync failed: '+error.message); return; }
@@ -1451,16 +1622,19 @@ async function pushNow(){
   renderSyncUI();
 }
 
-/* Called from save(): wait 2s after the last change, then push once. */
+/* Called from save(): mark unsent edits (even while signed out or offline, so they
+   are never lost), then push 2s after the last change if we can. */
 function queuePush(){
-  if(!sbUser || pulling || syncBlocked) return;
-  setSyncMeta({ dirty:true });
+  if(pulling) return;
+  if(syncMeta().userId) setSyncMeta({ dirty:true });
+  if(!sbUser || syncBlocked) return;
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(pushNow, 2000);
+  pushTimer = setTimeout(()=>pushNow(), 2000);
 }
 
 /* Replace local data with the cloud copy, keeping this device's own settings. */
 function applyCloud(row){
+  clearTimeout(pushTimer);
   pulling = true;
   const keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
   localStorage.setItem('ledger_v7', JSON.stringify({ ...row.data, ...keep }));
@@ -1476,15 +1650,17 @@ function applyCloud(row){
 async function syncNow(){
   if(!sb || !sbUser || syncBlocked || !navigator.onLine) return;
   try{
-    const meta  = syncMeta();
     const cloud = await fetchCloud();
+    const meta  = syncMeta();          // read AFTER the fetch: edits made meanwhile count
     const cloudHas = !!(cloud && cloud.data && Object.keys(cloud.data).length);
     if(meta.userId === sbUser.id){
       // This device has synced with this account before.
-      if(meta.dirty) await pushNow();                                   // unsent local edits go up
-      else if(cloudHas && ts(cloud.updated_at) > ts(meta.lastSyncedAt)) applyCloud(cloud); // newer elsewhere
+      if(meta.dirty) await pushNow();                     // unsent local edits (pushNow checks for conflicts)
+      else if(cloudHas && Math.abs(ts(cloud.updated_at) - ts(meta.lastSyncedAt)) > 1) applyCloud(cloud); // changed elsewhere
+    } else if(meta.userId && hasLocalData()){
+      askWhichCopy(cloud);         // this device holds ANOTHER account's data: never auto-upload it
     } else if(!cloudHas){
-      await pushNow();             // first device on this account: upload what's here
+      await pushNow(true);         // first device on this account: upload what's here
       syncMsg('Your data is now backed up to your account.');
     } else if(!hasLocalData()){
       applyCloud(cloud);           // new device with nothing on it: pull
@@ -1496,16 +1672,26 @@ async function syncNow(){
   renderSyncUI();
 }
 
-function askWhichCopy(cloud){
+function askWhichCopy(cloud, msg){
   syncBlocked = true;
+  clearTimeout(pushTimer);
+  const has = !!(cloud && cloud.data && Object.keys(cloud.data).length);
   const box = document.getElementById('syncChoice');
   box.style.display = '';
-  syncMsg('This device and your account both have data. Which copy should we keep?');
-  document.getElementById('syncUseCloud').onclick = ()=>{
-    box.style.display='none'; syncBlocked=false; applyCloud(cloud); syncMsg('Loaded your account data.');
+  const useCloud = document.getElementById('syncUseCloud');
+  useCloud.textContent = has ? "Use my account's data" : 'Start this account empty';
+  syncMsg(msg || (has ? 'This device and your account both have data. Which copy should we keep?'
+                      : 'This device has data from a different account. Upload it here, or start this account empty?'));
+  useCloud.onclick = async ()=>{
+    box.style.display='none'; syncBlocked=false;
+    if(has){ applyCloud(cloud); syncMsg('Loaded your account data.'); }
+    else{
+      localStorage.setItem('ledger_v7', JSON.stringify(seed())); state=null; viewIndex=0; load(); renderDriveUI();
+      await pushNow(true); syncMsg('Started fresh for this account.');
+    }
   };
   document.getElementById('syncUseLocal').onclick = async ()=>{
-    box.style.display='none'; syncBlocked=false; await pushNow(); syncMsg("Uploaded this device's data.");
+    box.style.display='none'; syncBlocked=false; await pushNow(true); syncMsg("Uploaded this device's data.");
   };
 }
 
@@ -1556,7 +1742,7 @@ function renderSyncUI(){
   }
 }
 
-function whenSbReady(tries=25){
+function whenSbReady(tries=100){
   if(sbInit()) return;
   if(tries<=0) return;
   setTimeout(()=>whenSbReady(tries-1), 300);
@@ -1567,6 +1753,9 @@ document.addEventListener('visibilitychange', ()=>{
   else if(syncMeta().dirty) pushNow();   // leaving the app: flush pending edits
 });
 window.addEventListener('online', ()=>{ if(sbUser) syncNow(); });
+window.addEventListener('storage', e=>{
+  if(e.key==='ledger_v7' && e.newValue){ state=null; load(); renderDriveUI(); renderSyncUI(); }
+});
 
 load();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.

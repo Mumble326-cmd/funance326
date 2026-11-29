@@ -1,13 +1,19 @@
 /* Funance service worker — offline support.
    Cache version is bumped automatically by .githooks/pre-commit on every commit. */
-const CACHE = 'funance-20261129060711';
+const CACHE = 'funance-20261129063836';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './digi-funance-clean.png'
+  './digi-funance-clean.png',
+  './funance_01_thriving.png',
+  './funance_02_content.png',
+  './funance_03_sleepy.png',
+  './funance_04_sad.png',
+  './funance_05_sick.png',
+  './funance_06_cold.png'
 ];
 
 self.addEventListener('install', e => {
