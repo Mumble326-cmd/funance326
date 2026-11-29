@@ -340,7 +340,47 @@
     }
   }
 
+  /* Pages + bottom tab bar */
+  .page[hidden] { display:none !important; }
+  .tabbar { position:fixed; left:0; right:0; bottom:0; z-index:50; display:flex; justify-content:center;
+    background:rgba(10,14,12,0.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--line-soft); padding:6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .tabbar .tabs { display:flex; gap:4px; width:100%; max-width:520px; }
+  .tabbar button { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; background:none; border:none;
+    color:var(--muted); font-family:var(--mono); font-size:10px; letter-spacing:.5px; padding:6px 0; border-radius:12px; cursor:pointer; }
+  .tabbar button svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .tabbar button.on { color:var(--accent); background:rgba(47,208,127,0.08); }
+  .fab { position:fixed; right:18px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:51; width:56px; height:56px; border-radius:50%;
+    border:none; background:var(--accent); color:#06281a; font-size:28px; line-height:1; cursor:pointer;
+    box-shadow:0 6px 20px rgba(47,208,127,0.35); display:flex; align-items:center; justify-content:center; }
+  .fab[hidden] { display:none; }
+  .page-title { font-family:var(--display); font-size:20px; font-weight:600; margin:4px 2px 12px; }
+  /* Month insights */
+  .ins h3 { font-family:var(--mono); font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:14px 0 6px; font-weight:500; }
+  .ins ul { list-style:none; }
+  .ins li { padding:7px 0; border-bottom:1px solid var(--line-soft); font-size:13px; line-height:1.45; }
+  .ins li:last-child { border-bottom:none; }
+  .ins b.good { color:var(--accent); font-weight:500; } .ins b.bad { color:var(--bad); font-weight:500; }
+  .ins .meta { color:var(--muted); font-size:11px; }
+  .ins-bar { height:8px; border-radius:6px; background:var(--accent-dim); overflow:hidden; }
+  .ins-bar > div { height:100%; background:var(--gold); border-radius:6px; }
+  .ins-split-txt { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:5px; }
+  .ins-split-txt span:first-child { color:var(--gold); }
+  /* Fixed costs */
+  .fx-sum { font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.6; }
+  .fx-sum b { color:var(--ink); font-weight:500; }
+  .fx-row { display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
+  .fx-row:last-child { border-bottom:none; }
+  .fx-row .sub { display:block; font-size:10px; color:var(--muted); }
+  .fx-row .amt { font-variant-numeric:tabular-nums; }
+  .fx-pill { font-size:10px; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+  .fx-pill.paid { background:rgba(47,208,127,0.14); color:var(--accent); }
+  .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
+  body.privacy-on .fx-row .amt, body.privacy-on .fx-sum b, body.privacy-on .ins b { filter:blur(6px); }
+
   @media print {
+    .tabbar, .fab { display:none !important; }
+    .page[hidden] { display:block !important; }
     body { background:#fff; color:#111; max-width:none; padding:0; }
     .no-print, .add-form, .entry-form, .mode-toggle, .footer-actions, .rates, .cur-pick, .x, .savestate, .chart-tabs, .sub-toggle, .monthnav button { display:none !important; }
     .card, .hero, .undertop .mini { border:1px solid #ccc; background:#fff; box-shadow:none; page-break-inside:avoid; }
@@ -361,12 +401,13 @@
   </header>
 
   <!-- Month navigator -->
-  <div class="monthnav">
+  <div class="monthnav" id="monthNav">
     <button onclick="stepMonth(-1)">‹</button>
     <div class="mlabel"><span id="mLabel">—</span><span class="tag" id="mTag"></span></div>
     <button id="nextBtn" onclick="stepMonth(1)">›</button>
   </div>
 
+  <section class="page" id="page-home">
   <!-- Hero: total cash now (swipeable — slide 0: balance+mascot, slide 1: monthly breakdown) -->
   <div class="hero" id="heroCard">
     <div class="hero-track" id="heroTrack">
@@ -427,6 +468,14 @@
     <div class="chart-view" id="chartView"></div>
   </div>
 
+  <!-- Month insights -->
+  <div class="card ins">
+    <h2><span>Month insights <span class="scope-tag" id="insScope">this month</span></span></h2>
+    <div id="monthInsights"></div>
+  </div>
+  </section>
+
+  <section class="page" id="page-spend" hidden>
   <div class="two-col-grid">
 
   <!-- Income (per month) -->
@@ -491,6 +540,17 @@
   </div>
 
   </div><!-- /two-col-grid -->
+  </section>
+
+  <section class="page" id="page-money" hidden>
+  <div class="page-title">Money</div>
+  <!-- Fixed costs -->
+  <div class="card">
+    <h2><span>Fixed costs <span class="scope-tag">this month</span></span><span class="card-sum" id="fixedSum"></span></h2>
+    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) over the last 3 months.</div>
+    <div class="fx-sum" id="fixedSummary"></div>
+    <div id="fixedList"></div>
+  </div>
 
   <!-- Accounts (continuous) -->
   <div class="card">
@@ -581,6 +641,15 @@
     <button class="reset" onclick="resetAll()">Reset everything</button>
   </div>
 
+  </section>
+
+  <button class="fab" id="fab" onclick="quickAdd()" aria-label="Add expense">+</button>
+  <nav class="tabbar" aria-label="Sections"><div class="tabs">
+    <button id="tab-home" onclick="showPage('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button id="tab-spend" onclick="showPage('spend')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Spending</button>
+    <button id="tab-money" onclick="showPage('money')"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Money</button>
+  </div></nav>
+
   <div id="buildStamp" style="text-align:center;font-size:10px;color:var(--muted);opacity:0.6;margin-top:14px;letter-spacing:0.5px;"></div>
 
 <script>
@@ -665,6 +734,7 @@ function load(){
 }
 /* Fill in any keys missing from older saves or backups. Only ever ADDS keys. */
 function applyDefaults(){
+  if(!state.viewCur) state.viewCur='LKR';
   state.rates={ ...DEFAULT_RATES, ...(state.rates||{}) };
   if(!state.categories) state.categories=["Food","Transport","Shopping","Bills","Fun","Other"];
   if(!state.currencies) state.currencies=[...DEFAULT_CURRENCIES];
@@ -908,6 +978,105 @@ function impCommit(){
   render(); save();
   document.getElementById('impPreview').innerHTML=''; impRows=[];
   impMsg(`Added ${ne} expenses and ${ni} income entries. Your account balance was not changed.`);
+}
+
+/* ============================================================
+   Pages: Home / Spending / Money, switched by the bottom tab bar.
+   The current page is kept in the URL hash (#spend) so refresh keeps it.
+   ============================================================ */
+const PAGES=['home','spend','money'];
+function showPage(p){
+  if(!PAGES.includes(p)) p='home';
+  PAGES.forEach(x=>{
+    const sec=document.getElementById('page-'+x); if(sec) sec.hidden=(x!==p);
+    const t=document.getElementById('tab-'+x); if(t){ t.classList.toggle('on',x===p); t.setAttribute('aria-current',x===p?'page':'false'); }
+  });
+  const mn=document.getElementById('monthNav'); if(mn) mn.hidden=(p==='money');
+  const fab=document.getElementById('fab'); if(fab) fab.hidden=(p==='money');
+  try{ sessionStorage.setItem('funance_page',p); }catch(e){}
+  if(location.hash!=='#'+p){ try{ history.replaceState(null,'','#'+p); }catch(e){} }
+  if(window.scrollTo) try{ window.scrollTo(0,0); }catch(e){}
+}
+function quickAdd(){
+  showPage('spend');
+  setTimeout(()=>{ const n=document.getElementById('expName'); if(n){ if(n.scrollIntoView) n.scrollIntoView({block:'center'}); n.focus(); } },60);
+}
+
+/* ============================================================
+   Month insights: plain maths over your own entries, nothing sent anywhere.
+   - change vs last month (to the same day, for the current month)
+   - "worth trimming": categories heading above your 3-month average or budget
+   - big one-offs, and the fixed vs flexible split
+   ============================================================ */
+function drawMonthInsights(){
+  const el=document.getElementById('monthInsights'); if(!el) return;
+  const cur=state.viewCur, vk=viewKey(), isNow=viewIndex===0;
+  const sc=document.getElementById('insScope'); if(sc) sc.textContent=isNow?'this month':shortLabel(vk);
+  const ex=((state.months[vk]||{}).expenses)||[];
+  if(!ex.length){ el.innerHTML='<div class="empty">Log a few expenses and your insights show up here.</div>'; return; }
+  const day=isNow?new Date().getDate():null;
+  const nowC=catSpendTo(vk,null), prevC=catSpendTo(keyFromIndex(viewIndex-1),day);
+  const avgC={}; let nAvg=0;
+  for(let i=1;i<=3;i++){ const mo=state.months[keyFromIndex(viewIndex-i)]; if(!mo||!(mo.expenses||[]).length) continue;
+    nAvg++; Object.entries(catSpendTo(keyFromIndex(viewIndex-i),null)).forEach(([c,v])=>{ avgC[c]=(avgC[c]||0)+v; }); }
+  Object.keys(avgC).forEach(c=>{ avgC[c]/=nAvg; });
+  const flex=c=>!FIXED_CATS.includes(c);
+  const cats=[...new Set([...Object.keys(nowC),...Object.keys(prevC)])].filter(flex);
+  const deltas=cats.map(c=>({c,d:(nowC[c]||0)-(prevC[c]||0)})).filter(x=>Math.abs(x.d)>=500);
+  const less=deltas.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,3);
+  const more=deltas.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,3);
+  const dim=new Date(+vk.slice(0,4),+vk.slice(5,7),0).getDate(), scale=isNow?dim/Math.max(day,1):1;
+  const trim=Object.keys(nowC).filter(flex).map(c=>{
+      const proj=nowC[c]*scale, avg=avgC[c]||0, bud=state.budgets[c];
+      return {c,proj,avg,bud,over:Math.max(avg?proj-avg:0, bud?proj-bud:0)}; })
+    .filter(x=>x.over>1000).sort((a,b)=>b.over-a.over).slice(0,3);
+  const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=15000).sort((a,b)=>b.amount-a.amount).slice(0,3);
+  const fixed=ex.filter(isFixedExp).reduce((s,e)=>s+e.amount,0), all=ex.reduce((s,e)=>s+e.amount,0), flexAmt=all-fixed;
+  const vs=isNow?'this point last month':'last month';
+  const li=t=>`<li>${t}</li>`;
+  let h=`<div class="ins-bar" role="img" aria-label="Fixed versus flexible spending"><div style="width:${all?fixed/all*100:0}%"></div></div>
+    <div class="ins-split-txt"><span>Fixed ${fmt(fixed,cur)}</span><span>Flexible ${fmt(flexAmt,cur)}</span></div>`;
+  if(less.length) h+=`<h3>Spent less than ${vs}</h3><ul>`+less.map(x=>li(`${esc(x.c)} <b class="good">↓ ${fmt(-x.d,cur)}</b>`)).join('')+'</ul>';
+  if(more.length) h+=`<h3>Spent more than ${vs}</h3><ul>`+more.map(x=>li(`${esc(x.c)} <b class="bad">↑ ${fmt(x.d,cur)}</b>`)).join('')+'</ul>';
+  if(trim.length) h+=`<h3>Worth trimming</h3><ul>`+trim.map(x=>li(
+      `${esc(x.c)}: ${isNow?'heading for':'spent'} ${fmt(x.proj,cur)}`+
+      (x.bud&&x.proj>x.bud?` against a ${fmt(x.bud,cur)} budget`:(x.avg?` against your usual ${fmt(x.avg,cur)}`:''))+
+      `. Pulling it back saves about <b class="good">${fmt(x.over,cur)}</b>.`)).join('')+'</ul>';
+  if(big.length) h+=`<h3>Big one-offs</h3><ul>`+big.map(e=>li(`${esc(e.name)} <span class="meta">${esc(e.category)}</span> <b>${fmt(e.amount,cur)}</b>`)).join('')+'</ul>';
+  if(!less.length&&!more.length&&!trim.length) h+='<div class="hint" style="margin-top:12px">Not enough history to compare yet. This fills in as months go by.</div>';
+  el.innerHTML=h;
+}
+
+/* ============================================================
+   Fixed costs: recurring items seen over the last 3 months, with
+   whether each has been paid yet this month.
+   ============================================================ */
+function drawFixedCosts(){
+  const el=document.getElementById('fixedList'); if(!el) return;
+  const cur=state.viewCur, keys=[0,-1,-2,-3].map(keyFromIndex), items={};
+  keys.forEach((k,ix)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{
+    const key=cleanName(e.name)||e.name;
+    const it=items[key]||(items[key]={name:e.name,cat:e.category,m:{},day:null});
+    it.m[k]=(it.m[k]||0)+e.amount;
+    if(ix>0 && it.day==null) it.day=new Date(e.date).getDate();
+  }));
+  const list=Object.values(items).map(it=>{
+      const past=keys.slice(1).map(k=>it.m[k]).filter(Boolean);
+      const typical=past.length?past[0]:it.m[keys[0]];
+      return {...it, typical, paid:it.m[keys[0]]||0};
+    }).sort((a,b)=>b.typical-a.typical);
+  const total=list.reduce((s,i)=>s+i.typical,0), paid=list.reduce((s,i)=>s+i.paid,0);
+  const toCome=list.reduce((s,i)=>s+Math.max(0,i.typical-i.paid),0);
+  document.getElementById('fixedSum').textContent=list.length?fmt(total,cur):'';
+  document.getElementById('fixedSummary').innerHTML=list.length
+    ?`Usually <b>${fmt(total,cur)}</b> a month · <b>${fmt(paid,cur)}</b> paid so far · <b>${fmt(toCome,cur)}</b> still to come`:'';
+  if(!list.length){ el.innerHTML='<div class="empty">Tag rent, savings, phone and subscriptions as Recurring or Subscription and they appear here.</div>'; return; }
+  el.innerHTML=list.map(i=>{
+    const done=i.paid>=i.typical*0.9;
+    return `<div class="fx-row"><span>${esc(i.name)}<span class="sub">${esc(i.cat)}${i.day?' · usually around the '+i.day+(['th','st','nd','rd'][(i.day%10<4&&Math.floor(i.day/10)!==1)?i.day%10:0]||'th'):''}</span></span>
+      <span class="amt">${fmt(i.typical,cur)}</span>
+      <span class="fx-pill ${done?'paid':'due'}">${done?'✓ paid':(i.paid?'part paid':'due')}</span></div>`;
+  }).join('');
 }
 
 /* ---- Search ---- */
@@ -1211,6 +1380,8 @@ function render(){
   document.getElementById("goalMiniSub").textContent = gTarget>0?`of ${fmt(gTarget,cur)} target`:"no goals yet";
 
   drawChart();
+  drawMonthInsights();
+  drawFixedCosts();
 }
 
 function drawMonthEntries(elId,arr,field,dir){
@@ -1445,7 +1616,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261129064521';
+const BUILD = 'funance-20261129065837';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -1904,6 +2075,7 @@ window.addEventListener('storage', e=>{
 });
 
 load();
+showPage((location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.
 const _ct = getCachedToken();
 if(_ct){ driveToken = _ct; maybeWeeklyBackup(); }
