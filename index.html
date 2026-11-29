@@ -804,6 +804,16 @@ const SEED_RULES = [
   ['flight','Travel','One-off'],['airline','Travel','One-off'],['hotel','Travel','One-off'],['visa','Travel','One-off'],['airbnb','Travel','One-off'],
 ].map(([kw,cat,type])=>({kw,cat,type,seed:true}));
 let catTouched=false, suggested=null;
+/* Banks add codes to merchant names ("Spotify P47Bfeef95", "Google G1Sk002M").
+   canonName() maps known merchants to one clean name so they group together. */
+const CANON=[
+  [/spotify/i,'Spotify'],[/anthropic|claude\.ai/i,'Claude Pro'],[/apple\.com|icloud/i,'iCloud+ (Apple)'],
+  [/google ?one|^google g1/i,'Google One'],[/telegram/i,'Telegram Premium'],[/netflix/i,'Netflix'],
+  [/youtube/i,'YouTube Premium'],[/pixel payment/i,'Pixel payment (dad)'],[/seetu/i,'Seed savings (HNB)'],
+  [/^uber eats/i,'Uber Eats'],[/^uber\b/i,'Uber'],[/^pickme food/i,'PickMe Food'],[/^pickme/i,'PickMe Ride'],
+  [/^mobitel/i,'Mobitel'],[/^dialog/i,'Dialog'],[/^lmt/i,'LMT bus'],[/^bitwarden/i,'Bitwarden'],
+];
+function canonName(n){ const hit=CANON.find(([rx])=>rx.test(String(n||'').trim())); return hit?hit[1]:n; }
 function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
 function matchRule(name){
   const n=' '+cleanName(name)+' ';
@@ -944,7 +954,7 @@ function impShow(rows){
     const rule=r.dir==='out'?matchRule(r.name):null;
     const cat=rule?rule.cat:(state.categories.includes('Other')?'Other':state.categories[0]);
     const inType=/sal|adfactors/i.test(r.name)?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
-    return {...r, i, dup, on:!dup, cat, type:rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType)};
+    return {...r, name:canonName(r.name), i, dup, on:!dup, cat, type:rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType)};
   });
   impRender();
 }
@@ -1055,8 +1065,8 @@ function drawFixedCosts(){
   const el=document.getElementById('fixedList'); if(!el) return;
   const cur=state.viewCur, keys=[0,-1,-2,-3].map(keyFromIndex), items={};
   keys.forEach((k,ix)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{
-    const key=cleanName(e.name)||e.name;
-    const it=items[key]||(items[key]={name:e.name,cat:e.category,m:{},day:null});
+    const key=cleanName(canonName(e.name))||e.name;
+    const it=items[key]||(items[key]={name:canonName(e.name),cat:e.category,m:{},day:null});
     it.m[k]=(it.m[k]||0)+e.amount;
     if(ix>0 && it.day==null) it.day=new Date(e.date).getDate();
   }));
@@ -1616,7 +1626,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261129065837';
+const BUILD = 'funance-20261129070356';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
