@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funance Codex — full project documentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e0c; --panel:#13171a; --panel-2:#1a2024; --line:#28312f; --line-soft:#1f2724;
+    --ink:#eef2f0; --muted:#7c8a85; --accent:#2fd07f; --accent-2:#1a8f57; --accent-dim:#1e4634;
+    --bad:#f0796a; --gold:#e0bd7a; --blue:#6bb8e0; --violet:#c39bd4;
+    --display:'Fraunces',Georgia,serif; --mono:'Spline Sans Mono',monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:var(--mono); background:var(--bg); color:var(--ink);
+    line-height:1.65; -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(1100px 600px at 78% -10%, rgba(47,208,127,0.07), transparent 60%),
+                     radial-gradient(800px 500px at -5% 12%, rgba(107,184,224,0.05), transparent 55%);
+    background-attachment:fixed;
+  }
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:#27302d;border-radius:6px}
+  ::-webkit-scrollbar-thumb:hover{background:#36423e}
+
+  .shell{display:grid;grid-template-columns:300px 1fr;min-height:100vh;max-width:1500px;margin:0 auto}
+
+  /* ---------- SIDEBAR ---------- */
+  .side{
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+    border-right:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(19,23,26,0.6), rgba(10,14,12,0.2));
+    padding:28px 18px 40px;
+  }
+  .brand{font-family:var(--display);font-weight:600;font-size:30px;letter-spacing:-1px;padding:4px 10px 2px}
+  .brand .dot{color:var(--accent)}
+  .brand-sub{color:var(--muted);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;padding:0 10px 22px;border-bottom:1px solid var(--line-soft);margin-bottom:18px}
+  .navgroup{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--accent-2);padding:18px 12px 8px}
+  .navitem{
+    display:flex;gap:10px;align-items:baseline;padding:9px 12px;border-radius:10px;
+    color:var(--muted);cursor:pointer;font-size:13.5px;transition:all .15s;border:1px solid transparent;
+  }
+  .navitem:hover{color:var(--ink);background:var(--panel)}
+  .navitem.active{color:var(--ink);background:var(--panel-2);border-color:var(--accent-dim)}
+  .navitem .num{font-size:11px;color:var(--accent);min-width:20px;font-weight:600}
+  .navitem.active .num{color:var(--accent)}
+
+  /* ---------- MAIN ---------- */
+  .main{padding:46px 56px 120px;min-width:0;max-width:980px}
+  .chapter{display:none;animation:fade .35s ease}
+  .chapter.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+  .kicker{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+  h1.title{font-family:var(--display);font-weight:600;font-size:clamp(30px,5vw,46px);letter-spacing:-1.5px;line-height:1.05;margin-bottom:14px}
+  .lede{font-size:16px;color:#c4cfca;max-width:62ch;margin-bottom:36px}
+
+  h2{font-family:var(--display);font-weight:600;font-size:24px;letter-spacing:-0.5px;margin:38px 0 14px;display:flex;align-items:center;gap:12px}
+  h2::before{content:"";width:8px;height:8px;background:var(--accent);border-radius:2px;transform:rotate(45deg);flex:none}
+  h3{font-family:var(--display);font-weight:500;font-size:17px;color:var(--gold);margin:22px 0 8px}
+  p{margin-bottom:14px;color:#cdd6d1}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-dim)}
+  a:hover{border-color:var(--accent)}
+  strong{color:var(--ink);font-weight:600}
+  em{color:var(--gold);font-style:normal}
+
+  ul,ol{margin:0 0 16px 4px;padding-left:22px}
+  li{margin-bottom:7px;color:#cdd6d1}
+  li::marker{color:var(--accent-2)}
+
+  code{font-family:var(--mono);background:#0e1311;border:1px solid var(--line-soft);padding:1px 6px;border-radius:5px;font-size:0.86em;color:var(--gold)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 24px;margin:16px 0;box-shadow:0 6px 22px -16px rgba(0,0,0,0.8)}
+  .card h3:first-child{margin-top:0}
+
+  pre{background:#0c100e;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow-x:auto;font-size:12.5px;line-height:1.7;margin:14px 0}
+  pre code{background:none;border:none;padding:0;color:#d6ded9}
+  .c-key{color:var(--violet)} .c-str{color:#ce9178} .c-fn{color:var(--gold)} .c-com{color:#5f7a6e;font-style:italic} .c-num{color:var(--blue)} .c-punc{color:#8aa39a}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+
+  .pill{display:inline-block;font-size:11px;padding:3px 10px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:0 6px 6px 0;background:#0e1311}
+  .pill.on{color:var(--accent);border-color:var(--accent-dim)}
+  .pill.gold{color:var(--gold);border-color:#5a4d2e}
+  .pill.bad{color:var(--bad);border-color:#5a2e2a}
+
+  .stat-row{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+  .stat{flex:1;min-width:120px;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .stat .big{font-family:var(--display);font-size:30px;font-weight:600;color:var(--accent);line-height:1}
+  .stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:6px}
+
+  /* expandable */
+  .acc{border:1px solid var(--line);border-radius:14px;margin:10px 0;overflow:hidden;background:var(--panel)}
+  .acc-head{padding:15px 18px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;transition:background .15s}
+  .acc-head:hover{background:var(--panel-2)}
+  .acc-head .at{font-weight:600;color:var(--ink);font-size:14px}
+  .acc-head .ad{color:var(--muted);font-size:12px;font-weight:400}
+  .acc-head .chev{color:var(--accent);transition:transform .25s;font-size:18px;flex:none}
+  .acc.open .chev{transform:rotate(90deg)}
+  .acc-body{display:none;padding:0 18px 18px;border-top:1px solid var(--line-soft)}
+  .acc.open .acc-body{display:block;animation:fade .25s}
+  .acc-body p:first-child{margin-top:14px}
+
+  /* feature tiles */
+  .feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:18px 0}
+  .ftile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;transition:all .15s;cursor:default}
+  .ftile:hover{border-color:var(--accent-dim);transform:translateY(-2px)}
+  .ftile .ico{font-size:20px;margin-bottom:8px}
+  .ftile .ft{font-weight:600;font-size:13.5px;color:var(--ink);margin-bottom:4px}
+  .ftile .fd{font-size:12px;color:var(--muted);line-height:1.5}
+
+  /* timeline */
+  .phase{margin:22px 0}
+  .phase-head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+  .phase-head .pdate{font-size:11px;color:var(--accent);letter-spacing:1px;text-transform:uppercase}
+  .phase-head .pttl{font-family:var(--display);font-size:18px;font-weight:500;color:var(--ink)}
+  .commits{border-left:2px solid var(--line);margin-left:6px;padding-left:0}
+  .commit{position:relative;padding:7px 0 7px 22px;font-size:12.5px;color:#bcc6c0}
+  .commit::before{content:"";position:absolute;left:-5px;top:13px;width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .commit.feat::before{background:var(--accent)} .commit.fix::before{background:var(--gold)}
+  .commit.revert::before{background:var(--bad)} .commit.infra::before{background:var(--blue)}
+  .commit .hash{font-size:11px;color:#566b62;margin-right:8px}
+  .commit .tag{font-size:9px;padding:1px 6px;border-radius:4px;margin-right:8px;letter-spacing:.5px;text-transform:uppercase}
+  .tag.feat{background:rgba(47,208,127,0.12);color:var(--accent)}
+  .tag.fix{background:rgba(224,189,122,0.12);color:var(--gold)}
+  .tag.revert{background:rgba(240,121,106,0.12);color:var(--bad)}
+  .tag.infra{background:rgba(107,184,224,0.12);color:var(--blue)}
+
+  .callout{border-left:3px solid var(--accent);background:rgba(47,208,127,0.05);padding:14px 18px;border-radius:0 10px 10px 0;margin:16px 0}
+  .callout.gold{border-color:var(--gold);background:rgba(224,189,122,0.05)}
+  .callout.bad{border-color:var(--bad);background:rgba(240,121,106,0.05)}
+  .callout .ct{font-weight:600;color:var(--ink);font-size:13px;margin-bottom:4px;display:block}
+
+  .fnmap{display:grid;grid-template-columns:1fr;gap:10px}
+  .fnrow{display:flex;gap:10px;align-items:flex-start;font-size:13px;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+  .fnrow:last-child{border:none}
+  .fnrow code{flex:none;min-width:0}
+  .fnrow .desc{color:var(--muted);font-size:12.5px}
+
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line-soft)}
+  th{color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:600}
+  td{color:#cdd6d1}
+  td code{font-size:0.85em}
+
+  .topbar{display:none}
+
+  @media(max-width:880px){
+    .shell{grid-template-columns:1fr}
+    .side{position:fixed;z-index:50;width:280px;left:-300px;transition:left .25s;box-shadow:0 0 40px rgba(0,0,0,0.6)}
+    .side.show{left:0}
+    .main{padding:80px 22px 100px}
+    .topbar{display:flex;position:fixed;top:0;left:0;right:0;height:56px;z-index:40;background:rgba(10,14,12,0.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);align-items:center;gap:14px;padding:0 18px}
+    .topbar .menu{font-size:22px;cursor:pointer;color:var(--accent)}
+    .topbar .tb-brand{font-family:var(--display);font-weight:600;font-size:20px}
+    .topbar .tb-brand .dot{color:var(--accent)}
+    .scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:45}
+    .scrim.show{display:block}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="menu" onclick="toggleNav()">☰</div>
+  <div class="tb-brand">Funance<span class="dot"> Codex</span></div>
+</div>
+<div class="scrim" id="scrim" onclick="toggleNav()"></div>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <nav class="side" id="side">
+    <div class="brand">Funance<span class="dot">.</span></div>
+    <div class="brand-sub">Codex · build documentation</div>
+
+    <div class="navgroup">The App</div>
+    <div class="navitem active" data-ch="overview"><span class="num">01</span><span>Overview</span></div>
+    <div class="navitem" data-ch="architecture"><span class="num">02</span><span>Architecture</span></div>
+    <div class="navitem" data-ch="state"><span class="num">03</span><span>The data model</span></div>
+    <div class="navitem" data-ch="money"><span class="num">04</span><span>The money engine</span></div>
+    <div class="navitem" data-ch="features"><span class="num">05</span><span>Features shipped</span></div>
+    <div class="navitem" data-ch="functions"><span class="num">06</span><span>Function map</span></div>
+
+    <div class="navgroup">The Machine</div>
+    <div class="navitem" data-ch="pwa"><span class="num">07</span><span>PWA &amp; offline</span></div>
+    <div class="navitem" data-ch="githook"><span class="num">08</span><span>The git hook</span></div>
+    <div class="navitem" data-ch="deploy"><span class="num">09</span><span>Deploy pipeline</span></div>
+
+    <div class="navgroup">The Story</div>
+    <div class="navitem" data-ch="timeline"><span class="num">10</span><span>Build timeline</span></div>
+    <div class="navitem" data-ch="learned"><span class="num">11</span><span>What you learned</span></div>
+    <div class="navitem" data-ch="pet"><span class="num">12</span><span>The pet system</span></div>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- 01 OVERVIEW -->
+    <section class="chapter active" id="overview">
+      <div class="kicker">01 · Overview</div>
+      <h1 class="title">Funance, end to end.</h1>
+      <p class="lede">A personal finance tracker you built and shipped — a single-page web app, installed as a PWA, no framework and no build step. This codex is reconstructed from the actual repo: 40 commits, the live source, and the real wiring underneath.</p>
+
+      <div class="stat-row">
+        <div class="stat"><div class="big">40</div><div class="lbl">commits</div></div>
+        <div class="stat"><div class="big">5</div><div class="lbl">days of build</div></div>
+        <div class="stat"><div class="big">1,071</div><div class="lbl">lines in index.html</div></div>
+        <div class="stat"><div class="big">1</div><div class="lbl">source file</div></div>
+      </div>
+
+      <h2>The one-paragraph version</h2>
+      <p>Everything — markup, styling, and logic — lives in a single <code>index.html</code>. Data is saved in the browser's <code>localStorage</code> under the key <code>ledger_v7</code>, per-device, no server, no account. All money is held internally in <strong>LKR</strong> and converted to other currencies only at display time. It's deployed on GitHub Pages; pushing to <code>main</code> rebuilds the live site in about a minute, and a pre-commit git hook stamps a fresh service-worker version on every commit so installed copies always update.</p>
+
+      <h2>The facts</h2>
+      <table>
+        <tr><th>Thing</th><th>Detail</th></tr>
+        <tr><td>Stack</td><td>Vanilla HTML + CSS + JS, single file, no bundler</td></tr>
+        <tr><td>Storage</td><td><code>localStorage</code> key <code>ledger_v7</code> (per-device, not synced)</td></tr>
+        <tr><td>Money base</td><td>LKR internally; convert at display via <code>state.rates</code></td></tr>
+        <tr><td>Hosting</td><td>GitHub Pages (static, no server)</td></tr>
+        <tr><td>Repo</td><td><a href="https://github.com/Mumble326-cmd/funance326">Mumble326-cmd/funance326</a></td></tr>
+        <tr><td>Live</td><td><a href="https://mumble326-cmd.github.io/funance326">mumble326-cmd.github.io/funance326</a></td></tr>
+        <tr><td>Install</td><td>PWA — "Add to Home Screen", runs offline</td></tr>
+      </table>
+
+      <div class="callout">
+        <span class="ct">How to read this</span>
+        Use the sidebar to jump between chapters. Cards with a <span style="color:var(--accent)">›</span> chevron expand when clicked. Everything here is pulled from your committed code, not guessed.
+      </div>
+    </section>
+
+    <!-- 02 ARCHITECTURE -->
+    <section class="chapter" id="architecture">
+      <div class="kicker">02 · Architecture</div>
+      <h1 class="title">One file, three jobs.</h1>
+      <p class="lede">Funance is deliberately small. There's no React, no Webpack, no node_modules. One HTML file does the structure, a <code>&lt;style&gt;</code> block does the looks, and a <code>&lt;script&gt;</code> block does the behaviour. That's the whole architecture — and it's a choice, not a limitation.</p>
+
+      <h2>The file layout</h2>
+      <table>
+        <tr><th>File</th><th>Role</th></tr>
+        <tr><td><code>index.html</code></td><td>The entire app — HTML, CSS, JS all inline</td></tr>
+        <tr><td><code>sw.js</code></td><td>Service worker — offline caching + update control</td></tr>
+        <tr><td><code>manifest.json</code></td><td>PWA manifest — name, icons, install behaviour</td></tr>
+        <tr><td><code>icon-192 / icon-512</code></td><td>App icons (maskable)</td></tr>
+        <tr><td><code>digi-funance-clean.png</code></td><td>Hero mascot</td></tr>
+        <tr><td><code>funance_01…06.png</code></td><td>Six fire-lizard mood sprites (for the pet system)</td></tr>
+        <tr><td><code>CLAUDE.md / README.md</code></td><td>Context docs for Claude Code &amp; humans</td></tr>
+        <tr><td><code>.githooks/ .gitattributes .gitignore</code></td><td>Repo automation &amp; hygiene</td></tr>
+      </table>
+
+      <h2>The runtime loop</h2>
+      <p>The whole app runs on one pattern. A user does something, you change the <code>state</code> object in memory, you persist it, then you redraw the screen from that state. Every action in the app is a variation of this:</p>
+      <pre><code><span class="c-com">// the heartbeat of Funance</span>
+user action  <span class="c-punc">→</span>  mutate <span class="c-key">state</span>  <span class="c-punc">→</span>  <span class="c-fn">save()</span>  <span class="c-punc">→</span>  <span class="c-fn">render()</span>  <span class="c-punc">→</span>  screen redrawn</code></pre>
+      <p>That single idea — <em>state is the source of truth, the screen is just a picture of it</em> — is exactly what React and Vue automate. You're doing it by hand, which is why you understand it.</p>
+
+      <h2>Why one file</h2>
+      <ul>
+        <li><strong>No build step</strong> — what you write is what ships. No compiling, no toolchain to break.</li>
+        <li><strong>Trivial to host</strong> — GitHub Pages just serves the file. Nothing to configure.</li>
+        <li><strong>Easy to reason about</strong> — the whole app fits in one scroll. You can read it.</li>
+        <li><strong>The trade-off</strong> — at ~1,000 lines it's near the comfortable ceiling for a single file. Splitting comes later, if ever.</li>
+      </ul>
+    </section>
+
+    <!-- 03 STATE -->
+    <section class="chapter" id="state">
+      <div class="kicker">03 · The data model</div>
+      <h1 class="title">Everything is one object.</h1>
+      <p class="lede">All of Funance's data lives in a single JavaScript object called <code>state</code>. When you save, that object is turned into text and dropped into localStorage. When you load, the text is turned back into the object. Understand <code>state</code> and you understand the app.</p>
+
+      <h2>The seed shape</h2>
+      <p>A brand-new install starts from <code>seed()</code> — this is the skeleton every field hangs off:</p>
+      <pre><code><span class="c-key">function</span> <span class="c-fn">seed</span>() {
+  <span class="c-key">return</span> {
+    viewCur:      <span class="c-str">"LKR"</span>,        <span class="c-com">// currency you're viewing in</span>
+    baselineCur:  <span class="c-str">"LKR"</span>,        <span class="c-com">// currency for the income goal</span>
+    privacyMode:  <span class="c-key">false</span>,        <span class="c-com">// blur amounts on/off</span>
+    currencies:   [<span class="c-str">"LKR","USD","BDT","EUR","INR"</span>],
+    rates:        { LKR:<span class="c-num">1</span>, USD:<span class="c-num">300</span>, BDT:<span class="c-num">2.5</span>, EUR:<span class="c-num">325</span>, INR:<span class="c-num">3.6</span> },
+    categories:   [<span class="c-str">"Food","Transport","Shopping","Bills","Fun","Other"</span>],
+    months:       {},           <span class="c-com">// "2026-05": { income:[], expenses:[] }</span>
+    liquids:      [],           <span class="c-com">// your accounts / cash holdings</span>
+    goals:        [],           <span class="c-com">// savings targets (Bangladesh trip)</span>
+    acctExclude:  [],           <span class="c-com">// accounts hidden from hero total</span>
+  };
+}</code></pre>
+
+      <h2>Field by field</h2>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">months</span> <span class="ad">— the ledger core</span></div><span class="chev">›</span></div>
+        <div class="acc-body">
+          <p>Keyed by <code>"YYYY-MM"</code>. Each month holds an <code>income</code> array and an <code>expenses</code> array. New months are created lazily by <code>ensureMonth()</code> the first time you view or touch them, so you can scroll back through history without pre-creating anything.</p>
+          <p>Each entry is a small object: <code>{ id, name, amount, cur, type, date, account, category }</code> depending on whether it's income or an expense.</p>
+        </div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">rates</span> <span class="ad">— the conversion table</span></div><span class="chev">›</span></div>
+        <div class="acc-body">
+          <p>A map of currency code → how many LKR one unit is worth. <code>LKR:1</code> is the anchor. <code>USD:300</code> means 1 USD = 300 LKR. Editable in the app, and <code>load()</code> always re-merges the defaults so a saved file missing a rate can't crash the maths.</p>
+        </div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">liquids</span> <span class="ad">— your accounts</span></div><span class="chev">›</span></div>
+        <div class="acc-body">
+          <p>Each account is <code>{ id, name, amount, cur }</code>. Logging income to an account credits it. The hero total sums these (minus anything in <code>acctExclude</code>), and the per-currency strip shows the true unconverted amount held in each currency.</p>
+        </div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">goals</span> <span class="ad">— savings targets</span></div><span class="chev">›</span></div>
+        <div class="acc-body">
+          <p><code>{ id, name, target, saved, cur }</code>. This is where the Bangladesh trip lives — set a target, log progress, watch the gap close.</p>
+        </div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">incomeBaseline</span> <span class="ad">— the migrated field</span></div><span class="chev">›</span></div>
+        <div class="acc-body">
+          <p>Not in <code>seed()</code> — it was added later and is patched in by <code>load()</code> for existing users (defaulting to 0). This is your monthly income goal that "earned this month" gets compared against. Made <em>per-user</em> instead of hardcoded 217,000 for everyone (commit <code>99bf52a</code>).</p>
+        </div>
+      </div>
+
+      <h2>Save &amp; load</h2>
+      <pre><code><span class="c-key">function</span> <span class="c-fn">save</span>() { localStorage.<span class="c-fn">setItem</span>(<span class="c-str">"ledger_v7"</span>, <span class="c-fn">JSON.stringify</span>(state)); }
+<span class="c-key">function</span> <span class="c-fn">load</span>() { state = <span class="c-fn">JSON.parse</span>(localStorage.<span class="c-fn">getItem</span>(<span class="c-str">"ledger_v7"</span>)) || <span class="c-fn">seed</span>(); }</code></pre>
+      <div class="callout bad">
+        <span class="ct">Never rename ledger_v7</span>
+        The key is the lock to the data. Rename it and every existing user's data effectively vanishes — the app would look in a drawer that's empty. The <code>v7</code> suffix is a schema version: if the shape ever changes incompatibly, you bump to <code>v8</code> rather than break old saves.
+      </div>
+    </section>
+
+    <!-- 04 MONEY -->
+    <section class="chapter" id="money">
+      <div class="kicker">04 · The money engine</div>
+      <h1 class="title">One base unit. Convert late.</h1>
+      <p class="lede">Multi-currency maths is where finance apps quietly go wrong. Funance avoids the trap with one rule: store everything in LKR, and only convert to another currency at the moment of display. Two tiny functions do all the work.</p>
+
+      <pre><code><span class="c-key">function</span> <span class="c-fn">toLkr</span>(amt, cur)  { <span class="c-key">return</span> amt * (state.rates[cur] || <span class="c-num">1</span>); }
+<span class="c-key">function</span> <span class="c-fn">fromLkr</span>(lkr, cur) { <span class="c-key">return</span> lkr / (state.rates[cur] || <span class="c-num">1</span>); }</code></pre>
+
+      <p>Everything entered gets pushed through <code>toLkr</code> on the way in. Everything shown gets pushed through <code>fromLkr</code> on the way out. The numbers sitting in <code>state</code> are <em>always</em> LKR, so any two of them can be added or compared directly without thinking about exchange rates.</p>
+
+      <h2>The bug that taught the rule</h2>
+      <div class="callout gold">
+        <span class="ct">Fixed in 99bf52a</span>
+        An early version subtracted a LKR value from a non-LKR value <em>directly</em> — comparing apples to a different currency of apples. The income "vs goal" figure came out wrong in any non-LKR view. The fix: convert <strong>both</strong> sides to LKR first, do the maths, then convert the result to the view currency. The mantra now lives in <code>CLAUDE.md</code> so it can't sneak back in.
+      </div>
+
+      <h3>The defaults</h3>
+      <table>
+        <tr><th>Currency</th><th>Rate (1 unit = ? LKR)</th></tr>
+        <tr><td><code>LKR</code></td><td>1 (the anchor)</td></tr>
+        <tr><td><code>USD</code></td><td>300</td></tr>
+        <tr><td><code>BDT</code></td><td>2.5</td></tr>
+        <tr><td><code>EUR</code></td><td>325</td></tr>
+        <tr><td><code>INR</code></td><td>3.6</td></tr>
+      </table>
+      <p>Rates are editable in-app, can be refreshed, and currencies can be added or removed. <code>fmt()</code> formats the output — no decimals for LKR, two for everything else.</p>
+    </section>
+
+    <!-- 05 FEATURES -->
+    <section class="chapter" id="features">
+      <div class="kicker">05 · Features shipped</div>
+      <h1 class="title">What it does today.</h1>
+      <p class="lede">Everything below is live in the current build — pulled from the markup and the commit log, not a wishlist.</p>
+
+      <div class="feat">
+        <div class="ftile"><div class="ico">💵</div><div class="ft">Income logging</div><div class="fd">Amount, type, date, account. Credits the chosen account and flows into the total.</div></div>
+        <div class="ftile"><div class="ico">🧾</div><div class="ft">Spending</div><div class="fd">Log expenses by category. Item view or grouped category view, with collapsible groups.</div></div>
+        <div class="ftile"><div class="ico">🏦</div><div class="ft">Accounts</div><div class="fd">Multiple holdings, each with its own currency. Editable balances.</div></div>
+        <div class="ftile"><div class="ico">🎯</div><div class="ft">Savings targets</div><div class="fd">Set a goal + currency, track progress. Home of the Bangladesh trip.</div></div>
+        <div class="ftile"><div class="ico">🌍</div><div class="ft">Multi-currency</div><div class="fd">View in any currency, edit rates, add/remove currencies, refresh rates.</div></div>
+        <div class="ftile"><div class="ico">🃏</div><div class="ft">Hero card</div><div class="fd">Three slides — Balance / Month / Currencies — with dot navigation &amp; mascot.</div></div>
+        <div class="ftile"><div class="ico">📊</div><div class="ft">Insights</div><div class="fd">Trend chart + category pie, drawn from the month's data.</div></div>
+        <div class="ftile"><div class="ico">🙈</div><div class="ft">Privacy blur</div><div class="fd">One tap blurs every amount (12px) for shoulder-surfers.</div></div>
+        <div class="ftile"><div class="ico">🪙</div><div class="ft">Per-currency strip</div><div class="fd">Shows true unconverted amounts held in each currency under the hero.</div></div>
+        <div class="ftile"><div class="ico">🔘</div><div class="ft">Account toggle</div><div class="fd">Chips on the hero to include/exclude accounts from the headline total.</div></div>
+        <div class="ftile"><div class="ico">📆</div><div class="ft">Month navigation</div><div class="fd">Step back through any month; data is kept per month.</div></div>
+        <div class="ftile"><div class="ico">🎚️</div><div class="ft">Income goal</div><div class="fd">Per-user baseline with its own currency picker; "earned vs goal".</div></div>
+        <div class="ftile"><div class="ico">📄</div><div class="ft">Export</div><div class="fd">PDF (this month / everything), JSON backup, full HTML snapshot.</div></div>
+        <div class="ftile"><div class="ico">♻️</div><div class="ft">Restore &amp; reset</div><div class="fd">Import a JSON backup, or wipe to empty with a confirm guard.</div></div>
+      </div>
+
+      <h2>The screen, top to bottom</h2>
+      <ul>
+        <li><strong>Header</strong> — the <code>Funance.</code> wordmark.</li>
+        <li><strong>Month nav</strong> — <code>‹ May 2026 ›</code> to step between months.</li>
+        <li><strong>Hero</strong> — the big card: Balance slide (total + mascot), Month slide, Currencies slide.</li>
+        <li><strong>Per-currency strip</strong> — what you actually hold, per currency.</li>
+        <li><strong>Undertop</strong> — three mini cards: Income, Spent, Goals.</li>
+        <li><strong>Cards</strong> — Insights, Income, Spending, Accounts, Savings targets, Categories, Currency.</li>
+        <li><strong>Footer</strong> — export / backup / reset actions (hidden when printing).</li>
+      </ul>
+    </section>
+
+    <!-- 06 FUNCTIONS -->
+    <section class="chapter" id="functions">
+      <div class="kicker">06 · Function map</div>
+      <h1 class="title">How the code talks to itself.</h1>
+      <p class="lede">~60 small functions, each doing one thing. They cluster into a few families. The key relationship: actions mutate state and call <code>render()</code>; <code>render()</code> calls a family of <code>draw*</code> functions that rebuild each card.</p>
+
+      <h2>The render tree</h2>
+      <pre><code><span class="c-fn">render</span>()
+ ├─ <span class="c-fn">drawIncome</span>()       <span class="c-com">// income list for the month</span>
+ ├─ <span class="c-fn">drawExpenses</span>()     <span class="c-com">// spending list (item or grouped)</span>
+ ├─ <span class="c-fn">drawAccounts</span>()     <span class="c-com">// account balances</span>
+ ├─ <span class="c-fn">drawGoals</span>()        <span class="c-com">// savings progress</span>
+ ├─ <span class="c-fn">drawChart</span>()        <span class="c-com">// → drawTrend() or drawPie()</span>
+ ├─ <span class="c-fn">drawHeroBreak</span>()    <span class="c-com">// month slide</span>
+ └─ <span class="c-fn">drawHeroCur</span>()      <span class="c-com">// currencies slide</span></code></pre>
+
+      <h3>Helpers — the small sharp tools</h3>
+      <div class="card fnmap">
+        <div class="fnrow"><code>id()</code><span class="desc">unique id from timestamp + random</span></div>
+        <div class="fnrow"><code>keyOf / thisKey / keyFromIndex</code><span class="desc">turn dates into "YYYY-MM" month keys</span></div>
+        <div class="fnrow"><code>toLkr / fromLkr</code><span class="desc">the currency converters</span></div>
+        <div class="fnrow"><code>fmt(lkr, cur)</code><span class="desc">format money for display</span></div>
+        <div class="fnrow"><code>sumLkr(arr)</code><span class="desc">total an array of entries in LKR</span></div>
+        <div class="fnrow"><code>esc(s)</code><span class="desc">escape user text so it can't break the HTML</span></div>
+      </div>
+
+      <h3>Actions — the things buttons call</h3>
+      <div class="card fnmap">
+        <div class="fnrow"><code>addExpense / addIncome</code><span class="desc">read the form, normalise to LKR, push to the month, re-render, save</span></div>
+        <div class="fnrow"><code>addAccount / addGoal / addCat / addCurrency</code><span class="desc">create new records</span></div>
+        <div class="fnrow"><code>remove / removeMonth / removeCat / removeCurrency</code><span class="desc">delete records</span></div>
+        <div class="fnrow"><code>setBaseline / setRate / setCur / setGoalSaved</code><span class="desc">update single values live</span></div>
+        <div class="fnrow"><code>togglePrivacy / toggleCat / toggleAcct</code><span class="desc">flip UI &amp; state switches</span></div>
+        <div class="fnrow"><code>resetAll()</code><span class="desc">wipe to empty (guarded by confirm)</span></div>
+      </div>
+
+      <h3>I/O — getting data in and out</h3>
+      <div class="card fnmap">
+        <div class="fnrow"><code>downloadJSON()</code><span class="desc">save a full backup file</span></div>
+        <div class="fnrow"><code>importJSON()</code><span class="desc">restore from a backup</span></div>
+        <div class="fnrow"><code>downloadSnapshot()</code><span class="desc">export the whole page as standalone HTML</span></div>
+        <div class="fnrow"><code>printMonth / printAll</code><span class="desc">trigger the print/PDF path</span></div>
+        <div class="fnrow"><code>refreshRates()</code><span class="desc">pull updated exchange rates</span></div>
+      </div>
+
+      <div class="callout">
+        <span class="ct">The pattern to notice</span>
+        Almost every action ends the same way: <code>render(); save();</code>. Change the truth, redraw the picture, write it down. Once you see it, the whole file reads easily.
+      </div>
+    </section>
+
+    <!-- 07 PWA -->
+    <section class="chapter" id="pwa">
+      <div class="kicker">07 · PWA &amp; offline</div>
+      <h1 class="title">A website that acts like an app.</h1>
+      <p class="lede">Two files turn Funance from a web page into something you install on your phone and use with no signal: the manifest tells the phone how to install it, and the service worker makes it work offline.</p>
+
+      <h2>manifest.json — the install card</h2>
+      <pre><code>{
+  <span class="c-str">"name"</span>: <span class="c-str">"Funance"</span>,
+  <span class="c-str">"display"</span>: <span class="c-str">"standalone"</span>,   <span class="c-com">// no browser chrome — feels native</span>
+  <span class="c-str">"orientation"</span>: <span class="c-str">"portrait"</span>,
+  <span class="c-str">"theme_color"</span>: <span class="c-str">"#1db86a"</span>,
+  <span class="c-str">"background_color"</span>: <span class="c-str">"#0a0e0c"</span>,
+  <span class="c-str">"icons"</span>: [ <span class="c-str">"icon-192"</span>, <span class="c-str">"icon-512"</span> ]  <span class="c-com">// maskable</span>
+}</code></pre>
+      <p>This is what lets "Add to Home Screen" give you a real icon, a splash screen, and a full-screen launch.</p>
+
+      <h2>sw.js — the offline brain</h2>
+      <p>The service worker sits between the app and the network. Funance uses a <strong>network-first</strong> strategy: try the live version, and if there's no connection, fall back to the cached copy.</p>
+      <pre><code>self.<span class="c-fn">addEventListener</span>(<span class="c-str">'fetch'</span>, e => {
+  <span class="c-key">if</span> (e.request.method !== <span class="c-str">'GET'</span>) <span class="c-key">return</span>;
+  <span class="c-key">if</span> (new <span class="c-fn">URL</span>(e.request.url).origin !== location.origin) <span class="c-key">return</span>; <span class="c-com">// same-origin only</span>
+  e.<span class="c-fn">respondWith</span>(
+    <span class="c-fn">fetch</span>(e.request)                       <span class="c-com">// 1. try the network</span>
+      .<span class="c-fn">then</span>(res => { <span class="c-com">/* cache a copy, return it */</span> })
+      .<span class="c-fn">catch</span>(() => <span class="c-fn">caches.match</span>(e.request))  <span class="c-com">// 2. offline? serve cache</span>
+  );
+});</code></pre>
+      <ul>
+        <li><strong>install</strong> — pre-caches the core assets (the HTML, icons, mascot) and <code>skipWaiting()</code> so the new worker doesn't sit idle.</li>
+        <li><strong>activate</strong> — deletes every old cache that isn't the current version, then <code>clients.claim()</code> to take control immediately.</li>
+        <li><strong>same-origin guard</strong> — added later so it never tries to cache third-party requests.</li>
+      </ul>
+
+      <div class="callout gold">
+        <span class="ct">The stale-cache problem</span>
+        Service workers are great until they serve old code forever. The whole point of chapter 08 is making sure a new push <em>always</em> invalidates the cache — automatically.
+      </div>
+    </section>
+
+    <!-- 08 GIT HOOK -->
+    <section class="chapter" id="githook">
+      <div class="kicker">08 · The git hook</div>
+      <h1 class="title">The robot that never forgets to bump.</h1>
+      <p class="lede">A service worker only ships new code when its cache <em>version string</em> changes. Bumping that by hand every commit is exactly the kind of thing you forget — and forgetting means users stay stuck on stale code. So you automated it. This was a real milestone (commit <code>b0a8a6d</code>).</p>
+
+      <h2>The hook</h2>
+      <pre><code><span class="c-com">#!/bin/sh</span>
+<span class="c-com"># .githooks/pre-commit — runs automatically before every commit</span>
+
+STAMP=$(<span class="c-fn">date</span> +%Y%m%d%H%M%S)        <span class="c-com"># e.g. 20260526173631</span>
+NEW=<span class="c-str">"funance-${STAMP}"</span>
+
+<span class="c-fn">sed</span> -i <span class="c-str">"s/const CACHE = 'funance-[^']*'/const CACHE = '${NEW}'/"</span> sw.js
+<span class="c-fn">git</span> add sw.js
+<span class="c-fn">echo</span> <span class="c-str">"SW cache version: ${NEW}"</span></code></pre>
+
+      <h2>What each piece does</h2>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">A pre-commit hook</span> <span class="ad">— the trigger</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Git runs scripts at certain moments. A file named <code>pre-commit</code> runs <em>just before</em> a commit is finalised. If it exits cleanly, the commit proceeds — now including whatever the script changed.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">date + STAMP</span> <span class="ad">— guaranteed uniqueness</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>A timestamp down to the second is always different from the last one. That guarantees every commit produces a version string nothing else has used — so the browser always sees "this is new".</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">sed -i</span> <span class="ad">— the surgical edit</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p><code>sed</code> finds the line <code>const CACHE = 'funance-…'</code> and rewrites just the version, in place. <code>git add sw.js</code> then stages that change so it rides along in the same commit.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">git config core.hooksPath .githooks</span> <span class="ad">— the one-time switch</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Git normally looks for hooks in the hidden <code>.git/hooks</code> folder, which isn't version-controlled. Pointing <code>core.hooksPath</code> at your tracked <code>.githooks</code> folder means the hook lives in the repo. You run this once per clone.</p></div>
+      </div>
+
+      <div class="callout">
+        <span class="ct">Why this approach fits</span>
+        It uses only <code>sh</code>, <code>sed</code> and <code>date</code> — all bundled with Git for Windows. No Node, no build step added to a project that deliberately has none. Simplest reliable thing that works.
+      </div>
+    </section>
+
+    <!-- 09 DEPLOY -->
+    <section class="chapter" id="deploy">
+      <div class="kicker">09 · Deploy pipeline</div>
+      <h1 class="title">From edit to live in a minute.</h1>
+      <p class="lede">There's no deploy button and no server to manage. GitHub Pages watches the repo; pushing to the main branch is the deploy. The whole loop is four steps.</p>
+
+      <pre><code>edit in Claude Code   <span class="c-punc">→</span>   review the diff   <span class="c-punc">→</span>   commit (hook fires)   <span class="c-punc">→</span>   push
+                                                                  <span class="c-punc">↓</span>
+                                            live at mumble326-cmd.github.io/funance326  (~1 min)</code></pre>
+
+      <h2>The steps</h2>
+      <ol>
+        <li><strong>Edit</strong> — change <code>index.html</code> (or whatever) locally via Claude Code on your laptop.</li>
+        <li><strong>Review</strong> — read the diff before committing. This is the safety gate; lean on it.</li>
+        <li><strong>Commit</strong> — the pre-commit hook stamps a fresh SW version automatically. You never touch it.</li>
+        <li><strong>Push</strong> — GitHub Pages rebuilds and serves the new files in about a minute. Installed PWAs pick up the new SW version on next open and refresh themselves.</li>
+      </ol>
+
+      <h2>Repo hygiene (commit 18217a2)</h2>
+      <table>
+        <tr><th>File</th><th>Job</th></tr>
+        <tr><td><code>.gitattributes</code></td><td>Forces LF line endings for text files; marks PNGs binary. Stops Windows/Linux line-ending churn.</td></tr>
+        <tr><td><code>.gitignore</code></td><td>Keeps local backups (<code>index-backup*.html</code>), editor folders, and OS junk out of the repo.</td></tr>
+        <tr><td><code>README.md</code></td><td>Documents the hook + service-worker behaviour for future-you.</td></tr>
+      </table>
+
+      <div class="callout gold">
+        <span class="ct">The case-sensitivity gotcha (commit 6b817a3)</span>
+        Early on there was an <code>Index.html</code> with a capital I. Your laptop didn't care, but GitHub Pages runs on Linux, which is case-sensitive — so the live site couldn't find the file. The "Delete Index.html" commit fixed it. Lesson banked: filenames are case-sensitive in production.
+      </div>
+    </section>
+
+    <!-- 10 TIMELINE -->
+    <section class="chapter" id="timeline">
+      <div class="kicker">10 · Build timeline</div>
+      <h1 class="title">Five days, forty commits.</h1>
+      <p class="lede">The real history, grouped into phases. Dots are colour-coded: <span style="color:var(--accent)">●</span> feature · <span style="color:var(--gold)">●</span> fix · <span style="color:var(--blue)">●</span> infra · <span style="color:var(--bad)">●</span> revert.</p>
+
+      <div class="phase">
+        <div class="phase-head"><span class="pdate">May 22</span><span class="pttl">Phase 0 · Bootstrapping</span></div>
+        <div class="commits">
+          <div class="commit infra"><span class="hash">9c3f2ba</span><span class="tag infra">infra</span>Initial commit</div>
+          <div class="commit infra"><span class="hash">ca65248 +</span><span class="tag infra">infra</span>Getting the files onto GitHub (several "Add files via upload")</div>
+        </div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><span class="pdate">May 23</span><span class="pttl">Phase 1 · Foundations &amp; the automation</span></div>
+        <div class="commits">
+          <div class="commit fix"><span class="hash">6b817a3</span><span class="tag fix">fix</span>Delete Index.html (the case-sensitivity fix)</div>
+          <div class="commit infra"><span class="hash">b0a8a6d</span><span class="tag infra">infra</span>Automate service worker cache versioning via pre-commit hook</div>
+          <div class="commit fix"><span class="hash">99bf52a</span><span class="tag fix">fix</span>Income baseline: per-user + correct currency conversion</div>
+          <div class="commit feat"><span class="hash">ed66f3e</span><span class="tag feat">feat</span>Per-currency balance strip under the hero</div>
+          <div class="commit feat"><span class="hash">683ea12</span><span class="tag feat">feat</span>Three UX improvements to income form &amp; hero</div>
+          <div class="commit fix"><span class="hash">022db2f</span><span class="tag fix">fix</span>Bypass HTTP cache when checking for SW updates</div>
+        </div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><span class="pdate">May 24</span><span class="pttl">Phase 2 · The mascot &amp; hero saga</span></div>
+        <div class="commits">
+          <div class="commit feat"><span class="hash">e2629f4</span><span class="tag feat">feat</span>Animated mascot in hero, state driven by balance</div>
+          <div class="commit feat"><span class="hash">dddc6e2</span><span class="tag feat">feat</span>Replace mascot with 6-state fire-lizard sprites</div>
+          <div class="commit feat"><span class="hash">78c2e35</span><span class="tag feat">feat</span>Mascot overhaul, swipeable hero, baseline optional, import JSON</div>
+          <div class="commit feat"><span class="hash">2459cb1</span><span class="tag feat">feat</span>3rd hero slide for currency buckets; mascot bg removed</div>
+          <div class="commit feat"><span class="hash">94b0a2e</span><span class="tag feat">feat</span>Hero slider: dots-only navigation, no swipe/drag</div>
+          <div class="commit feat"><span class="hash">a59be22</span><span class="tag feat">feat</span>Mascot 3× larger; added to SW pre-cache</div>
+          <div class="commit feat"><span class="hash">2533b22</span><span class="tag feat">feat</span>Hero nav: labeled pill buttons; mascot at 138px</div>
+        </div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><span class="pdate">May 25</span><span class="pttl">Phase 3 · Privacy &amp; polish</span></div>
+        <div class="commits">
+          <div class="commit feat"><span class="hash">34a7acb</span><span class="tag feat">feat</span>Currency picker on the income goal</div>
+          <div class="commit feat"><span class="hash">c8201f6</span><span class="tag feat">feat</span>Privacy blur toggle on hero card</div>
+          <div class="commit fix"><span class="hash">a8897e6</span><span class="tag fix">fix</span>Stronger blur on hero total (12px vs 6px)</div>
+        </div>
+      </div>
+
+      <div class="phase">
+        <div class="phase-head"><span class="pdate">May 26</span><span class="pttl">Phase 4 · Accounts, insights &amp; the colour chase</span></div>
+        <div class="commits">
+          <div class="commit fix"><span class="hash">a922d32</span><span class="tag fix">fix</span>Shrink hero card; switch to clean mascot PNG</div>
+          <div class="commit feat"><span class="hash">f9de88c</span><span class="tag feat">feat</span>Per-account filter on hero balance</div>
+          <div class="commit fix"><span class="hash">721bd0e</span><span class="tag fix">fix</span>Blur per-account amounts under privacy mode</div>
+          <div class="commit fix"><span class="hash">4263d5a</span><span class="tag fix">fix</span>Remove white background from mascot PNG</div>
+          <div class="commit revert"><span class="hash">2df4374</span><span class="tag revert">revert</span>Remove account picker — caused hero overflow &amp; layout breakage</div>
+          <div class="commit feat"><span class="hash">c4d5439</span><span class="tag feat">feat</span>Account toggle chips on hero total (the working version)</div>
+          <div class="commit fix"><span class="hash">0f9a8d5</span><span class="tag fix">fix</span>Remove per-account breakdown from currencies slide</div>
+          <div class="commit feat"><span class="hash">073c143</span><span class="tag feat">feat</span>Collapsible category groups in spending card</div>
+          <div class="commit fix"><span class="hash">4364134</span><span class="tag fix">fix</span>Pie chart slices now match category colours</div>
+          <div class="commit fix"><span class="hash">6d0efae</span><span class="tag fix">fix</span>Resolve CSS vars to hex before injecting into SVG</div>
+          <div class="commit fix"><span class="hash">7a0d513</span><span class="tag fix">fix</span>Pie chart colours use raw CSS variables (final)</div>
+          <div class="commit infra"><span class="hash">18217a2</span><span class="tag infra">infra</span>Repo hygiene files + tighten service worker caching</div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <span class="ct">Read the shape, not just the list</span>
+        Phase 2 is seven commits circling one feature — that's iteration, not indecision. Phase 4 has a revert followed immediately by a working version: you tried the account picker, it broke the layout, you backed it out cleanly and shipped a simpler chip toggle instead. That's healthy engineering.
+      </div>
+    </section>
+
+    <!-- 11 LEARNED -->
+    <section class="chapter" id="learned">
+      <div class="kicker">11 · What you learned</div>
+      <h1 class="title">The concepts banked.</h1>
+      <p class="lede">You said you wanted real understanding, not vibe-coding. Here's the actual curriculum this build put you through — each one earned against real code, not a tutorial.</p>
+
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">HTML / CSS / JS — the three jobs</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Structure (HTML), looks (CSS), behaviour (JS). Funance keeps all three in one file but they stay conceptually separate. A <code>&lt;button&gt;</code> is structure; its rounded green style is CSS; what happens on click is JS.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">classes vs IDs</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p><code>class</code> = a group, reusable, for styling many things the same way (<code>.card</code>). <code>id</code> = one unique element, for JavaScript to grab exactly that thing (<code>incAmt</code>). Group vs individual.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">State &amp; the render loop</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>The big idea of modern UI: keep one source of truth (<code>state</code>), and treat the screen as a disposable picture of it. Change state → redraw. You hand-wrote what frameworks automate, which means you actually get why they exist.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">localStorage + JSON</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Persistence without a database. <code>JSON.stringify</code> turns your object into text to store; <code>JSON.parse</code> turns it back. The browser keeps it between sessions, per device.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Schema migration</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>When you added <code>incomeBaseline</code>, old saved data didn't have it. <code>load()</code> patches in defaults for any missing field so the new code never trips on old data. The <code>ledger_v7</code> version suffix is the escape hatch if a change is ever truly incompatible.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Currency normalisation</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Store one base unit, convert at the edges. The "subtract LKR from USD" bug taught it the hard way — and now the rule is written into <code>CLAUDE.md</code> so it stays taught.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Service workers &amp; caching</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>How an app works offline, and the catch: caches go stale. Network-first strategy, same-origin guards, and versioned caches that clear their predecessors on activate.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Git hooks &amp; automation</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Code that runs at points in the git lifecycle. You built a <code>pre-commit</code> hook with <code>sh</code> + <code>sed</code> + <code>date</code> to stamp a unique version every commit, and pointed <code>core.hooksPath</code> at a tracked folder so it lives in the repo.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Case sensitivity in production</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>Windows shrugs at <code>Index.html</code> vs <code>index.html</code>; Linux (and GitHub Pages) does not. A filename mismatch can 404 the whole site live while working perfectly on your laptop.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Surgical edits &gt; greedy regex</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>A too-broad regex edit once merged the Month slide into the hero and broke slide-switching. The lesson, now a standing rule: small targeted changes, back up before structural edits, never let a regex eat more than you meant.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Reverts are normal</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>The account picker broke the layout; you reverted it cleanly and shipped a simpler version. Backing out a bad change isn't failure — it's the point of version control.</p></div>
+      </div>
+      <div class="acc">
+        <div class="acc-head" onclick="acc(this)"><div><span class="at">Debugging a real chase</span></div><span class="chev">›</span></div>
+        <div class="acc-body"><p>The pie-chart colours took four commits: SVG couldn't read CSS variables directly, so you learned to resolve <code>var(--c0)</code> to a real hex value before injecting it. A genuine "why won't this render right" hunt, solved.</p></div>
+      </div>
+    </section>
+
+    <!-- 12 PET -->
+    <section class="chapter" id="pet">
+      <div class="kicker">12 · In design</div>
+      <h1 class="title">The pet system.</h1>
+      <p class="lede">The next big feature — designed, art generated, not yet wired. A Tamagotchi-style finance pet whose mood tracks how long it's been since you last logged anything. Engagement keeps it alive.</p>
+
+      <div class="callout gold">
+        <span class="ct">Status: designed, art committed, logic not built</span>
+        The six mood sprites already live in the repo (<code>funance_01…06.png</code>). What's left is the integration: a "last logged" timestamp, mood/stage tracking, the elapsed-time check on app open, and wiring any log to reset the pet to thriving.
+      </div>
+
+      <h2>The creature</h2>
+      <p>An <strong>original</strong> cute fire-lizard / ember creature — warm, round, friendly, with a signature flame. (Charmander-adjacent <em>vibe</em>, but not Charmander or any existing IP.) The signature mechanic: <strong>the flame is the neglect meter</strong> — bright when you log, shrinking to embers, down to a single spark when the pet's about to leave.</p>
+
+      <h2>The neglect ladder</h2>
+      <table>
+        <tr><th>Stage</th><th>Trigger (since last log)</th><th>Sprite</th></tr>
+        <tr><td>Thriving</td><td>just logged — full flame, cheering</td><td><code>funance_01</code></td></tr>
+        <tr><td>Content</td><td>steady</td><td><code>funance_02</code></td></tr>
+        <tr><td>Sleepy</td><td>~24 h</td><td><code>funance_03</code></td></tr>
+        <tr><td>Sad</td><td>~3 days</td><td><code>funance_04</code></td></tr>
+        <tr><td>Sick</td><td>~5 days</td><td><code>funance_05</code></td></tr>
+        <tr><td>Cold / packed up</td><td>~7 days — suitcase, "leaves"</td><td><code>funance_06</code></td></tr>
+      </table>
+
+      <div class="callout">
+        <span class="ct">Always reversible — no death</span>
+        Decline can look sad or sick, but one log snaps it straight back to thriving. The classic Tamagotchi pull, kept humane by full reversibility. Thresholds above are starting guesses, tunable later.
+      </div>
+
+      <h2>The build, when you're ready</h2>
+      <ol>
+        <li>Store a <code>lastLogged</code> timestamp in <code>state</code> (migrate it in <code>load()</code>, like <code>incomeBaseline</code>).</li>
+        <li>Store current mood/stage.</li>
+        <li>On app open, check elapsed time since <code>lastLogged</code> and pick the stage.</li>
+        <li>Swap the pet sprite (and flame size) to match.</li>
+        <li>Wire <code>addIncome</code> and <code>addExpense</code> to reset <code>lastLogged</code> → thriving.</li>
+      </ol>
+      <p>Parked for v2: evolution / leveling. Get the mood system solid first. Likely home on screen: the hero card, where the mascot already sits.</p>
+
+      <div class="callout gold">
+        <span class="ct">Open questions to confirm before wiring</span>
+        Exact neglect thresholds; whether the sprites are final size &amp; transparent-bg; and whether the six read as one consistent character across stages.
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // chapter switching
+  const items = document.querySelectorAll('.navitem');
+  const chapters = document.querySelectorAll('.chapter');
+  items.forEach(it => it.addEventListener('click', () => {
+    const id = it.dataset.ch;
+    items.forEach(x => x.classList.remove('active'));
+    chapters.forEach(c => c.classList.remove('active'));
+    it.classList.add('active');
+    document.getElementById(id).classList.add('active');
+    document.querySelector('.main').scrollTo(0,0);
+    window.scrollTo(0,0);
+    if(window.innerWidth <= 880) closeNav();
+  }));
+
+  // accordions
+  function acc(el){ el.parentElement.classList.toggle('open'); }
+
+  // mobile nav
+  function toggleNav(){
+    document.getElementById('side').classList.toggle('show');
+    document.getElementById('scrim').classList.toggle('show');
+  }
+  function closeNav(){
+    document.getElementById('side').classList.remove('show');
+    document.getElementById('scrim').classList.remove('show');
+  }
+</script>
+
+</body>
+</html>

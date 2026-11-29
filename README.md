@@ -3,6 +3,9 @@
 A small static finance tracker PWA.
 Live: https://mumble326-cmd.github.io/funance326/
 
+## Documentation
+Full project codex at [codex.html](https://mumble326-cmd.github.io/funance326/codex.html).
+
 ## Features
 
 - Works fully offline and signed out; data stays on the device (localStorage).
