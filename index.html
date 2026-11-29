@@ -795,7 +795,7 @@ const SEED_RULES = [
   ['uber','Transport','One-off'],['pickme','Transport','One-off'],['lmt','Transport','One-off'],['bus','Transport','One-off'],['train','Transport','One-off'],['tuk','Transport','One-off'],['taxi','Transport','One-off'],['fuel','Transport','One-off'],
   ['keells','Groceries','One-off'],['cargills','Groceries','One-off'],['arpico','Groceries','One-off'],['glomark','Groceries','One-off'],['spar','Groceries','One-off'],['groceries','Groceries','One-off'],
   ['anthropic','Subscriptions','Subscription'],['claude','Subscriptions','Subscription'],['spotify','Subscriptions','Subscription'],['google one','Subscriptions','Subscription'],['icloud','Subscriptions','Subscription'],['apple','Subscriptions','Subscription'],['netflix','Subscriptions','Subscription'],['youtube','Subscriptions','Subscription'],['telegram','Subscriptions','Subscription'],
-  ['mobitel','Phone','Recurring'],['dialog','Phone','Recurring'],['airtel','Phone','Recurring'],['hutch','Phone','Recurring'],['reload','Phone','Recurring'],['pixel payment','Phone','Recurring'],
+  ['mobitel','Bills','One-off'],['dialog','Bills','One-off'],['airtel','Bills','One-off'],['hutch','Bills','One-off'],['reload','Bills','One-off'],['pixel payment','Phone','Recurring'],
   ['rent','Rent','Recurring'],['seetu','Savings','Recurring'],['savings','Savings','Recurring'],['atm','Cash','Cash'],['withdrawal','Cash','Cash'],
   ['ceb','Bills','Recurring'],['leco','Bills','Recurring'],['water bill','Bills','Recurring'],['electricity','Bills','Recurring'],['mintpay','Bills','Recurring'],
   ['pharmacy','Health','One-off'],['hospital','Health','One-off'],['doctor','Health','One-off'],['nawaloka','Health','One-off'],['asiri','Health','One-off'],
@@ -811,7 +811,7 @@ const CANON=[
   [/google ?one|^google g1/i,'Google One'],[/telegram/i,'Telegram Premium'],[/netflix/i,'Netflix'],
   [/youtube/i,'YouTube Premium'],[/pixel payment/i,'Pixel payment (dad)'],[/seetu/i,'Seed savings (HNB)'],
   [/^uber eats/i,'Uber Eats'],[/^uber\b/i,'Uber'],[/^pickme food/i,'PickMe Food'],[/^pickme/i,'PickMe Ride'],
-  [/^mobitel/i,'Mobitel'],[/^dialog/i,'Dialog'],[/^lmt/i,'LMT bus'],[/^bitwarden/i,'Bitwarden'],
+  [/^mobitel/i,'Mobitel reload'],[/^dialog/i,'Dialog'],[/^lmt/i,'LMT bus'],[/^bitwarden/i,'Bitwarden'],
 ];
 function canonName(n){ const hit=CANON.find(([rx])=>rx.test(String(n||'').trim())); return hit?hit[1]:n; }
 function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
@@ -1626,7 +1626,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261129070356';
+const BUILD = 'funance-20261129073411';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
