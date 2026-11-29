@@ -13,6 +13,9 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <!-- GIS is loaded on-demand (lazy) inside requestToken() — NOT here.
      Loading it eagerly lets Google auto-trigger FedCM/One Tap popups on startup. -->
+<!-- Supabase JS — email/password login + cloud sync. Loaded async; the app works
+     fully without it (signed out / offline), all sync code guards on sbInit(). -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
 <title>Funance</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
@@ -498,6 +501,26 @@
     <div class="rates" id="ratesBox"></div>
   </div>
 
+  <!-- Account & sync (Supabase) -->
+  <div class="card no-print">
+    <h2><span>Account &amp; sync</span></h2>
+    <div class="hint">Sign in to keep your data in sync across your phone and laptop. Without an account, everything stays on this device.</div>
+    <div id="syncStatus" style="font-size:13px;margin-bottom:4px;">Not signed in</div>
+    <div id="syncLast" style="font-size:11px;color:var(--muted);margin-bottom:12px;"></div>
+    <div id="authForm" class="add-form" style="grid-template-columns:1fr">
+      <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
+      <input type="password" id="authPass" placeholder="Password (8+ characters)" autocomplete="current-password">
+      <button onclick="signIn()">Sign in</button>
+      <button class="ghost" onclick="signUp()">Create account</button>
+    </div>
+    <div id="syncChoice" style="display:none;margin-top:8px">
+      <button id="syncUseCloud">Use my account's data</button>
+      <button class="ghost" id="syncUseLocal">Upload this device's data</button>
+    </div>
+    <button class="ghost" id="signOutBtn" style="display:none" onclick="signOut()">Sign out</button>
+    <div id="syncMsg" style="font-size:11px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
+  </div>
+
   <!-- Cloud backup (Google Drive) -->
   <div class="card no-print">
     <h2><span>Cloud backup</span></h2>
@@ -585,6 +608,7 @@ function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LK
 let saveTimer=null;
 function save(){
   try{ localStorage.setItem("ledger_v7", JSON.stringify(state));
+    queuePush(); // no-op unless signed in
     const el=document.getElementById("saveState"); el.textContent="saved"; el.classList.add("flash");
     clearTimeout(saveTimer); saveTimer=setTimeout(()=>el.classList.remove("flash"),600);
   }catch(e){ document.getElementById("saveState").textContent="save failed"; }
@@ -1371,11 +1395,186 @@ async function maybeWeeklyBackup(){
   catch(e){ renderDriveUI(); }
 }
 
+/* ============================================================
+   Account & sync (Supabase)
+   - Signed out: nothing changes. Data lives only in localStorage `ledger_v7`.
+   - Signed in: `ledger_v7` is still the local copy (offline keeps working).
+     save() also pushes the whole state to the user's ONE row in public.ledgers.
+   - Row Level Security in the database means a user can only ever read or
+     write the row whose user_id is their own. That is what keeps users apart,
+     which is why the publishable key below is safe to ship in public code.
+   ============================================================ */
+const SB_URL = 'https://nbafqhkcskotojxtnomo.supabase.co';
+const SB_KEY = 'sb_publishable_M76450qCRvjASL2LIst-7Q_a_0duIPb';
+const SYNC_META = 'funance_sync';   // device-only bookkeeping, never uploaded
+const DEVICE_ONLY = ['driveConnected','driveFileId','lastBackupTimestamp']; // per-device, not synced
+let sb = null, sbUser = null, pushTimer = null, pulling = false, syncBlocked = false;
+
+function syncMeta(){ try{ return JSON.parse(localStorage.getItem(SYNC_META))||{}; }catch(e){ return {}; } }
+function setSyncMeta(p){ try{ localStorage.setItem(SYNC_META, JSON.stringify({ ...syncMeta(), ...p })); }catch(e){} }
+function syncMsg(m){ const el=document.getElementById('syncMsg'); if(el) el.textContent = m||''; }
+function cloudPayload(){ const c={ ...state }; DEVICE_ONLY.forEach(k=>delete c[k]); return c; }
+function hasLocalData(){
+  return Object.values(state.months||{}).some(m=>(m.expenses||[]).length || (m.income||[]).length)
+      || (state.liquids||[]).length>0 || (state.goals||[]).length>0;
+}
+function ts(x){ const t=Date.parse(x||''); return isNaN(t)?0:t; }
+
+/* Create the client once the library has loaded. Returns false if it hasn't (offline). */
+function sbInit(){
+  if(sb) return true;
+  if(!window.supabase || !window.supabase.createClient) return false;
+  sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true } });
+  sb.auth.onAuthStateChange((event, session)=>{
+    const before = sbUser && sbUser.id;
+    sbUser = session ? session.user : null;
+    renderSyncUI();
+    // Don't call Supabase inside this callback (it can deadlock): defer it.
+    if(sbUser && sbUser.id !== before) setTimeout(syncNow, 0);
+  });
+  return true;
+}
+
+async function fetchCloud(){
+  const { data, error } = await sb.from('ledgers').select('data, updated_at').eq('user_id', sbUser.id).maybeSingle();
+  if(error) throw error;
+  return data; // null when this account has no row yet
+}
+
+async function pushNow(){
+  if(!sb || !sbUser || syncBlocked) return;
+  clearTimeout(pushTimer);
+  const updated_at = new Date().toISOString();
+  const { error } = await sb.from('ledgers').upsert({ user_id: sbUser.id, data: cloudPayload(), updated_at });
+  if(error){ syncMsg('Sync failed: '+error.message); return; }
+  setSyncMeta({ userId: sbUser.id, lastSyncedAt: updated_at, dirty:false });
+  renderSyncUI();
+}
+
+/* Called from save(): wait 2s after the last change, then push once. */
+function queuePush(){
+  if(!sbUser || pulling || syncBlocked) return;
+  setSyncMeta({ dirty:true });
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushNow, 2000);
+}
+
+/* Replace local data with the cloud copy, keeping this device's own settings. */
+function applyCloud(row){
+  pulling = true;
+  const keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
+  localStorage.setItem('ledger_v7', JSON.stringify({ ...row.data, ...keep }));
+  state = null; viewIndex = 0;
+  load();          // re-applies defaults, then renders
+  renderDriveUI();
+  pulling = false;
+  setSyncMeta({ userId: sbUser.id, lastSyncedAt: row.updated_at, dirty:false });
+  renderSyncUI();
+}
+
+/* Runs on sign-in, on app open, and whenever the app comes back to the foreground. */
+async function syncNow(){
+  if(!sb || !sbUser || syncBlocked || !navigator.onLine) return;
+  try{
+    const meta  = syncMeta();
+    const cloud = await fetchCloud();
+    const cloudHas = !!(cloud && cloud.data && Object.keys(cloud.data).length);
+    if(meta.userId === sbUser.id){
+      // This device has synced with this account before.
+      if(meta.dirty) await pushNow();                                   // unsent local edits go up
+      else if(cloudHas && ts(cloud.updated_at) > ts(meta.lastSyncedAt)) applyCloud(cloud); // newer elsewhere
+    } else if(!cloudHas){
+      await pushNow();             // first device on this account: upload what's here
+      syncMsg('Your data is now backed up to your account.');
+    } else if(!hasLocalData()){
+      applyCloud(cloud);           // new device with nothing on it: pull
+      syncMsg('Loaded your data from your account.');
+    } else {
+      askWhichCopy(cloud);         // both have data: never overwrite silently
+    }
+  }catch(e){ syncMsg('Sync failed: '+e.message); }
+  renderSyncUI();
+}
+
+function askWhichCopy(cloud){
+  syncBlocked = true;
+  const box = document.getElementById('syncChoice');
+  box.style.display = '';
+  syncMsg('This device and your account both have data. Which copy should we keep?');
+  document.getElementById('syncUseCloud').onclick = ()=>{
+    box.style.display='none'; syncBlocked=false; applyCloud(cloud); syncMsg('Loaded your account data.');
+  };
+  document.getElementById('syncUseLocal').onclick = async ()=>{
+    box.style.display='none'; syncBlocked=false; await pushNow(); syncMsg("Uploaded this device's data.");
+  };
+}
+
+function authCreds(){
+  return { email: document.getElementById('authEmail').value.trim(),
+           password: document.getElementById('authPass').value };
+}
+async function signIn(){
+  if(!sbInit()) return syncMsg('Sync is unavailable offline.');
+  const c = authCreds();
+  if(!c.email || !c.password) return syncMsg('Enter your email and password.');
+  syncMsg('Signing in…');
+  const { error } = await sb.auth.signInWithPassword(c);
+  if(error) return syncMsg(error.message);
+  document.getElementById('authPass').value = '';
+  syncMsg('');
+}
+async function signUp(){
+  if(!sbInit()) return syncMsg('Sync is unavailable offline.');
+  const c = authCreds();
+  if(!c.email || c.password.length < 8) return syncMsg('Enter an email and a password of 8+ characters.');
+  syncMsg('Creating account…');
+  const { data, error } = await sb.auth.signUp({ ...c, options:{ emailRedirectTo: location.origin + location.pathname } });
+  if(error) return syncMsg(error.message);
+  document.getElementById('authPass').value = '';
+  syncMsg(data.session ? '' : 'Check your email and tap the link to confirm, then sign in here.');
+}
+async function signOut(){
+  if(!sb) return;
+  if(syncMeta().dirty) await pushNow();
+  await sb.auth.signOut();
+  syncMsg('Signed out. Your data stays on this device.');
+}
+
+function renderSyncUI(){
+  const st = document.getElementById('syncStatus');
+  if(!st) return;
+  const form = document.getElementById('authForm'), out = document.getElementById('signOutBtn'), last = document.getElementById('syncLast');
+  if(sbUser){
+    const m = syncMeta();
+    st.textContent = 'Signed in as ' + sbUser.email;
+    last.textContent = m.lastSyncedAt ? 'Last synced: ' + new Date(m.lastSyncedAt).toLocaleString() : 'Not synced yet';
+    form.style.display = 'none'; out.style.display = '';
+  } else {
+    st.textContent = 'Not signed in';
+    last.textContent = 'Sign in to sync across your devices.';
+    form.style.display = ''; out.style.display = 'none';
+  }
+}
+
+function whenSbReady(tries=25){
+  if(sbInit()) return;
+  if(tries<=0) return;
+  setTimeout(()=>whenSbReady(tries-1), 300);
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(!sbUser) return;
+  if(document.visibilityState === 'visible') syncNow();
+  else if(syncMeta().dirty) pushNow();   // leaving the app: flush pending edits
+});
+window.addEventListener('online', ()=>{ if(sbUser) syncNow(); });
+
 load();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.
 const _ct = getCachedToken();
 if(_ct){ driveToken = _ct; maybeWeeklyBackup(); }
 renderDriveUI();
+renderSyncUI();
+whenSbReady();
 
 </script>
 </body>

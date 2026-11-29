@@ -1,6 +1,6 @@
 /* Funance service worker — offline support.
    Cache version is bumped automatically by .githooks/pre-commit on every commit. */
-const CACHE = 'funance-20260624142006';
+const CACHE = 'funance-20261129055854';
 const ASSETS = [
   './',
   './index.html',
