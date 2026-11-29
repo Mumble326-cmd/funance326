@@ -218,6 +218,19 @@
   .delta { font-size:9px; margin-left:6px; opacity:.85; }
   .delta.up { color:var(--bad); } .delta.down { color:var(--accent); }
   .cat-chip .cname-tap { cursor:pointer; } .cat-chip .bud-tag { color:var(--gold); font-size:10px; margin-left:4px; }
+  .imp { margin-top:14px; border-top:1px solid var(--line-soft); padding-top:12px; }
+  .imp[hidden] { display:none; }
+  .imp textarea { width:100%; min-height:70px; font-family:var(--mono); font-size:11px; }
+  .imp-status { font-size:11px; color:var(--accent); margin:8px 0; min-height:14px; }
+  .imp-list { max-height:360px; overflow:auto; border:1px solid var(--line-soft); border-radius:10px; }
+  .imp-row { display:grid; grid-template-columns:22px 52px 1fr auto auto; gap:6px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line-soft); font-size:12px; }
+  .imp-row.dup { opacity:.45; }
+  .imp-row select { padding:3px 4px; font-size:11px; width:auto; max-width:120px; }
+  .imp-row .d { color:var(--muted); font-size:10px; }
+  .imp-row .a { font-variant-numeric:tabular-nums; text-align:right; }
+  .imp-row .a.in { color:var(--accent); } .imp-row .a.out { color:var(--bad); }
+  .imp-tools { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; }
+  .imp-tools button { width:auto; padding:6px 10px; font-size:11px; }
   details.rules summary { cursor:pointer; font-size:12px; color:var(--muted); margin-top:12px; }
   .cat-items.open { display:block; }
   .cat-item { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); padding:4px 0; border-bottom:1px solid var(--line-soft); }
@@ -465,6 +478,15 @@
         <select id="expAcct"></select>
       </div>
       <button class="full" onclick="addExpense()">Add</button>
+      <button class="ghost full" style="margin-top:8px" onclick="openImport()">↑ Import ComBank statement (PDF)</button>
+    </div>
+    <div class="imp" id="impPanel" hidden>
+      <div class="hint">Unlock the PDF first (Print → Save as PDF), then pick it here. Everything is read on this device; nothing is uploaded except the entries you add. No PDF? Paste the statement text instead.</div>
+      <input type="file" id="impFile" accept="application/pdf,.pdf" onchange="impFromFile(this.files[0])" aria-label="Statement PDF">
+      <textarea id="impPaste" placeholder="…or paste statement text here" aria-label="Statement text"></textarea>
+      <div class="imp-tools"><button class="ghost" onclick="impFromPaste()">Read pasted text</button><button class="ghost" onclick="closeImport()">Close</button></div>
+      <div class="imp-status" id="impStatus"></div>
+      <div id="impPreview"></div>
     </div>
   </div>
 
@@ -762,6 +784,130 @@ function recatExpense(rid, cat){
   Object.values(state.months).forEach(mo=>(mo.expenses||[]).forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)) x.category=cat; }));
   learnRule(e.name, cat, e.type);
   render(); save();
+}
+
+/* ---- Shared statement parsing (copied verbatim into index.html) ---- */
+const SM_MON={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+function stmtNum(s){ return parseFloat(String(s).replace(/,/g,'')); }
+function stmtISO(d){ const [dd,mon,yy]=d.split(/\s+/); return yy+'-'+String(SM_MON[mon]).padStart(2,'0')+'-'+dd.padStart(2,'0'); }
+/* Group pdf.js text items into visual lines (same y), left to right. */
+function itemsToLines(items){
+  const rows=[];
+  items.forEach(it=>{
+    const s=(it.str||'').trim(); if(!s) return;
+    const x=it.transform[4], y=it.transform[5];
+    let row=rows.find(r=>Math.abs(r.y-y)<2.5);
+    if(!row){ row={y,parts:[]}; rows.push(row); }
+    row.parts.push({x,s});
+  });
+  rows.sort((a,b)=>b.y-a.y);
+  return rows.map(r=>r.parts.sort((a,b)=>a.x-b.x).map(p=>p.s).join('  '));
+}
+/* Parse ComBank statement lines. Payment vs receipt is decided by how the
+   running balance moves, so we never have to guess which column is which. */
+function parseComBank(lines){
+  const out=[]; let prev=null;
+  const rx=/^(\d{2} [A-Z][a-z]{2} \d{4})\s+(\d{2} [A-Z][a-z]{2} \d{4})\s+(.*?)\s+([\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})$/;
+  for(const raw of lines){
+    const l=raw.replace(/\s+/g,' ').trim();
+    const ob=l.match(/BALANCE AS OF \S+\s+(-?[\d,]+\.\d{2})/);
+    if(ob && prev===null && !/CLOSING/.test(l)){ prev=stmtNum(ob[1]); continue; }
+    const m=l.match(rx); if(!m) continue;
+    const amt=stmtNum(m[4]), bal=stmtNum(m[5]);
+    let dir;
+    if(prev!==null && Math.abs(prev-amt-bal)<0.015) dir='out';
+    else if(prev!==null && Math.abs(prev+amt-bal)<0.015) dir='in';
+    else dir=/^(PURCHASE|WITHDRAWAL)/i.test(m[3])?'out':'in';   // fallback if balance chain breaks
+    const desc=m[3].replace(/^PURCHASE\s+/i,'').trim();
+    const name=desc.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()).slice(0,40);
+    out.push({ date: stmtISO(m[1]), name, amount: amt, dir, bal });
+    prev=bal;
+  }
+  return out;
+}
+
+/* ============================================================
+   ComBank statement importer
+   - pdf.js loads from a CDN only when you use this (offline: paste text).
+   - Lines are rebuilt from text positions, then parsed by parseComBank().
+   - Rows already in Funance (same day + amount) start unticked.
+   ============================================================ */
+const PDFJS_VER='4.10.38';
+let impRows=[];
+async function loadPdfJs(){
+  if(window._pdfjs) return window._pdfjs;
+  const base=`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/`;
+  const lib=await import(base+'pdf.min.mjs');
+  // Browsers refuse cross-origin worker URLs, so wrap the worker in a same-origin blob.
+  const blob=new Blob([`import "${base}pdf.worker.min.mjs";`],{type:'text/javascript'});
+  lib.GlobalWorkerOptions.workerPort=new Worker(URL.createObjectURL(blob),{type:'module'});
+  return window._pdfjs=lib;
+}
+function openImport(){ const p=document.getElementById('impPanel'); p.hidden=false; if(p.scrollIntoView) p.scrollIntoView({behavior:'smooth',block:'start'}); }
+function closeImport(){ document.getElementById('impPanel').hidden=true; impRows=[]; document.getElementById('impPreview').innerHTML=''; impMsg(''); }
+function impMsg(m){ const el=document.getElementById('impStatus'); if(el) el.textContent=m||''; }
+async function impFromFile(file){
+  if(!file) return;
+  impMsg('Reading '+file.name+'…');
+  try{
+    const lib=await loadPdfJs();
+    const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+    let lines=[];
+    for(let i=1;i<=doc.numPages;i++){ const tc=await (await doc.getPage(i)).getTextContent(); lines=lines.concat(itemsToLines(tc.items)); }
+    impShow(parseComBank(lines));
+  }catch(e){
+    impMsg(/password/i.test(e.message||e.name) ? 'That PDF is still locked. Open it, enter the password, then Print → Save as PDF and pick the new copy.'
+                                                : 'Could not read that PDF ('+(e.message||e)+'). Try pasting the text instead.');
+  }
+}
+function impFromPaste(){ impShow(parseComBank(document.getElementById('impPaste').value.split(/\r?\n/))); }
+function impShow(rows){
+  if(!rows.length){ impMsg('No ComBank transactions found. Is this a Commercial Bank statement?'); document.getElementById('impPreview').innerHTML=''; return; }
+  const have=new Set(), haveLoose=new Set();
+  Object.values(state.months).forEach(mo=>{
+    (mo.expenses||[]).forEach(e=>{ const d=(e.date||'').slice(0,10), a=Number(e.amount).toFixed(2); have.add(d+'|'+a+'|'+cleanName(e.name)); haveLoose.add('out|'+d+'|'+a); });
+    (mo.income||[]).forEach(e=>{ const d=(e.date||'').slice(0,10), a=Number(e.amount).toFixed(2); have.add(d+'|'+a+'|'+cleanName(e.name)); haveLoose.add('in|'+d+'|'+a); });
+  });
+  impRows=rows.map((r,i)=>{
+    const a=r.amount.toFixed(2);
+    const dup=have.has(r.date+'|'+a+'|'+cleanName(r.name)) || haveLoose.has(r.dir+'|'+r.date+'|'+a);
+    const rule=r.dir==='out'?matchRule(r.name):null;
+    const cat=rule?rule.cat:(state.categories.includes('Other')?'Other':state.categories[0]);
+    const inType=/sal|adfactors/i.test(r.name)?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
+    return {...r, i, dup, on:!dup, cat, type:rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType)};
+  });
+  impRender();
+}
+function impRender(){
+  const el=document.getElementById('impPreview');
+  const on=impRows.filter(r=>r.on), dups=impRows.filter(r=>r.dup).length;
+  impMsg(`${impRows.length} transactions found${dups?`, ${dups} already in Funance (unticked)`:''}. Check the categories, then add.`);
+  const catOpts=c=>state.categories.map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
+  const incOpts=t=>INCOME_TYPES.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('');
+  el.innerHTML=`<div class="imp-tools"><button class="ghost" onclick="impAll(true)">Tick all</button><button class="ghost" onclick="impAll(false)">Untick all</button></div>
+    <div class="imp-list">${impRows.map(r=>`<div class="imp-row${r.dup?' dup':''}">
+      <input type="checkbox" ${r.on?'checked':''} onchange="impRows[${r.i}].on=this.checked;impCount()" aria-label="Include">
+      <span class="d">${esc(r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)))}</span>
+      <span>${esc(r.name)}${r.dup?' <span class="d">· already logged</span>':''}</span>
+      ${r.dir==='out'?`<select onchange="impRows[${r.i}].cat=this.value" aria-label="Category">${catOpts(r.cat)}</select>`
+                    :`<select onchange="impRows[${r.i}].type=this.value" aria-label="Income type">${incOpts(r.type)}</select>`}
+      <span class="a ${r.dir}">${r.dir==='in'?'+':'−'}${Number(r.amount).toLocaleString(undefined,{maximumFractionDigits:2})}</span>
+    </div>`).join('')}</div>
+    <button class="full" id="impAdd" style="margin-top:10px" onclick="impCommit()">Add ${on.length} entries</button>`;
+}
+function impAll(v){ impRows.forEach(r=>r.on=v); impRender(); }
+function impCount(){ const b=document.getElementById('impAdd'); if(b) b.textContent='Add '+impRows.filter(r=>r.on).length+' entries'; }
+function impCommit(){
+  const pick=impRows.filter(r=>r.on); if(!pick.length) return;
+  let ne=0, ni=0;
+  pick.forEach(r=>{
+    const mk=r.date.slice(0,7), m=ensureMonth(mk), date=r.date+'T06:00:00.000Z';
+    if(r.dir==='out'){ m.expenses.push({ id:id(), name:r.name, amount:r.amount, category:r.cat, type:r.type, rough:false, date, acctId:null, acctDeduct:0, src:'combank' }); ne++; }
+    else { m.income.push({ id:id(), name:r.name, amount:r.amount, type:r.type, date, acctId:null, acctAdd:0, src:'combank' }); ni++; }
+  });
+  render(); save();
+  document.getElementById('impPreview').innerHTML=''; impRows=[];
+  impMsg(`Added ${ne} expenses and ${ni} income entries. Your account balance was not changed.`);
 }
 
 /* ---- Search ---- */
@@ -1299,7 +1445,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261129063836';
+const BUILD = 'funance-20261129064521';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
