@@ -1,51 +1,58 @@
-# Funance — project context for Claude Code
+# Funance: project context for Claude Code
 
 ## What this is
 A personal finance tracker. Single-page web app, installed as a PWA on phones.
 No framework, no build step, no bundler. Plain HTML + CSS + JavaScript.
+Public: other people use it too, so never break signed-out behaviour.
 
 ## File structure
-- `index.html` — the ENTIRE app. HTML, CSS, and JS all live in this one file. There is no other source file.
-- `sw.js` — the service worker. Handles offline support and controls when users get new code.
-- `manifest.json` — PWA manifest (app name, icons, home-screen install behaviour).
-- `icon-192.png`, `icon-512.png` — app icons.
+- `index.html`: the ENTIRE app. HTML, CSS, and JS all live in this one file.
+- `sw.js`: the service worker. Offline support and when users get new code.
+- `manifest.json`: PWA manifest (name, icons, home-screen install).
+- `icon-192.png`, `icon-512.png`, `digi-funance-clean.png`, `funance_0X_*.png`: icons, mascot, pet states.
+- `.githooks/pre-commit`: bumps the version (see below).
 
 ## How it's deployed
-- Hosted on **GitHub Pages** (static hosting, no server, no database).
-- Pushing to the repo's main branch auto-rebuilds the live site in ~1 minute.
-- Users open a link and "Add to Home Screen" to install it.
+- Hosted on **GitHub Pages** (static hosting, no server of our own).
+- Pushing to `main` rebuilds the live site in ~1 minute: https://mumble326-cmd.github.io/funance326/
+- Pushes must come from Abdullah's own terminal (Claude's sandbox can't push).
 
 ## Data model (do not break this)
-- All user data lives in the browser's **localStorage** under the key **`ledger_v7`**.
-- NEVER rename that key. Renaming it makes every existing user's data disappear.
-- Data is per-device, per-browser. It is NOT synced and NOT stored on any server.
-- All money is stored internally in **LKR**. Other currencies are converted at display time
-  using rates in `state.rates`. When comparing two money values, convert both to LKR first,
-  THEN compare, THEN convert the result to the view currency. (A past bug subtracted a
-  LKR value from a non-LKR value directly — don't reintroduce that.)
+- Local copy: browser **localStorage** key **`ledger_v7`**. NEVER rename it, or every
+  existing user's data disappears.
+- All money is stored internally in **LKR**; other currencies convert at display time via
+  `state.rates`. Convert both values to LKR BEFORE comparing or subtracting.
 
-## The service worker update habit (THE TASK IS ABOUT THIS)
-- `sw.js` has a cache version string, currently like `funance-v1`.
-- Users only receive new code when that version string CHANGES between pushes.
-- Right now it's bumped by hand (`funance-v1` -> `funance-v2` -> ...). It's easy to forget,
-  and forgetting means users stay stuck on the old cached version.
+## Account & sync (Supabase), added Nov 2026
+- Optional email/password login. Signed out = exactly the old behaviour (localStorage only).
+- Signed in: `save()` still writes `ledger_v7` first, then `queuePush()` upserts the whole
+  state (2s debounce) to the user's single row in `public.ledgers` (`user_id`, `data` jsonb,
+  `updated_at`).
+- `syncNow()` runs on sign-in, app open, foreground and coming back online:
+  - device synced this account before → push if dirty, else pull if cloud is newer
+  - cloud empty → upload this device
+  - device empty → pull
+  - both have data → ask the user (`askWhichCopy`), never overwrite silently
+- Device-only fields, never synced: `driveConnected`, `driveFileId`, `lastBackupTimestamp`.
+- Sync bookkeeping lives in localStorage key `funance_sync` (not inside `ledger_v7`).
+- Security comes from **Row Level Security**: policies allow select/insert/update only where
+  `auth.uid() = user_id`. The publishable key in `index.html` is public by design.
+  The secret/service key and the database password must NEVER be committed.
+- Supabase Auth Site URL and Redirect URL are set to the GitHub Pages address.
+- Known trade-off: if two devices both edit offline, the last one to sync wins.
+- "Reset everything" also wipes the cloud copy while signed in.
 
-## THE TASK
-Automate the service worker versioning so I never have to bump it by hand again.
-I want: every time I push, the service worker cache version is guaranteed to be unique
-(e.g. derived from the git commit hash, a timestamp, or a git pre-push hook that bumps it),
-so users reliably get the latest code on refresh and the "stale cache" problem becomes
-impossible to forget.
+## Google Drive backup
+- Separate, optional backup (drive.file scope). GIS loads lazily inside `requestToken()`,
+  never on startup (eager loading caused sign-in popups).
 
-Please:
-1. Look at how `sw.js` currently defines its version.
-2. Recommend the simplest reliable approach for a GitHub Pages + plain-static setup like this
-   (no build step currently — flag if your approach adds one).
-3. Walk me through it step by step and explain WHAT each part does as you go — I'm learning
-   the fundamentals, not just copy-pasting. I want to understand the git hook / versioning
-   mechanism, not just have it work.
-4. Make the change, show me the diff, and let me review before anything is committed.
+## Versioning (automated)
+- `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
+  `index.html` (`BUILD`, shown in the footer) on every commit.
+- Activate once per clone: `git config core.hooksPath .githooks`.
+- A rebase does NOT run the hook, so commit again afterwards to refresh the stamp.
+- New SW → `controllerchange` → one auto-reload into the new code.
 
 ## How I work
-Explain as you go. I'm new to git hooks and deployment automation but I learn fast and I
-want real understanding, not magic. Keep it tight; I'll ask if I want more depth.
+Explain as you go. I'm learning fundamentals, not copy-pasting. Show the diff and let me
+review before committing. Keep it tight; I'll ask if I want more depth.
