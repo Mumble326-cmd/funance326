@@ -1255,6 +1255,19 @@ function qlCommit(){
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
     +(acct?' · '+acct.name+' updated.':' · no account changed.'));
 }
+/* Android share target (manifest "share_target"): sharing an SMS to Funance opens
+   index.html?shared_text=… The text goes straight into Quick log and is parsed, then it
+   is removed from the address bar so a refresh or bookmark never carries the SMS around. */
+function qlFromShare(){
+  let t=null; try{ t=new URLSearchParams(location.search).get('shared_text'); }catch(e){}
+  if(!t) return;
+  showPage('home');
+  try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}   // after showPage: it rewrites the hash but keeps ?query
+  const card=document.getElementById('qlCard'); if(card) card.open=true;
+  document.getElementById('qlText').value=t;
+  qlParse();
+  if(card && card.scrollIntoView) try{ card.scrollIntoView({block:'start'}); }catch(e){}
+}
 
 /* ============================================================
    Pages: Home / Spending / Money, switched by the bottom tab bar.
@@ -1894,7 +1907,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261130085100';
+const BUILD = 'funance-20261130085206';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2354,6 +2367,7 @@ window.addEventListener('storage', e=>{
 
 load();
 showPage((location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
+qlFromShare();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.
 const _ct = getCachedToken();
 if(_ct){ driveToken = _ct; maybeWeeklyBackup(); }
