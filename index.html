@@ -231,6 +231,31 @@
   .imp-row .a.in { color:var(--accent); } .imp-row .a.out { color:var(--bad); }
   .imp-tools { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; }
   .imp-tools button { width:auto; padding:6px 10px; font-size:11px; }
+  /* Quick log (Home): paste bank SMS → cards → Add all */
+  details.ql > summary { list-style:none; cursor:pointer; }
+  details.ql > summary::-webkit-details-marker { display:none; }
+  details.ql > summary h2 { margin:0; }
+  details.ql[open] > summary h2 { margin-bottom:10px; }
+  .ql textarea { width:100%; min-height:84px; font-family:var(--mono); font-size:11px; background:var(--panel-2); color:var(--ink);
+    border:1px solid var(--line); border-radius:11px; padding:10px 12px; outline:none; resize:vertical; }
+  .ql-acct { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; font-size:11px; color:var(--muted); margin:8px 0; }
+  .ql-acct select { padding:7px 9px; font-size:12px; }
+  .ql-card { display:grid; grid-template-columns:22px 1fr auto; gap:4px 8px; align-items:center; padding:10px 12px; margin-top:8px;
+    border:1px solid var(--line-soft); border-radius:12px; font-size:13px; }
+  .ql-card input[type=checkbox] { width:auto; }
+  .ql-card.dup { border-color:var(--gold); }
+  .ql-card.off { opacity:.5; }
+  .ql-card .m { font-weight:600; overflow-wrap:anywhere; }
+  .ql-card .a { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+  .ql-card .a.in { color:var(--accent); } .ql-card .a.out { color:var(--bad); }
+  .ql-card .meta, .ql-card select, .ql-card .note { grid-column:2/-1; }
+  .ql-card .meta { font-size:10px; color:var(--muted); letter-spacing:.3px; }
+  .ql-card .note { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+  .ql-card select { padding:6px 8px; font-size:12px; }
+  .ql-badge { display:inline-block; font-size:9px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:2px 6px;
+    border-radius:6px; margin-left:6px; vertical-align:middle; background:var(--gold); color:#1a1405; }
+  .ql-badge.bad { background:var(--bad); color:#1a0806; }
+  .ql-badge.new { background:var(--accent-dim); color:var(--ink); }
   details.rules summary { cursor:pointer; font-size:12px; color:var(--muted); margin-top:12px; }
   .cat-items.open { display:block; }
   .cat-item { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); padding:4px 0; border-bottom:1px solid var(--line-soft); }
@@ -408,6 +433,16 @@
   </div>
 
   <section class="page" id="page-home">
+  <!-- Quick log: paste ComBank SMS (or type "uber 467"), check the cards, add all -->
+  <details class="card ql" id="qlCard">
+    <summary><h2><span>Quick log</span><span class="scope-tag">paste bank SMS</span></h2></summary>
+    <textarea id="qlText" placeholder="Paste bank SMS here (one or many), or type lines like: uber 467 · fridge 153080 shopping" aria-label="Paste bank SMS"></textarea>
+    <div class="ql-acct"><label for="qlAcct">Log to</label><select id="qlAcct" onchange="qlSetAcct(this.value)"></select></div>
+    <div class="imp-tools"><button onclick="qlParse()">Parse</button><button class="ghost" onclick="qlClear()">Clear</button></div>
+    <div class="imp-status" id="qlStatus"></div>
+    <div id="qlList"></div>
+  </details>
+
   <!-- Hero: total cash now (swipeable — slide 0: balance+mascot, slide 1: monthly breakdown) -->
   <div class="hero" id="heroCard">
     <div class="hero-track" id="heroTrack">
@@ -815,12 +850,20 @@ const CANON=[
 ];
 function canonName(n){ const hit=CANON.find(([rx])=>rx.test(String(n||'').trim())); return hit?hit[1]:n; }
 function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
-function matchRule(name){
+/* Quick log only: restaurants → Eating out, deliveries → Food delivery. Checked before SEED_RULES. */
+const QUICK_RULES = [
+  ['uber eats','Food delivery','One-off'],['pickme food','Food delivery','One-off'],
+  ['restaurant','Eating out','One-off'],['cafe','Eating out','One-off'],['shawarma','Eating out','One-off'],['kfc','Eating out','One-off'],
+  ['pizza','Eating out','One-off'],['burger','Eating out','One-off'],['mcdonalds','Eating out','One-off'],['bakery','Eating out','One-off'],
+  ['kottu','Eating out','One-off'],['biryani','Eating out','One-off'],['dine','Eating out','One-off'],['eatery','Eating out','One-off'],
+].map(([kw,cat,type])=>({kw,cat,type,seed:true}));
+/* anyCat=true (Quick log): suggest a category even if it isn't in your list yet; it is added on first use. */
+function matchRule(name, anyCat){
   const n=' '+cleanName(name)+' ';
   if(!n.trim()) return null;
-  const fits=r=>state.categories.includes(r.cat) && n.includes(' '+r.kw+' ');
+  const fits=r=>(anyCat || state.categories.includes(r.cat)) && n.includes(' '+r.kw+' ');
   const best=list=>list.filter(fits).sort((a,b)=>b.kw.length-a.kw.length)[0];
-  return best(state.rules||[]) || best(SEED_RULES) || null;
+  return best(state.rules||[]) || (anyCat && best(QUICK_RULES)) || best(SEED_RULES) || null;
 }
 function autoTag(){
   const hint=document.getElementById('tagHint');
@@ -991,6 +1034,229 @@ function impCommit(){
 }
 
 /* ============================================================
+   Quick log (Home): paste ComBank SMS, or type "uber 467" / "fridge 153080 shopping".
+   - parseComBankSMS(text) reads ONE message and returns
+     { type, merchant, amount, date, time, card, raw } or null if it doesn't parse.
+     type: 'expense' | 'transfer' (deposits: you choose transfer or income) | 'cancel' | 'skip' (OTP)
+   - OTP messages are dropped before anything is shown or stored.
+   - Duplicate = same amount + date + time, because the same Uber route on another
+     trip is NOT a duplicate. Typed lines have no time: amount + date + name.
+   - Always LKR. Entries go to the "Log to" account (state.quickAcct), so both cards
+     on one ComBank account land in the same place; the card number is kept per entry.
+   ============================================================ */
+const QL={
+  otp:/\bOTP\b|one[\s-]?time\s+pass|verification\s+code/i,
+  // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
+  cancel:/transaction\s+at\s+(.+?)\s+(?:.*?\s)?has\s+been\s+cancel+ed/i,
+  // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #8378
+  purchase:/purchase\s+at\s+(.+?)\s+for\s+(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
+  // 1,234.00 LKR at <MERCHANT> on 28/11/26
+  alt:/([\d,]+(?:\.\d{1,2})?)\s*LKR\s+at\s+(.+?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
+  // Cash withdrawal LKR 10,000.00 at <LOCATION> [on 28/11/26 10:02 AM]
+  atm:/cash\s+withdrawal\s+(?:of\s+)?(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+at\s+(.+?)(?=\s+on\s+\d|\s+from\s|\s+using\s|\.\s|\.?$)(?:\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?)?/i,
+  // CRM Deposit at 13:38 for Rs. 160,000.00   (no date in the SMS: today)
+  crm:/CRM\s+Deposit\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s+for\s+(?:Rs\.?|LKR)\s*([\d,]+(?:\.\d{1,2})?)/i,
+  // LKR 5,000.00 credited to A/c ...
+  credit:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:has\s+been\s+|is\s+)?credited\s+to/i,
+  card:/(?:ending|#)\s*(?:with\s+|in\s+)?#?\s*[xX*]*(\d{4})\b/i,
+};
+// A new line starting with one of these is always a new message, even without a blank line.
+const QL_START=/^(?:purchase\s+at|crm\s+deposit|your\s+transaction|cash\s+withdrawal)\b/i;
+function qlNum(s){ return parseFloat(String(s).replace(/,/g,'')); }
+function qlDate(s){ const [d,m,y]=String(s).split('/').map(Number); if(!(m>=1&&m<=12&&d>=1&&d<=31)) return null;
+  return (y<100?2000+y:y)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+function qlTime(s){ const m=String(s||'').match(/(\d{1,2}):(\d{2})\s*([AP]M)?/i); if(!m) return null;
+  let h=+m[1]; const ap=(m[3]||'').toUpperCase(); if(ap==='PM'&&h<12) h+=12; if(ap==='AM'&&h===12) h=0;
+  return (h>23||+m[2]>59) ? null : String(h).padStart(2,'0')+':'+m[2]; }
+// The bank's merchant field is fixed-width with the country glued on the end ("...BAMBALAPITIYALK").
+function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\s*$/,'').trim(); }
+function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
+  return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
+function parseComBankSMS(text){
+  const raw=String(text||'').replace(/\s+/g,' ').trim();
+  if(!raw) return null;
+  if(QL.otp.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
+  const cm=raw.match(QL.card), card=cm?cm[1]:null;
+  const ok=a=>a>0;
+  let m;
+  if((m=raw.match(QL.cancel))) return { type:'cancel', merchant:qlMerchant(m[1]), amount:null, date:null, time:null, card, raw };
+  if((m=raw.match(QL.purchase)) && qlDate(m[3]) && ok(qlNum(m[2])))
+    return { type:'expense', merchant:qlMerchant(m[1]), amount:qlNum(m[2]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
+  if((m=raw.match(QL.alt)) && qlDate(m[3]) && ok(qlNum(m[1])))
+    return { type:'expense', merchant:qlMerchant(m[2]), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
+  if((m=raw.match(QL.atm)) && ok(qlNum(m[1])))
+    return { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||todayISO(), time:qlTime(m[4]), card, raw };
+  if((m=raw.match(QL.crm)) && ok(qlNum(m[2])))
+    return { type:'transfer', merchant:'Cash deposit (CRM)', amount:qlNum(m[2]), date:todayISO(), time:qlTime(m[1]), card:null, raw };
+  if((m=raw.match(QL.credit)) && ok(qlNum(m[1])))
+    return { type:'transfer', merchant:'Deposit', amount:qlNum(m[1]), date:todayISO(), time:null, card:null, raw };
+  return null;
+}
+// Typed shorthand: "<what> <amount> [category]", e.g. "uber 467" or "fridge 153080 shopping".
+function parseTypedLine(text){
+  const raw=String(text||'').replace(/\s+/g,' ').trim();
+  if(!raw || raw.length>60) return null;
+  const m=raw.match(/^([a-z][a-z0-9'&.\- ]*?)\s+(?:rs\.?\s*|lkr\s*)?(\d[\d,]*(?:\.\d{1,2})?)(?:\s+([a-z][a-z &\-]*))?$/i);
+  if(!m || !(qlNum(m[2])>0)) return null;
+  return { type:'expense', merchant:m[1].trim(), amount:qlNum(m[2]), date:todayISO(), time:null, card:null, cat:m[3]?m[3].trim():null, typed:true, raw };
+}
+function qlParseOne(s){ return parseComBankSMS(s) || parseTypedLine(s); }
+/* Split a paste into messages. Blank lines always separate. Inside a block, a line joins
+   the previous one (SMS often wrap) unless it clearly starts a new message. */
+function qlSplit(text){
+  const out=[];
+  String(text||'').replace(/\r/g,'').split(/\n\s*\n/).forEach(block=>{
+    const lines=block.split('\n').map(l=>l.trim()).filter(Boolean);
+    let cur='';
+    // A line joins the message above only if that still reads as ONE message (a wrapped SMS,
+    // or the rest of an OTP). Otherwise it starts a new one, so junk never swallows a good line.
+    const joins=l=>{
+      if(QL_START.test(l)) return false;
+      const alone=qlParseOne(l), both=qlParseOne(cur+' '+l);
+      return qlParseOne(cur) ? (!alone && !!both) : !(alone && !both);
+    };
+    lines.forEach(l=>{
+      if(!cur) cur=l;
+      else if(joins(l)) cur+=' '+l;
+      else { out.push(cur); cur=l; }
+    });
+    if(cur) out.push(cur);
+  });
+  return out;
+}
+function qlDay(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function qlKey(e){ return Number(e.amount).toFixed(2)+'|'+e.date+'|'+(e.time||('n:'+cleanName(e.name))); }
+function qlExistingKeys(){
+  const keys=[];
+  Object.values(state.months).forEach(mo=>['expenses','income','transfers'].forEach(f=>(mo[f]||[]).forEach(e=>{
+    const d=new Date(e.date); if(isNaN(d)) return;
+    keys.push(qlKey({ amount:e.amount, date:qlDay(d), time:e.time, name:e.name }));
+  })));
+  return keys;
+}
+function qlCatName(s){ const hit=state.categories.find(c=>c.toLowerCase()===s.toLowerCase());
+  return hit || s.charAt(0).toUpperCase()+s.slice(1).toLowerCase(); }
+
+let qlRows=[];
+function qlMsg(m){ const el=document.getElementById('qlStatus'); if(el) el.textContent=m||''; }
+function qlFillAcct(){
+  const sel=document.getElementById('qlAcct'); if(!sel) return;
+  sel.innerHTML='<option value="">No account (balances unchanged)</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  sel.value=state.liquids.some(a=>a.id===state.quickAcct)?state.quickAcct:'';
+}
+function qlSetAcct(v){ state.quickAcct=v||null; save(); qlFillAcct(); qlRender(); }
+function qlClear(){ document.getElementById('qlText').value=''; qlRows=[]; qlMsg(''); qlRender(); }
+function qlParse(){
+  const pieces=qlSplit(document.getElementById('qlText').value);
+  const seen=new Set(qlExistingKeys());
+  let otp=0; qlRows=[];
+  pieces.forEach(p=>{
+    const r=qlParseOne(p);
+    if(r && r.type==='skip'){ otp++; return; }
+    if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140) }); return; }
+    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false };
+    if(r.type==='expense'){
+      const rule=matchRule(r.merchant,true);
+      row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
+      row.suggested=rule?rule.cat:'Other';
+      row.cat=r.cat?qlCatName(r.cat):row.suggested;
+      row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
+    } else if(r.type==='transfer'){ row.name=r.merchant; row.flow='transfer'; }
+    else { row.name=r.merchant; row.pick=''; }
+    if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k)){ row.dup=true; row.on=false; } seen.add(k); }
+    qlRows.push(row);
+  });
+  const good=qlRows.filter(r=>r.kind!=='bad').length, bad=qlRows.length-good, dups=qlRows.filter(r=>r.dup).length;
+  qlMsg(!qlRows.length&&!otp ? 'Nothing to parse yet.'
+    : [good+' parsed', dups?dups+' possible duplicate'+(dups>1?'s':'')+' (unticked)':'', bad?bad+" couldn't parse":'', otp?otp+' OTP ignored':''].filter(Boolean).join(' · '));
+  qlRender();
+}
+/* Entries a cancellation could refer to: same merchant word, same card when both are known.
+   SMS sit next to the purchase they cancel, so this paste's entries come first, nearest first;
+   then logged entries, newest first. Nothing is pre-selected. */
+function qlCancelOptions(r){
+  const kw=cleanName(r.merchant).split(' ')[0]||'';
+  if(!kw) return [];
+  const cardOk=c=>!r.card||!c||c===r.card;
+  const money=a=>'LKR '+Number(a).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  const pasted=qlRows.filter(x=>x.kind==='expense' && cleanName(x.name+' '+x.merchant).includes(kw) && cardOk(x.card))
+    .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
+    .map(x=>({ v:'b:'+x.i, label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
+  const logged=[];
+  Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
+    if(!cleanName(e.name).includes(kw) || !cardOk(e.card)) return;
+    const d=new Date(e.date); if(isNaN(d)) return;
+    logged.push({ v:'e:'+mk+':'+e.id, sort:qlDay(d)+' '+(e.time||'12:00'), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
+  }));
+  return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,40);
+}
+function qlTick(i,v){ qlRows[i].on=v; qlRender(); }
+function qlSetCat(i,v){ qlRows[i].cat=v; qlRender(); }
+function qlAddCount(){ return qlRows.filter(r=>r.on && (r.kind==='expense'||r.kind==='transfer'||(r.kind==='cancel'&&r.pick))).length; }
+function qlRender(){
+  const el=document.getElementById('qlList'); if(!el) return;
+  if(!qlRows.length){ el.innerHTML=''; return; }
+  const catOpts=c=>(state.categories.includes(c)?state.categories:[...state.categories,c])
+    .map(x=>`<option value="${esc(x)}"${x===c?' selected':''}>${esc(x)}${state.categories.includes(x)?'':' (new)'}</option>`).join('');
+  const amt=(r,sign)=>`<span class="a ${sign==='+'?'in':'out'}">${sign}LKR ${Number(r.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
+  const when=r=>[r.date?r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':''].filter(Boolean).join(' · ');
+  const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
+  const noAcct=!state.liquids.some(a=>a.id===state.quickAcct);
+  el.innerHTML=qlRows.map(r=>{
+    if(r.kind==='bad') return `<div class="ql-card off"><span></span><span class="m">Couldn't parse<span class="ql-badge bad">skipped</span></span><span></span><div class="note">${esc(r.raw)}</div></div>`;
+    const cls='ql-card'+(r.dup?' dup':'')+(r.on?'':' off');
+    const dup=r.dup?'<span class="ql-badge">duplicate?</span>':'';
+    if(r.kind==='expense') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}${state.categories.includes(r.cat)?'':'<span class="ql-badge new">new tag</span>'}</span>${amt(r,'−')}
+      <div class="meta">${esc(when(r))}</div>
+      <select onchange="qlSetCat(${r.i},this.value)" aria-label="Category">${catOpts(r.cat)}</select></div>`;
+    if(r.kind==='transfer') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}</span>${amt(r,'+')}
+      <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
+      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>Transfer: my own money, not income</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select></div>`;
+    const opts=qlCancelOptions(r);
+    return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(r.name)}<span class="ql-badge bad">pick one</span></span><span></span>
+      <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · no amount in the SMS</div>
+      <select onchange="qlRows[${r.i}].pick=this.value;qlRender()" aria-label="Which entry was cancelled"><option value="">Which one was cancelled? Nothing is removed until you pick.</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
+  }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">Add all (${qlAddCount()})</button>`;
+}
+function qlRemoveExisting(mk,rid){
+  const mo=state.months[mk]; const e=mo&&(mo.expenses||[]).find(x=>x.id===rid); if(!e) return false;
+  if(e.acctId && e.acctDeduct){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount+e.acctDeduct).toFixed(2); }
+  mo.expenses=mo.expenses.filter(x=>x.id!==rid); return true;
+}
+function qlCommit(){
+  const pick=qlRows.filter(r=>r.on && r.kind!=='bad'); if(!qlAddCount()) return;
+  const acct=state.liquids.find(a=>a.id===state.quickAcct)||null;
+  const skip=new Set(); let ne=0, ni=0, nt=0, nc=0;
+  // Cancellations first: one can cancel an entry from this same paste.
+  pick.filter(r=>r.kind==='cancel' && r.pick).forEach(r=>{
+    const [k,a,b]=r.pick.split(':');
+    if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(a,b)) nc++;
+  });
+  pick.forEach(r=>{
+    if(r.kind==='cancel' || skip.has(r.i)) return;
+    const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
+    const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
+    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, acctId:acct?acct.id:null, src:r.src };
+    const delta=acct?fromLkr(r.amount, acct.cur||'LKR'):0;
+    if(r.kind==='expense'){
+      if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
+      if(acct) acct.amount=+(acct.amount-delta).toFixed(2);
+      m.expenses.push({ ...base, category:r.cat, type:r.type, rough:false, acctDeduct:delta });
+      if(r.cat!==r.suggested) learnRule(r.merchant, r.cat, r.type);
+      ne++;
+    } else {
+      if(acct) acct.amount=+(acct.amount+delta).toFixed(2);
+      if(r.flow==='income'){ m.income.push({ ...base, type:'Other', acctAdd:delta }); ni++; }
+      else { if(!m.transfers) m.transfers=[]; m.transfers.push({ ...base, acctAdd:delta }); nt++; }   // moves money into the account, not income
+    }
+  });
+  qlRows=[]; document.getElementById('qlText').value='';
+  render(); save();
+  qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
+    +(acct?' · '+acct.name+' updated.':' · no account changed.'));
+}
+
+/* ============================================================
    Pages: Home / Spending / Money, switched by the bottom tab bar.
    The current page is kept in the URL hash (#spend) so refresh keeps it.
    ============================================================ */
@@ -1146,6 +1412,7 @@ function addExpense(){
   const acctId=document.getElementById("expAcct").value;
   const dStr=document.getElementById("expDate").value || todayISO();
   if(isNaN(amt)) return;
+  state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
   const name=nameRaw||(isRough?"Rough estimate":"Spend");
   const d=new Date(dStr+"T12:00:00");
@@ -1278,13 +1545,14 @@ function render(){
   vc.innerHTML=""; curList().forEach(c=>vc.add(new Option(c,c))); vc.value=cur;
   ["liqCur","expCur","goalCur","incCur"].forEach(idd=>fillSelect(document.getElementById(idd),curList(),"LKR"));
   const ea=document.getElementById("expAcct");
-  if(ea){ const prev=ea.value;
+  if(ea){ const first=!ea.options.length, prev=first?state.lastExpAcct:ea.value;   // first fill: last account used
     ea.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ea.value=prev; }
   const ia=document.getElementById("incAcct");
   if(ia){ const prev=ia.value;
     ia.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ia.value=prev; }
+  qlFillAcct();
   fillSelect(document.getElementById("expType"),EXPENSE_TYPES);
   const ecEl=document.getElementById("expCat"); const prevCat=ecEl?ecEl.value:null;
   fillSelect(ecEl,state.categories);
@@ -1626,7 +1894,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261129162153';
+const BUILD = 'funance-20261130085100';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
