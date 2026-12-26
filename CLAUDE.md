@@ -50,7 +50,8 @@ Public: other people use it too, so never break signed-out behaviour.
 ## Sharing into Quick log
 - Android share (text or a `.md`/`.txt` file) POSTs to `./share`. `sw.js` answers it on the
   device, keeps the text in the `funance-share` cache and opens `index.html?share=1`.
-- `qlFromShare()` reads it once and deletes it. Bank SMS must never go to the server.
+- `qlFromShare()` reads it once and deletes it. Texts shared this way stay on the device.
+  Only the MacroDroid route below uses the server.
 - Foreign charges keep the original as `fx:{cur,amt}`; `amount` is still LKR.
 
 ## Bank SMS sent by the phone (MacroDroid)
