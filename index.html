@@ -1063,7 +1063,8 @@ function impShow(rows, fromFile){
   });
   impRows=rows.map((r,i)=>{
     const a=r.amount.toFixed(2);
-    const dup=(r.ref&&haveRef.has(r.ref)) || have.has(r.date+'|'+a+'|'+cleanName(r.name)) || haveLoose.has(r.dir+'|'+r.date+'|'+a);
+    const dup=(r.ref&&haveRef.has(r.ref)) || have.has(r.date+'|'+a+'|'+cleanName(r.name)) || haveLoose.has(r.dir+'|'+r.date+'|'+a)
+      || (r.dir==='out' && allExpenses().some(e=>e.fx && sameFxCharge(r,e)));   // logged from a USD alert
     const rule=r.dir==='out'?matchRule(r.name):null;
     const cat=r.fileCat||(rule?rule.cat:(state.categories.includes('Other')?'Other':state.categories[0]));
     const inType=/sal|adfactors/i.test(r.name)?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
@@ -1117,7 +1118,8 @@ function impCommit(){
    - OTP messages are dropped before anything is shown or stored.
    - Duplicate = same amount + date + time, because the same Uber route on another
      trip is NOT a duplicate. Typed lines have no time: amount + date + name.
-   - Always LKR. Entries go to the "Log to" account (state.quickAcct), so both cards
+   - Stored in LKR. Foreign charges convert at your own rate (Money > Currency) and keep the
+     original as fx:{cur,amt}; the bank's final LKR figure differs a little. Entries go to the "Log to" account (state.quickAcct), so both cards
      on one ComBank account land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
@@ -1125,7 +1127,8 @@ const QL={
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
   cancel:/transaction\s+at\s+(.+?)\s+(?:.*?\s)?has\s+been\s+cancel+ed/i,
   // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #8378
-  purchase:/purchase\s+at\s+(.+?)\s+for\s+(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
+  // Same shape for foreign charges: ... for USD 20.00 on 04/12/26 02:38 PM
+  purchase:/purchase\s+at\s+(.+?)\s+for\s+(LKR|Rs\.?|[A-Z]{3})\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
   // 1,234.00 LKR at <MERCHANT> on 28/11/26
   alt:/([\d,]+(?:\.\d{1,2})?)\s*LKR\s+at\s+(.+?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
   // Cash withdrawal LKR 10,000.00 at <LOCATION> [on 28/11/26 10:02 AM]
@@ -1145,7 +1148,8 @@ function qlTime(s){ const m=String(s||'').match(/(\d{1,2}):(\d{2})\s*([AP]M)?/i)
   let h=+m[1]; const ap=(m[3]||'').toUpperCase(); if(ap==='PM'&&h<12) h+=12; if(ap==='AM'&&h===12) h=0;
   return (h>23||+m[2]>59) ? null : String(h).padStart(2,'0')+':'+m[2]; }
 // The bank's merchant field is fixed-width with the country glued on the end ("...BAMBALAPITIYALK").
-function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\s*$/,'').trim(); }
+function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\s*$/,'')
+  .replace(/\s+\+?\d{7,}\s*[A-Z]{0,2}\s*$/,'').trim(); }   // foreign merchants: "... +14152360599 US"
 function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
 function parseComBankSMS(text){
@@ -1156,8 +1160,16 @@ function parseComBankSMS(text){
   const ok=a=>a>0;
   let m;
   if((m=raw.match(QL.cancel))) return { type:'cancel', merchant:qlMerchant(m[1]), amount:null, date:null, time:null, card, raw };
-  if((m=raw.match(QL.purchase)) && qlDate(m[3]) && ok(qlNum(m[2])))
-    return { type:'expense', merchant:qlMerchant(m[1]), amount:qlNum(m[2]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
+  if((m=raw.match(QL.purchase)) && qlDate(m[4]) && ok(qlNum(m[3]))){
+    const cur=/^(LKR|Rs)/i.test(m[2])?'LKR':m[2].toUpperCase(), amt=qlNum(m[3]);
+    const row={ type:'expense', merchant:qlMerchant(m[1]), amount:amt, date:qlDate(m[4]), time:qlTime(m[5]), card, raw };
+    if(cur!=='LKR'){
+      const rate=state.rates[cur];
+      if(!(rate>0)) return { type:'norate', cur, raw };       // never guess a rate
+      row.amount=+toLkr(amt,cur).toFixed(2); row.fx={ cur, amt };
+    }
+    return row;
+  }
   if((m=raw.match(QL.alt)) && qlDate(m[3]) && ok(qlNum(m[1])))
     return { type:'expense', merchant:qlMerchant(m[2]), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.atm)) && ok(qlNum(m[1])))
@@ -1203,15 +1215,25 @@ function qlSplit(text){
   return out;
 }
 function qlDay(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function qlKey(e){ return Number(e.amount).toFixed(2)+'|'+e.date+'|'+(e.time||('n:'+cleanName(e.name))); }
+// Foreign charges compare by the original amount, so changing your rate can't hide a duplicate.
+function qlKey(e){ return (e.fx?e.fx.cur+Number(e.fx.amt).toFixed(2):Number(e.amount).toFixed(2))+'|'+e.date+'|'+(e.time||('n:'+cleanName(e.name))); }
 function qlExistingKeys(){
   const keys=[];
   Object.values(state.months).forEach(mo=>['expenses','income','transfers'].forEach(f=>(mo[f]||[]).forEach(e=>{
     const d=new Date(e.date); if(isNaN(d)) return;
-    keys.push(qlKey({ amount:e.amount, date:qlDay(d), time:e.time, name:e.name }));
+    keys.push(qlKey({ amount:e.amount, date:qlDay(d), time:e.time, name:e.name, fx:e.fx }));
   })));
   return keys;
 }
+/* Is this the same foreign charge as one already logged? The bank's LKR figure never equals
+   our estimate, so match loosely: same merchant, within 3 days, within 10%. */
+function sameFxCharge(a,b){
+  const day=d=>Date.parse(String(d).slice(0,10));
+  return cleanName(canonName(a.name))===cleanName(canonName(b.name))
+    && Math.abs(day(a.date)-day(b.date))<=3*864e5
+    && Math.abs(a.amount-b.amount)<=0.1*Math.max(a.amount,b.amount);
+}
+function allExpenses(){ return Object.values(state.months).flatMap(mo=>mo.expenses||[]); }
 function qlCatName(s){ const hit=state.categories.find(c=>c.toLowerCase()===s.toLowerCase());
   return hit || s.charAt(0).toUpperCase()+s.slice(1).toLowerCase(); }
 
@@ -1224,15 +1246,25 @@ function qlFillAcct(){
 }
 function qlSetAcct(v){ state.quickAcct=v||null; save(); qlFillAcct(); qlRender(); }
 function qlClear(){ document.getElementById('qlText').value=''; qlRows=[]; qlMsg(''); qlRender(); }
+/* A shared money-dump.md is plain text with light markdown. Drop headings, rules and
+   struck-out lines; strip bullets, checkboxes, quotes and bold. "#9319" is not a heading. */
+function qlCleanMd(text){
+  return String(text||'').replace(/\r/g,'').split('\n').map(l=>{
+    let t=l.trim().replace(/^>\s?/,'').replace(/^(?:[-*+]|\d+[.)])\s+/,'').replace(/^\[[ xX]\]\s+/,'');
+    if(/^#{1,6}\s/.test(t) || /^([-*_])\1{2,}$/.test(t) || /^```/.test(t) || /^~~.*~~$/.test(t)) return '';
+    return t.replace(/\*\*/g,'');
+  }).join('\n');
+}
 function qlParse(){
-  const pieces=qlSplit(document.getElementById('qlText').value);
+  const pieces=qlSplit(qlCleanMd(document.getElementById('qlText').value));
   const seen=new Set(qlExistingKeys());
   let otp=0; qlRows=[];
   pieces.forEach(p=>{
     const r=qlParseOne(p);
     if(r && r.type==='skip'){ otp++; return; }
+    if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90) }); return; }
     if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140) }); return; }
-    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false };
+    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null };
     if(r.type==='expense'){
       const rule=matchRule(r.merchant,true);
       row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
@@ -1241,7 +1273,7 @@ function qlParse(){
       row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
     } else if(r.type==='transfer'){ row.name=r.merchant; row.flow='transfer'; }
     else { row.name=r.merchant; row.pick=''; }
-    if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k)){ row.dup=true; row.on=false; } seen.add(k); }
+    if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k) || (row.fx && allExpenses().some(e=>!e.fx && sameFxCharge(row,e)))){ row.dup=true; row.on=false; } seen.add(k); }
     qlRows.push(row);
   });
   const good=qlRows.filter(r=>r.kind!=='bad').length, bad=qlRows.length-good, dups=qlRows.filter(r=>r.dup).length;
@@ -1277,7 +1309,7 @@ function qlRender(){
   const catOpts=c=>(state.categories.includes(c)?state.categories:[...state.categories,c])
     .map(x=>`<option value="${esc(x)}"${x===c?' selected':''}>${esc(x)}${state.categories.includes(x)?'':' (new)'}</option>`).join('');
   const amt=(r,sign)=>`<span class="a ${sign==='+'?'in':'out'}">${sign}LKR ${Number(r.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
-  const when=r=>[r.date?r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':''].filter(Boolean).join(' · ');
+  const when=r=>[r.date?r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
   const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
   const noAcct=!state.liquids.some(a=>a.id===state.quickAcct);
   el.innerHTML=qlRows.map(r=>{
@@ -1314,7 +1346,7 @@ function qlCommit(){
     if(r.kind==='cancel' || skip.has(r.i)) return;
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
-    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, acctId:acct?acct.id:null, src:r.src };
+    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, acctId:acct?acct.id:null, src:r.src, ...(r.fx?{fx:r.fx}:{}) };
     const delta=acct?fromLkr(r.amount, acct.cur||'LKR'):0;
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
@@ -1333,11 +1365,17 @@ function qlCommit(){
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
     +(acct?' · '+acct.name+' updated.':' · no account changed.'));
 }
-/* Android share target (manifest "share_target"): sharing an SMS to Funance opens
-   index.html?shared_text=… The text goes straight into Quick log and is parsed, then it
-   is removed from the address bar so a refresh or bookmark never carries the SMS around. */
-function qlFromShare(){
-  let t=null; try{ t=new URLSearchParams(location.search).get('shared_text'); }catch(e){}
+/* Android share target: the service worker keeps a shared text or .md file in a small
+   cache and opens index.html?share=1. We read it once, delete it, and parse it.
+   Older installs still open index.html?shared_text=… until Android refreshes the manifest. */
+async function qlFromShare(){
+  const q=new URLSearchParams(location.search);
+  let t=q.get('shared_text');
+  if(q.has('share')){
+    try{ const c=await caches.open('funance-share'), r=await c.match('./shared');
+      if(r){ t=await r.text(); await c.delete('./shared'); } }catch(e){}
+    if(!t) try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+  }
   if(!t) return;
   showPage('home');
   try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}   // after showPage: it rewrites the hash but keeps ?query
@@ -1987,7 +2025,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226113547';
+const BUILD = 'funance-20261226120152';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

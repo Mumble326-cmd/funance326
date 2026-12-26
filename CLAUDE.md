@@ -46,6 +46,12 @@ Public: other people use it too, so never break signed-out behaviour.
 - Separate, optional backup (drive.file scope). GIS loads lazily inside `requestToken()`,
   never on startup (eager loading caused sign-in popups).
 
+## Sharing into Quick log
+- Android share (text or a `.md`/`.txt` file) POSTs to `./share`. `sw.js` answers it on the
+  device, keeps the text in the `funance-share` cache and opens `index.html?share=1`.
+- `qlFromShare()` reads it once and deletes it. Bank SMS must never go to the server.
+- Foreign charges keep the original as `fx:{cur,amt}`; `amount` is still LKR.
+
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
   `index.html` (`BUILD`, shown in the footer) on every commit.

@@ -1,6 +1,7 @@
 /* Funance service worker — offline support.
    Cache version is bumped automatically by .githooks/pre-commit on every commit. */
-const CACHE = 'funance-20261226113547';
+const CACHE = 'funance-20261226120152';
+const SHARE = 'funance-share';   // holds one shared text until the page picks it up
 const ASSETS = [
   './',
   './index.html',
@@ -26,25 +27,44 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE && k !== SHARE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
 });
 
+/* Android share: the phone POSTs the text or .md file to ./share. We answer it here, on
+   the device, so shared bank SMS never reach GitHub's server. */
+async function receiveShare(req) {
+  try {
+    const form = await req.formData();
+    const parts = [form.get('shared_text')];
+    for (const f of form.getAll('shared_file')) if (f && f.text && f.size < 1e6) parts.push(await f.text());
+    const text = parts.filter(Boolean).join('\n\n');
+    const c = await caches.open(SHARE);
+    await c.put('./shared', new Response(text));
+  } catch (err) { /* open the app anyway */ }
+  return Response.redirect('./index.html?share=1', 303);
+}
+
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.origin === location.origin && url.pathname.endsWith('/share')) {
+    e.respondWith(receiveShare(e.request));
+    return;
+  }
+  if (e.request.method !== 'GET') return;
   if (url.origin !== location.origin) return;
   // For page navigations (the HTML shell), bypass the BROWSER HTTP cache so a
   // fresh deploy is picked up immediately. Network-first alone isn't enough:
   // fetch() otherwise reads GitHub Pages' ~10-min cached copy of index.html.
   const isNav = e.request.mode === 'navigate' || e.request.destination === 'document';
-  const req = isNav ? new Request(e.request.url, { cache: 'no-store' }) : e.request;
   // Pages are cached under their bare address (no ?query). A shared SMS
   // (index.html?shared_text=…) is never written into the cache, and offline
   // a share still opens the cached app instead of failing.
+  // The request itself also drops the ?query, so older installs don't send SMS text either.
   const key = isNav ? url.origin + url.pathname : e.request;
+  const req = isNav ? new Request(key, { cache: 'no-store' }) : e.request;
   e.respondWith(
     fetch(req)
       .then(res => {
