@@ -150,7 +150,7 @@
   body.privacy-on .pct,
   body.privacy-on #baselineInput { filter:blur(6px); user-select:none; }
   body.privacy-on :is(.ins-split-txt, .ins li, .ins b, #chartView svg text, .bud-txt, .ql-card .a, .sort-row .meta,
-    .fx-row .amt, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .payday .big-line, .payday .sub b) { filter:blur(6px); }
+    .fx-row .amt, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .goal-edit input, .bud-tag, .imp-row .a, .payday .big-line, .payday .sub b) { filter:blur(6px); }
 
   .other-reveal { display:none; }
   .hero .cur-pick { background:rgba(0,0,0,.22); color:#fff; border:1px solid rgba(255,255,255,0.25);
@@ -475,7 +475,7 @@
   <!-- Quick log: paste ComBank SMS (or type "uber 467"), check the cards, add all -->
   <details class="card ql" id="qlCard">
     <summary><h2><span>Quick log</span><span class="scope-tag">paste bank SMS</span></h2></summary>
-    <textarea id="qlText" placeholder="Paste bank SMS here (one or many), or type lines like: uber 467 · fridge 153080 shopping" aria-label="Paste bank SMS"></textarea>
+    <textarea id="qlText" placeholder="Paste bank SMS here (one or many), or type lines like: uber 467 · fridge 90000 shopping" aria-label="Paste bank SMS"></textarea>
     <div class="ql-acct"><label for="qlAcct">Log to</label><select id="qlAcct" onchange="qlSetAcct(this.value)"></select></div>
     <div class="imp-tools"><button onclick="qlParse()">Parse</button><button class="ghost" onclick="qlClear()">Clear</button></div>
     <div class="imp-status" id="qlStatus"></div>
@@ -1303,9 +1303,7 @@ function impCommit(){
      land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
-  // otp and alert are repeated in supabase/functions/sms/index.ts: change both together
-  otp:/\bO\.?T\.?P\b|\bOTP\d+|one[\s-]?time|pass ?code|\b[tm]?PIN\b|\b(?:verification|security|authentication|authori[sz]ation|activation|access|login|log-?in|confirmation|secure)\s*code|\bcode\s+(?:is|:)|\b(?:temporary|transaction)\s+password|password\s+is/i,
-  alert:/^\s*(?:dear\s+[\w ]{1,30},\s*)?(?:your\s+)?(?:(?:purchase|transaction)\s+at\s.{1,120}?\shas\s+been\s+(?:authori[sz]ed|cancel+ed)|crm\s+deposit|cash\s+withdrawal)/i,   // a real bank alert, whatever small print follows
+  code:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b/i,
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
   cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
   // Purchase at <MERCHANT> for LKR 1,000.00 on 01/01/26 08:15 PM ... card ending #1234
@@ -1334,10 +1332,18 @@ function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\
   .replace(/\s+\+?\d{7,}\s*[A-Z]{0,2}\s*$/,'').trim(); }   // foreign merchants: "... +10000000000 US"
 function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
+/* Does this text hand over a login or approval code? Keep the same as supabase/functions/sms/index.ts. */
+function givesCode(t){
+  // "Never share your OTP" is a warning, not a code. Only cut when there is no number in it.
+  t=t.replace(/[^.!\n\d]*\b(?:never|not|don['’]?t)\b[^.!\n\d]*\b(?:share|disclose|reveal|ask)\b[^.!\n\d]*(?=[.!\n]|$)/gi,' ');
+  // In a finished transaction, a shop called "One Time Store" is just a name.
+  t=t.replace(/\b(?:purchase|transaction)\s+at\s.+?\s(?=(?:for\s+[A-Z]{2,3}\b|on\s+your\b).*\shas\s+been\s)/is,' ');
+  return QL.code.test(t);
+}
 function parseComBankSMS(text, today=todayISO()){
   const raw=String(text||'').slice(0,1500).replace(/\s+/g,' ').trim();
   if(!raw) return null;
-  if(QL.otp.test(raw) && !QL.alert.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
+  if(givesCode(raw)) return { type:'skip', raw:'' };          // never keep a login or approval code
   const shop=raw.match(QL.purchase), cm=(shop?raw.replace(shop[1],' '):raw).match(QL.card), card=cm?cm[1]:null;
   const ok=a=>a>0;
   let m;
@@ -1725,6 +1731,7 @@ async function qlFromShare(){
   try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}   // after showPage: it rewrites the hash but keeps ?query
   const card=document.getElementById('qlCard'); if(card) card.open=true;
   document.getElementById('qlText').value=t;
+  await Promise.race([vendorsReady, new Promise(ok=>setTimeout(ok,1500))]);
   qlParse();
   if(card && card.scrollIntoView) try{ card.scrollIntoView({block:'start'}); }catch(e){}
 }
@@ -1735,6 +1742,7 @@ async function qlFromShare(){
    ============================================================ */
 const PAGES=['home','spend','money'];
 function showPage(p){
+  if(explaining) stopExplaining();
   if(!PAGES.includes(p)) p='home';
   PAGES.forEach(x=>{
     const sec=document.getElementById('page-'+x); if(sec) sec.hidden=(x!==p);
@@ -1944,7 +1952,7 @@ function addExpense(){
   const type=document.getElementById("expType").value;
   const acctId=document.getElementById("expAcct").value;
   const dStr=document.getElementById("expDate").value || todayISO();
-  if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
+  if(!(amt>0)){ toast("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
   const before=JSON.stringify(state);
   if(state.liquids.length && !explaining) state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
@@ -1959,7 +1967,7 @@ function addExpense(){
   catTouched=false; suggested=null; document.getElementById('tagHint').textContent='';
   document.getElementById("expName").value=""; document.getElementById("expAmt").value="";
   document.getElementById("expOtherCat").value="";
-  setCat(state.categories[0]); document.getElementById("expType").value="One-off";
+  setCat(state.categories[0]); document.getElementById("expType").value="One-off"; document.getElementById("expCur").value="LKR";
   render(); save();
   toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
 }
@@ -1970,7 +1978,7 @@ function addIncome(){
   const type=document.getElementById("incType").value;
   const acctId=document.getElementById("incAcct").value;
   const dStr=document.getElementById("incDate").value || todayISO();
-  if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
+  if(!(amt>0)){ toast("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
   const before=JSON.stringify(state);
   const name=type==="Other"?(document.getElementById("incOther").value.trim()||"Other"):(type||"Income");
   const d=new Date(dStr+"T12:00:00");
@@ -1978,7 +1986,7 @@ function addIncome(){
   const mk=keyOf(d); ensureMonth(mk);
   const e={ id:id(), name, amount:lkr, type, date:d.toISOString() };
   applyAcct(e, acctId, 'in'); state.months[mk].income.push(e); noteExplained(cur, amt, acctId);
-  document.getElementById("incAmt").value="";
+  document.getElementById("incAmt").value=""; document.getElementById("incCur").value="LKR";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
   toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
@@ -1991,7 +1999,7 @@ function addAccount(){
   const cur=document.getElementById("liqCur").value;
   if(!name||isNaN(amt)) return;
   state.liquids.push({ id:id(), name, amount:amt, cur });
-  document.getElementById("liqName").value=""; document.getElementById("liqAmt").value="";
+  document.getElementById("liqName").value=""; document.getElementById("liqAmt").value=""; document.getElementById("liqCur").value="LKR";
   render(); save();
 }
 function setAcctName(rid,val){ const a=state.liquids.find(i=>i.id===rid); if(a){ a.name=val.trim()||a.name; save(); } }
@@ -2019,6 +2027,9 @@ function explainGap(bid){
   const first=out?document.getElementById('expName'):amt; first.scrollIntoView({block:'center'}); first.focus();
   toast('Say what this was. Your balance stays as it is.');
 }
+function stopExplaining(){
+  explaining=null; ['exp','inc'].forEach(p=>{ delete document.getElementById(p+'Acct').dataset.touched; document.getElementById(p+'Amt').value=''; document.getElementById(p+'Acct').value=defaultAcct()||''; });
+}
 function noteExplained(cur, amt, acctId){   // called when an entry is added from a gap
   const b=explaining&&(state.balanceLog||[]).find(x=>x.id===explaining); explaining=null; if(!b) return;
   delete document.getElementById('expAcct').dataset.touched; delete document.getElementById('incAcct').dataset.touched;
@@ -2040,7 +2051,7 @@ function addGoal(){
   const cur=document.getElementById("goalCur").value;
   if(!name||isNaN(amt)) return;
   state.goals.push({ id:id(), name, target:toLkr(amt,cur), saved:0 });
-  document.getElementById("goalName").value=""; document.getElementById("goalAmt").value="";
+  document.getElementById("goalName").value=""; document.getElementById("goalAmt").value=""; document.getElementById("goalCur").value="LKR";
   render(); save();
 }
 function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=toLkr(parseFloat(val)||0,state.viewCur); render(); save(); } }
@@ -2150,7 +2161,7 @@ function setRate(cur,val){ const v=parseFloat(val); if(!isNaN(v)&&v>0){ state.ra
 function addCurrency(){
   const code=(document.getElementById("newCurCode").value||"").trim().toUpperCase();
   const rate=parseFloat(document.getElementById("newCurRate").value);
-  if(!code || state.currencies.includes(code)) { document.getElementById("newCurCode").value=""; return; }
+  if(!/^[A-Z]{2,5}$/.test(code) || state.currencies.includes(code)) { document.getElementById("newCurCode").value=""; if(code) toast("Use a new code of letters only, like AED."); return; }
   if(isNaN(rate)||rate<=0) return;
   state.currencies.push(code); state.rates[code]=rate;
   document.getElementById("newCurCode").value=""; document.getElementById("newCurRate").value="";
@@ -2164,7 +2175,7 @@ function removeCurrency(code){
   render(); save();
 }
 function toggleRates(){ document.getElementById("ratesBox").classList.toggle("open"); }
-function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; editing=null; qlClear(); render(); save();
+function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; editing=null; qlClear(); render(); save(); applyPrivacy(); renderDriveUI();
   try{ localStorage.removeItem('ledger_v7_damaged'); }catch(e){} clearCachedToken();
   if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
   if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); })); }
@@ -2189,10 +2200,13 @@ async function refreshRates(){
   setTimeout(()=>{ btn.textContent="↻ Refresh live rates"; },4000);
 }
 
-function fillSelect(el,opts,val){ if(!el) return;
-  el.innerHTML=opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join(""); if(val!=null) el.value=val; }
+/* Rebuild a dropdown. A redraw keeps what you had picked; `force` sets val regardless. */
+function fillSelect(el,opts,val,force){ if(!el) return;
+  const was=el.value, keep=!force && el.options.length && opts.includes(was);
+  el.innerHTML=opts.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join(""); if(keep) el.value=was; else if(val!=null) el.value=val; }
 
 function render(){
+  histCache=null;
   const vk=viewKey(); const m=ensureMonth(vk); const cur=state.viewCur;
 
   // month nav
@@ -2254,7 +2268,7 @@ function render(){
   document.getElementById("leftBreak").innerHTML = state.liquids.length
     ? state.liquids.map(a=>`<button class="acct-chip${excl.has(a.id)?" off":""}" onclick="toggleAcct(${jsq(a.id)})">${esc(a.name)}</button>`).join("")
     : `<button class="start" onclick="showPage('money');document.getElementById('liqName').scrollIntoView({block:'center'});document.getElementById('liqName').focus()">Add your first account</button>`;
-  fillSelect(document.getElementById("baselineCurPick"), curList(), state.baselineCur);
+  fillSelect(document.getElementById("baselineCurPick"), curList(), state.baselineCur, true);
   const bi=document.getElementById("baselineInput");
   if(bi&&document.activeElement!==bi){
     bi.value=state.incomeBaseline>0
@@ -2279,7 +2293,8 @@ function render(){
     let mi=MOODS.findIndex(m=>days<=m.max); if(mi<0) mi=MOODS.length-1;
     const pace=monthPace(); let hot=false;
     if(pace && pace.end<0 && mi<3){ mi=Math.min(mi+1,3); hot=true; }
-    const mood=MOODS[mi];
+    if(!latest) mi=1;                                          // nothing logged yet: a friendly hello, not "come back"
+    const mood=latest?MOODS[mi]:{ cls:'content', msg:state.liquids.length?"Hi! Log your first spend to get going.":"Hi! Add an account to get going." };
     const img=document.getElementById('mascotImg');
     if(img){ const src=`cat_0${mi+1}_${mood.cls}.png`; if(!img.src.endsWith(src)) img.src=src; }
     const hc=document.getElementById("heroCard");
@@ -2551,7 +2566,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226133904';
+const BUILD = 'funance-20261226134132';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2564,6 +2579,7 @@ if ('serviceWorker' in navigator) {
   // can't trigger a reload loop. Cleared automatically when the app is closed.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (sessionStorage.getItem('sw-reloaded')) return;
+    if (qlRows.length || editing || new URLSearchParams(location.search).has('share')) return;   // don't wipe what you're in the middle of
     sessionStorage.setItem('sw-reloaded', '1');
     window.location.reload();
   });
@@ -3004,7 +3020,7 @@ window.addEventListener('storage', e=>{
 });
 
 load();
-loadVendors();
+const vendorsReady=loadVendors();
 showPage((location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
 qlFromShare();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.

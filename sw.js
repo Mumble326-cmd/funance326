@@ -1,6 +1,6 @@
 /* Funance service worker — offline support.
    Cache version is bumped automatically by .githooks/pre-commit on every commit. */
-const CACHE = 'funance-20261226133904';
+const CACHE = 'funance-20261226134132';
 const SHARE = 'funance-share';   // holds one shared text until the page picks it up
 const ASSETS = [
   './',
@@ -68,8 +68,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(req)
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(key, copy));
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }   // never keep an error page
         return res;
       })
       .catch(() => caches.match(key))

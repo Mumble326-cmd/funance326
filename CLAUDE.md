@@ -10,7 +10,9 @@ Public: other people use it too, so never break signed-out behaviour.
 - `sw.js`: the service worker. Offline support and when users get new code.
 - `vendors.json`: shared list of well-known shops and their categories (public).
 - `manifest.json`: PWA manifest (name, icons, home-screen install).
-- `icon-192.png`, `icon-512.png`, `digi-funance-clean.png`, `funance_0X_*.png`: icons, mascot, pet states.
+- `icon-192.png`, `icon-512.png`: icons. `cat_0X_*.png`: the mascot in six moods. `digi-funance*.png`,
+  `funance_0X_*.png`: the original mascot art, kept but not used.
+- `codex.html`: an explainer page written for the May 2026 version; much of it is out of date.
 - `.githooks/pre-commit`: bumps the version (see below).
 
 ## How it's deployed
@@ -51,12 +53,15 @@ Public: other people use it too, so never break signed-out behaviour.
 ## Sharing into Quick log
 - Android share (text or a `.md`/`.txt` file) POSTs to `./share`. `sw.js` answers it on the
   device, keeps the text in the `funance-share` cache and opens `index.html?share=1`.
-- `qlFromShare()` reads it once and deletes it. Bank SMS must never go to the server.
+- `qlFromShare()` reads it once and deletes it. Texts shared this way stay on the device.
+  Only the MacroDroid route below uses the server.
 - Foreign charges keep the original as `fx:{cur,amt}`; `amount` is still LKR.
 
 ## Bank SMS sent by the phone (MacroDroid)
 - MacroDroid POSTs the raw text to the `sms` edge function (`supabase/functions/sms/index.ts`)
-  with an `x-funance-token` header. It saves the text to `public.funance_sms`; OTPs are dropped.
+  with an `x-funance-token` header. It saves the text to `public.funance_sms`, but only if
+  `isAlert()` says it reads like a finished transaction and `givesCode()` finds no login or approval
+  code. `givesCode()` also lives in `index.html`: change both together.
 - `connectSms()` makes the token in the browser. Only its SHA-256 is stored (`funance_devices`).
 - `checkSms()` shows waiting texts on Home, `reviewSms()` feeds them to Quick log, and
   `clearSms()` deletes them after Add all. The function can only add waiting texts.
