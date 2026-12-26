@@ -56,7 +56,9 @@ Public: other people use it too, so never break signed-out behaviour.
 
 ## Bank SMS sent by the phone (MacroDroid)
 - MacroDroid POSTs the raw text to the `sms` edge function (`supabase/functions/sms/index.ts`)
-  with an `x-funance-token` header. It saves the text to `public.funance_sms`; OTPs are dropped.
+  with an `x-funance-token` header. It saves the text to `public.funance_sms`, but only if
+  `isAlert()` says it reads like a finished transaction and `givesCode()` finds no login or approval
+  code. `givesCode()` also lives in `index.html`: change both together.
 - `connectSms()` makes the token in the browser. Only its SHA-256 is stored (`funance_devices`).
 - `checkSms()` shows waiting texts on Home, `reviewSms()` feeds them to Quick log, and
   `clearSms()` deletes them after Add all. The function can only add waiting texts.

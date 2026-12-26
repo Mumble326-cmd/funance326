@@ -8,8 +8,26 @@ const db = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   { auth: { persistSession: false } },
 );
-const OTP = /\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation)\s+code/i;
-const PAID = /purchase\s+at\s.+\shas\s+been\s+authori[sz]ed/is; // a real payment alert, whatever the shop is called
+/* Two checks decide what is kept. Keep givesCode() the same as the one in index.html.
+   1. isAlert(): it must read like a finished transaction. Anything else is ignored.
+   2. givesCode(): it must not hand over a login or approval code. */
+const ALERTS = [
+  /\b(?:purchase|transaction)\s+at\s.+\shas\s+been\s+\w+/is,                    // authorised, cancelled, declined, reversed
+  /\bcash\s+withdrawal\s+(?:of\s+)?(?:LKR|Rs\.?)\s*\d/i,
+  /\bCRM\s+deposit\s+at\s+\d/i,
+  /\bcredit\s+for\s+(?:LKR|Rs\.?)\s*\d/i,
+  /(?:LKR|Rs\.?)\s*[\d,.]+\s+(?:has\s+been\s+|is\s+)?credited\s+to\b/i,
+  /\d\s*LKR\s+at\s.+\son\s+\d{1,2}\/\d{1,2}\/\d{2,4}/is,
+];
+const isAlert = (t: string) => ALERTS.some((rx) => rx.test(t));
+const CODE = /\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b/i;
+function givesCode(t: string) {
+  // "Never share your OTP" is a warning, not a code. Only cut when there is no number in it.
+  t = t.replace(/[^.!\n\d]*\b(?:never|not|don['’]?t)\b[^.!\n\d]*\b(?:share|disclose|reveal|ask)\b[^.!\n\d]*(?=[.!\n]|$)/gi, " ");
+  // In a finished transaction, a shop called "One Time Store" is just a name.
+  t = t.replace(/\b(?:purchase|transaction)\s+at\s.+?\s(?=(?:for\s+[A-Z]{2,3}\b|on\s+your\b).*\shas\s+been\s)/is, " ");
+  return CODE.test(t);
+}
 const MAX_WAITING = 300;
 const say = (status: number, msg: string) => new Response(msg, { status, headers: { "Content-Type": "text/plain" } });
 
@@ -29,7 +47,7 @@ Deno.serve(async (req) => {
   if (Number(req.headers.get("content-length") || 0) > 8000) return say(413, "too long");
   const text = (await req.text()).trim().slice(0, 1000);
   if (!text) return say(400, "empty");
-  if (OTP.test(text) && !PAID.test(text)) return say(200, "ignored"); // codes are never stored or logged
+  if (!isAlert(text) || givesCode(text)) return say(200, "ignored"); // never stored or logged
 
   const { count, error: e2 } = await db.from("funance_sms").select("id", { count: "exact", head: true }).eq("user_id", dev.user_id);
   if (e2) return say(500, "count failed");

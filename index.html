@@ -1276,7 +1276,7 @@ function impCommit(){
      on one ComBank account land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
-  otp:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation)\s+code/i,
+  code:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b/i,
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
   cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
   // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #8378
@@ -1305,10 +1305,18 @@ function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\
   .replace(/\s+\+?\d{7,}\s*[A-Z]{0,2}\s*$/,'').trim(); }   // foreign merchants: "... +14152360599 US"
 function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
+/* Does this text hand over a login or approval code? Keep the same as supabase/functions/sms/index.ts. */
+function givesCode(t){
+  // "Never share your OTP" is a warning, not a code. Only cut when there is no number in it.
+  t=t.replace(/[^.!\n\d]*\b(?:never|not|don['’]?t)\b[^.!\n\d]*\b(?:share|disclose|reveal|ask)\b[^.!\n\d]*(?=[.!\n]|$)/gi,' ');
+  // In a finished transaction, a shop called "One Time Store" is just a name.
+  t=t.replace(/\b(?:purchase|transaction)\s+at\s.+?\s(?=(?:for\s+[A-Z]{2,3}\b|on\s+your\b).*\shas\s+been\s)/is,' ');
+  return QL.code.test(t);
+}
 function parseComBankSMS(text, today=todayISO()){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
   if(!raw) return null;
-  if(QL.otp.test(raw) && !/purchase\s+at\s.+\shas\s+been\s+authori[sz]ed/i.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
+  if(givesCode(raw)) return { type:'skip', raw:'' };          // never keep a login or approval code
   const cm=raw.match(QL.card), card=cm?cm[1]:null;
   const ok=a=>a>0;
   let m;
@@ -2351,7 +2359,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226132639';
+const BUILD = 'funance-20261226133244';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
