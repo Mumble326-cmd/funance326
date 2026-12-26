@@ -1592,7 +1592,7 @@ function qlRender(){
     const opts=qlCancelOptions(r);
     return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick||!opts.length?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
       <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · ${r.auto?'matched for you, change it if wrong':'no amount in the SMS'}</div>
-      <select onchange="qlRows[${r.i}].pick=this.value;qlRows[${r.i}].auto=false;qlRender()" aria-label="Which entry was cancelled"><option value="">${opts.length?'Which one?':'No matching entry, nothing to remove'}</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${!r.pick&&r.likely?(o=>o?`<button class="ghost likely" onclick="qlRows[${r.i}].pick=${jsq(o.v)};qlRender()">Probably ${esc(o.short)}. Tap to confirm</button>`:'')(opts.find(o=>o.v===r.likely)):''}</div>`;
+      <select onchange="qlRows[${r.i}].pick=this.value;qlRows[${r.i}].auto=false;qlRender()" aria-label="Which entry was cancelled"><option value="">${opts.length?'Which one?':'No matching entry, nothing to remove'}</option><option value="none"${r.pick==='none'?' selected':''}>None, it was never logged</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${!r.pick&&r.likely?(o=>o?`<button class="ghost likely" onclick="qlRows[${r.i}].pick=${jsq(o.v)};qlRender()">Probably ${esc(o.short)}. Tap to confirm</button>`:'')(opts.find(o=>o.v===r.likely)):''}</div>`;
   }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`;
 }
 function qlRemoveExisting(rid){
@@ -1604,7 +1604,7 @@ function qlCommit(){
   const acct=state.liquids.find(a=>a.id===quickAcctId())||null;
   const skip=new Set(), already=new Set(qlExistingKeys()); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
-  pick.filter(r=>r.kind==='cancel' && r.pick).forEach(r=>{
+  pick.filter(r=>r.kind==='cancel' && r.pick && r.pick!=='none').forEach(r=>{
     const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(new Date(f.e.date))})(findEntry('expenses',b));
     if(gone) state.cancelledKeys=(state.cancelledKeys||[]).concat(qlKey(gone)).slice(-200);            // if that text is sent again, it stays out
     if(r.at) state.cancels=(state.cancels||[]).concat({ s:shopKey(r.merchant), at:r.at }).slice(-50);
@@ -2566,7 +2566,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226134132';
+const BUILD = 'funance-20261226134433';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
