@@ -253,6 +253,12 @@
   .ql-card .meta { font-size:10px; color:var(--muted); letter-spacing:.3px; }
   .ql-card .note { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
   .ql-card select { padding:6px 8px; font-size:12px; }
+  .entry-row .nm.mv { white-space:normal; } .entry-row .nm.mv .meta { display:block; }
+  .sort-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
+  .sort-row .nm { overflow-wrap:anywhere; } .sort-row .meta { display:block; font-size:11px; color:var(--muted); } .sort-row select { padding:8px; font-size:12px; }
+  body.privacy-on .sort-row .meta { filter:blur(6px); }
+  .ql-card select.unsure { border-color:var(--gold); color:var(--gold); }
+  .ql-card .why { margin-top:4px; opacity:.8; }
   .ql-badge { display:inline-block; font-size:9px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:2px 6px;
     border-radius:6px; margin-left:6px; vertical-align:middle; background:var(--gold); color:#1a1405; }
   .ql-badge.bad { background:var(--bad); color:#1a0806; }
@@ -379,7 +385,12 @@
   .fab { position:fixed; right:18px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:51; width:56px; height:56px; border-radius:50%;
     border:none; background:var(--accent); color:#06281a; font-size:28px; line-height:1; cursor:pointer;
     box-shadow:0 6px 20px rgba(47,208,127,0.35); display:flex; align-items:center; justify-content:center; }
-  .fab[hidden] { display:none; }
+  .fab[hidden], .monthnav[hidden] { display:none; }
+  body:has(.ql-card) .fab { display:none; }              /* it covered amounts and Add all */
+  .undertop .mini .v.goal { padding:0; border:0; }
+  .ql-card input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); }
+  .hero .acct-chip { width:auto; min-height:30px; padding:5px 12px; }
+  @media (prefers-reduced-motion:reduce){ .mascot-wrap { animation:none; } }
   .toast { position:fixed; left:16px; right:88px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:60; display:flex; align-items:center;
     justify-content:space-between; gap:12px; padding:10px 14px; border-radius:12px; background:var(--panel-2); border:1px solid var(--line); color:var(--ink); font-size:13px; }
   .toast[hidden] { display:none; }
@@ -566,7 +577,7 @@
       </div>
       <div class="line l-3">
         <input type="text" id="expName" placeholder="What (Dinner)" oninput="autoTag()" aria-label="What">
-        <input type="number" id="expAmt" placeholder="Amount">
+        <input type="number" id="expAmt" placeholder="Amount" inputmode="decimal" enterkeyhint="done" aria-label="Amount" onkeydown="if(event.key==='Enter')addExpense()">
         <select id="expCur"></select>
       </div>
       <div class="line l-2">
@@ -577,7 +588,7 @@
       <input type="text" id="expOtherCat" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
       <div class="line l-2">
         <input type="date" id="expDate">
-        <select id="expAcct"></select>
+        <select id="expAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
       </div>
       <button class="full" onclick="addExpense()">Add</button>
       <button class="ghost full" style="margin-top:8px" onclick="openImport()">↑ Import statement (PDF) or update file</button>
@@ -593,6 +604,12 @@
   </div>
 
   </div><!-- /two-col-grid -->
+  <!-- Shops Funance can't place yet -->
+  <div class="card" id="sortCard" hidden>
+    <h2><span>Shops to sort</span><span class="card-sum" id="sortCount"></span></h2>
+    <div class="hint">Tell Funance what these are. It fixes past entries too, and remembers.</div>
+    <div id="sortList"></div>
+  </div>
   </section>
 
   <section class="page" id="page-money" hidden>
@@ -616,6 +633,18 @@
       <select id="liqCur"></select>
       <button onclick="addAccount()">Add account</button>
     </div>
+  </div>
+
+  <!-- Move money between your own accounts: not spending, not income -->
+  <div class="card" id="moveCard" hidden>
+    <h2><span>Move money</span></h2>
+    <div class="hint">Between your own accounts, like a deposit into savings. It never counts as spending or income.</div>
+    <div class="entry-form">
+      <div class="line l-2"><select id="mvFrom" aria-label="From account"></select><select id="mvTo" aria-label="To account"></select></div>
+      <div class="line l-2"><input type="number" id="mvAmt" placeholder="Amount" aria-label="Amount to move"><input type="date" id="mvDate" aria-label="Date"></div>
+      <button class="full" onclick="addMove()">Move</button>
+    </div>
+    <div id="moveList"></div>
   </div>
 
   <!-- Goals (continuous) -->
@@ -731,7 +760,8 @@ let chartMode='trend', trendMode='spend', spendMode='item';
 let state=null;
 let viewIndex=0; // 0 = current month, -1 = last month, etc. relative to today
 
-function id(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+let idCount=0;
+function id(){ return Date.now().toString(36)+(idCount++%1296).toString(36).padStart(2,'0')+Math.random().toString(36).slice(2,8); }
 // month key helpers — a month is "YYYY-MM"
 function keyOf(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); }
 function thisKey(){ return keyOf(new Date()); }
@@ -773,7 +803,7 @@ function viewMonth(){ return ensureMonth(viewKey()); }
 
 function toLkr(amt,cur){ return amt*(state.rates[cur]||1); }
 function fromLkr(lkr,cur){ return lkr/(state.rates[cur]||1); }
-function fmt(lkr,cur){ const v=fromLkr(lkr,cur);
+function fmt(lkr,cur){ const v=fromLkr(lkr,cur); cur=String(cur).replace(/[^\w]/g,'');
   return cur+" "+v.toLocaleString(undefined,{maximumFractionDigits:cur==="LKR"?0:2}); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // Safe JS string literal for use inside an HTML attribute handler, e.g. onclick="f(${jsq(x)})"
@@ -795,6 +825,7 @@ function undoDelete(){ if(!undoCopy) return; state=JSON.parse(undoCopy); render(
 
 let saveTimer=null;
 function save(){
+  histCache=null;
   hideToast();
   try{ localStorage.setItem("ledger_v7", JSON.stringify(state));
     queuePush(); // no-op unless signed in
@@ -803,8 +834,13 @@ function save(){
   }catch(e){ document.getElementById("saveState").textContent="save failed"; }
 }
 function load(){
-  try{ const r=localStorage.getItem("ledger_v7"); if(r) state=JSON.parse(r); }catch(e){}
+  let damaged=false;
+  try{ const r=localStorage.getItem("ledger_v7");
+    if(r) try{ state=JSON.parse(r); }catch(e){ damaged=true; localStorage.setItem("ledger_v7_damaged", r); localStorage.removeItem("funance_sync"); }
+  }catch(e){}
+  if(damaged) setTimeout(()=>toast("Your saved data could not be read. A copy was kept; restore a backup or sign in."),500);
   if(!state) state=seed();
+  histCache=null;
   applyDefaults();
   ensureMonth(thisKey());
   render();
@@ -833,7 +869,13 @@ function applyDefaults(){
   if(!state.budgets) state.budgets={};  // monthly budget per category, in LKR
 }
 
-function stepMonth(dir){ viewIndex+=dir; if(viewIndex>0) viewIndex=0; render(); }
+/* You can go forward only as far as the latest month that has something in it. */
+function freshDate(fid){ const el=document.getElementById(fid); if(el && (!el.value || el.value===el.dataset.auto)) el.value=el.dataset.auto=todayISO(); }
+function maxView(){
+  const t=thisKey(), last=Object.keys(state.months).filter(k=>k>t && ['expenses','income'].some(f=>(state.months[k][f]||[]).length)).sort().pop();
+  return last ? (last.slice(0,4)-t.slice(0,4))*12+(last.slice(5,7)-t.slice(5,7)) : 0;
+}
+function stepMonth(dir){ viewIndex=Math.min(viewIndex+dir, maxView()); render(); }
 
 function setBaseline(val){ const v=parseFloat(val); state.incomeBaseline=(isNaN(v)||v<0)?0:toLkr(v,state.baselineCur); save(); render(); }
 function setBaselineCur(val){ state.baselineCur=val; save(); render(); }
@@ -863,24 +905,39 @@ function toggleOtherExp(v){ document.getElementById("expOtherCat").style.display
 
 /* ============================================================
    Auto-tagging
-   - SEED_RULES: built-in keyword guesses (Sri Lankan merchants included).
+   - your own history: the same shop or brand gets the tag you used before.
+   - vendors.json: a shared list of known shops, then KEYWORDS: general words in the name.
    - state.rules: rules learned from your corrections. Learned beats built-in.
    - Longest matching keyword wins, so "uber eats" beats "uber".
    - A rule is only used if its category exists in your category list.
    ============================================================ */
-const SEED_RULES = [
-  ['uber eats','Food delivery','One-off'],['pickme food','Food delivery','One-off'],
-  ['uber','Transport','One-off'],['pickme','Transport','One-off'],['lmt','Transport','One-off'],['bus','Transport','One-off'],['train','Transport','One-off'],['tuk','Transport','One-off'],['taxi','Transport','One-off'],['fuel','Transport','One-off'],
-  ['keells','Groceries','One-off'],['cargills','Groceries','One-off'],['arpico','Groceries','One-off'],['glomark','Groceries','One-off'],['spar','Groceries','One-off'],['groceries','Groceries','One-off'],
-  ['anthropic','Subscriptions','Subscription'],['claude','Subscriptions','Subscription'],['spotify','Subscriptions','Subscription'],['google one','Subscriptions','Subscription'],['icloud','Subscriptions','Subscription'],['apple','Subscriptions','Subscription'],['netflix','Subscriptions','Subscription'],['youtube','Subscriptions','Subscription'],['telegram','Subscriptions','Subscription'],
-  ['mobitel','Bills','One-off'],['dialog','Bills','One-off'],['airtel','Bills','One-off'],['hutch','Bills','One-off'],['reload','Bills','One-off'],['pixel payment','Phone','Recurring'],
-  ['rent','Rent','Recurring'],['seetu','Savings','Recurring'],['savings','Savings','Recurring'],['atm','Cash','Cash'],['withdrawal','Cash','Cash'],
-  ['ceb','Bills','Recurring'],['leco','Bills','Recurring'],['water bill','Bills','Recurring'],['electricity','Bills','Recurring'],['mintpay','Bills','Recurring'],
-  ['pharmacy','Health','One-off'],['hospital','Health','One-off'],['doctor','Health','One-off'],['nawaloka','Health','One-off'],['asiri','Health','One-off'],
-  ['steam','Fun','One-off'],['cinema','Fun','One-off'],['scope','Fun','One-off'],['movie','Fun','One-off'],
-  ['cafe','Food','One-off'],['coffee','Food','One-off'],['restaurant','Food','One-off'],['lunch','Food','One-off'],['dinner','Food','One-off'],['breakfast','Food','One-off'],['kottu','Food','One-off'],
-  ['flight','Travel','One-off'],['airline','Travel','One-off'],['hotel','Travel','One-off'],['visa','Travel','One-off'],['airbnb','Travel','One-off'],
-].map(([kw,cat,type])=>({kw,cat,type,seed:true}));
+/* Known shops live in vendors.json: { "Groceries": ["Keells", ...], ... }. Public facts only.
+   Your own answers are private: they stay in state.rules, inside your ledger. */
+let VENDORS=[];
+async function loadVendors(){
+  try{
+    const j=await (await fetch('./vendors.json')).json();
+    VENDORS=Object.entries(j).flatMap(([cat,names])=>names.map(n=>({ cat, kw:cleanName(n) }))).filter(v=>v.kw.length>=3).sort((a,b)=>b.kw.length-a.kw.length);
+    drawSort(); drawRules();
+  }catch(e){}   // offline before the first visit is cached: general words and your history still work
+}
+/* General words in a merchant's name. Tested against cleanName(): lower case, letters only.
+   First match wins. Bank names are cut short ("Softlogic Restauran"), so many match by their start. */
+const EAT='Eating out';   // filed under Food unless you keep a separate Eating out tag
+const KEYWORDS = [
+  ['Groceries','One-off',/\b(super ?market\w*|mini ?mart|grocer\w*)\b/],
+  ['Transport','One-off',/\b(bus|train|railway\w*|tuk|taxi|cab|fuel|petrol|filling st\w*|service station|parking|car park|expressway|toll)\b/],
+  ['Phone','Recurring',/\bpixel payment\b/],
+  ['Rent','Recurring',/\brent\b/],
+  ['Savings','Recurring',/\b(seetu|savings)\b/],
+  ['Bills','Recurring',/\b(ceb|leco|water b\w*|nwsdb|electricity|insurance|mintpay|koko)\b/],
+  ['Bills','One-off',/\breload\b/],
+  ['Health','One-off',/\b(pharmac\w*|chemist\w*|hospi\w*|clinic\w*|dental|dentist|doctor|medica\w*|medi ?care|laborator\w*|optic\w*)\b/],
+  ['Travel','One-off',/\b(flights?|air ?lines?|airways|aviation|resorts?|hostel|visa|immigration|high com\w*|embassy)\b/],
+  ['Fun','One-off',/\b(cinemas?|movies?|bowling|gaming|games?|museum|tickets?)\b/],
+  ['Shopping','One-off',/\b(books?|book ?shop\w*|stationer\w*|print\w*|fashion\w*|cloth\w*|textiles?|jewell\w*|shoes?|electronic\w*|techno\w*|computer\w*|hardware|furniture|fridge|gifts?|stickers?|duty (free|zero))\b/],
+  [EAT,'One-off',/\b(restaur\w*|res$|caf|cafe\w*|cof[ef]\w*|kopi|chai\w*|tea|juice\w*|bak(e|er|ery|ers|ehouse)|pizz\w*|burg\w*|shawarma|kottu|b[iu]r[iy]+ani|hoppers?|roti\w*|dosa\w*|noodle\w*|ramen|sushi|grill\w*|bbq|kitchen|din(e|er|ner|es|ing)|lunch|breakfast|brunch|eat(s|ery|eries)?|mess|veget\w*|deli|delicious|dessert\w*|gelato|ice cream|sweets?|food\w*|snacks?|hotel)\b/],
+];
 let catTouched=false, suggested=null;
 /* Banks add codes to merchant names ("Spotify P47Bfeef95", "Google G1Sk002M").
    canonName() maps known merchants to one clean name so they group together. */
@@ -893,20 +950,58 @@ const CANON=[
 ];
 function canonName(n){ const hit=CANON.find(([rx])=>rx.test(String(n||'').trim())); return hit?hit[1]:n; }
 function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
-/* Quick log only: restaurants → Eating out, deliveries → Food delivery. Checked before SEED_RULES. */
-const QUICK_RULES = [
-  ['uber eats','Food delivery','One-off'],['pickme food','Food delivery','One-off'],
-  ['restaurant','Eating out','One-off'],['cafe','Eating out','One-off'],['shawarma','Eating out','One-off'],['kfc','Eating out','One-off'],
-  ['pizza','Eating out','One-off'],['burger','Eating out','One-off'],['mcdonalds','Eating out','One-off'],['bakery','Eating out','One-off'],
-  ['kottu','Eating out','One-off'],['biryani','Eating out','One-off'],['dine','Eating out','One-off'],['eatery','Eating out','One-off'],
-].map(([kw,cat,type])=>({kw,cat,type,seed:true}));
-/* anyCat=true (Quick log): suggest a category even if it isn't in your list yet; it is added on first use. */
+/* Your own past entries, as votes: { exact:{name:{tag:n}}, brand:{word:{tag:n}} }.
+   Rebuilt after every save. "Other" is no vote, and trip spending is about the trip, not the shop. */
+let histCache=null;
+const NOT_BRAND=new Set('the new old sri lanka ceylon colombo dehiwala hotel cafe coffee restaurant food shop store stores super market bank city royal grand little blue green golden china hong kong dept ministry registrar office transfer withdrawal balance debit card statement charges spend rough estimate unexplained dinner lunch breakfast from with payment online holdings international global'.split(' '));
+function brandWord(k){ return k.split(' ').slice(0,3).find(w=>w.length>=4 && !NOT_BRAND.has(w))||null; }
+function tagHistory(){
+  if(histCache) return histCache;
+  const exact={}, brand={}, types={};
+  const vote=(o,k,c)=>{ if(!k) return; (o[k]=o[k]||{})[c]=(o[k][c]||0)+1; };
+  Object.values(state.months||{}).forEach(mo=>(mo.expenses||[]).forEach(e=>{
+    if(!e.name || !e.category || e.category==='Other' || e.category==='Travel') return;
+    const k=cleanName(canonName(e.name));
+    if(k.length<4 || /^(spend|rough estimate|unexplained)/.test(k)) return;
+    vote(exact,k,e.category); if(e.type!=='Recurring') vote(brand,brandWord(k),e.category); vote(types,k,e.type||'One-off');
+  }));
+  return histCache={ exact, brand, types };
+}
+/* The winner of a vote, but only if it is clear (at least 2 in 3). */
+function clearWinner(v){
+  const e=Object.entries(v||{}).filter(([c])=>state.categories.includes(c)).sort((a,b)=>b[1]-a[1]); if(!e.length) return null;
+  return e[0][1]/e.reduce((s,x)=>s+x[1],0)>=2/3 ? e[0][0] : null;
+}
+/* Suggest a tag for a merchant. In order: what you taught it, bank fees and ATM cash, the same
+   shop in your history, the same brand in your history, then words in the name. Returns null
+   when unsure. anyCat=true (Quick log) may suggest a tag that isn't in your list yet. */
 function matchRule(name, anyCat){
-  const n=' '+cleanName(name)+' ';
-  if(!n.trim()) return null;
-  const fits=r=>(anyCat || state.categories.includes(r.cat)) && n.includes(' '+r.kw+' ');
-  const best=list=>list.filter(fits).sort((a,b)=>b.kw.length-a.kw.length)[0];
-  return best(state.rules||[]) || (anyCat && best(QUICK_RULES)) || best(SEED_RULES) || null;
+  const k=cleanName(name), full=cleanName(canonName(name)), n=' '+k+' ';
+  if(!k) return null;
+  const taught=(state.rules||[]).filter(r=>(anyCat||state.categories.includes(r.cat)) && n.includes(' '+r.kw+' ')).sort((a,b)=>b.kw.length-a.kw.length)[0];
+  if(taught) return { ...taught, why:'you taught me' };
+  const can=c=>anyCat||state.categories.includes(c);
+  if(/\b(chgs?|charges?|fees?|card annual)\b/.test(k) && can('Bills')) return { cat:'Bills', type:'One-off', why:'bank fee' };
+  if(/^atm\b|\bwithdrawal\b/.test(k) && can('Cash')) return { cat:'Cash', type:'Cash', why:'cash' };
+  const h=tagHistory();
+  let c=clearWinner(h.exact[full]), hit=full;
+  if(!c){  // bank names get cut short, so "junior kuppanna res" is also "junior kuppanna restaurant"
+    hit=Object.keys(h.exact).filter(x=>Math.min(x.length,full.length)>=8 && (x.startsWith(full)||full.startsWith(x))).sort((a,b)=>b.length-a.length)[0];
+    c=hit?clearWinner(h.exact[hit]):null;
+  }
+  if(c) return { cat:c, type:Object.entries(h.types[hit]).sort((a,b)=>b[1]-a[1])[0][0], why:'like last time' };
+  if(/\b(uber eats|pickme food)\b/.test(full) && can('Food delivery')) return { cat:'Food delivery', type:'One-off', why:'guess from the name' };
+  c=clearWinner(h.brand[brandWord(full)]);
+  if(c) return { cat:c, type:'One-off', why:'same brand as before' };
+  const v=VENDORS.find(x=>n.includes(' '+x.kw+' ') || (' '+full+' ').includes(' '+x.kw+' '));
+  if(v){ const to=v.cat==='Food' && state.categories.includes(EAT) ? EAT : v.cat;
+    if(can(to)) return { cat:to, type:to==='Subscriptions'?'Subscription':'One-off', why:'known shop' }; }
+  for(const [cat,type,rx] of KEYWORDS){
+    if(!rx.test(k) && !rx.test(full)) continue;
+    const to=cat===EAT && !state.categories.includes(EAT) ? 'Food' : cat;
+    if(can(to)) return { cat:to, type, why:'guess from the name' };
+  }
+  return null;
 }
 function autoTag(){
   const hint=document.getElementById('tagHint');
@@ -916,7 +1011,7 @@ function autoTag(){
   document.getElementById('expCat').value=r.cat; toggleOtherExp(r.cat);
   if(r.type && EXPENSE_TYPES.includes(r.type)) document.getElementById('expType').value=r.type;
   suggested=r.cat;
-  if(hint) hint.textContent='Auto-tagged: '+r.cat+(r.seed?'':' (learned)');
+  if(hint) hint.textContent='Auto-tagged: '+r.cat+' ('+r.why+')';
 }
 function learnRule(name,cat,type){
   const kw=cleanName(name); if(kw.length<2) return;
@@ -924,6 +1019,38 @@ function learnRule(name,cat,type){
   state.rules.push({ id:id(), kw, cat, type:type||null });
 }
 function removeRule(rid){ state.rules=(state.rules||[]).filter(r=>r.id!==rid); render(); save(); }
+/* Shops to sort: everything filed under Other that you haven't answered for yet. One answer
+   fixes all its past entries and is remembered. "Keep as Other" counts as an answer. */
+function shopsToSort(){
+  const g={};
+  Object.values(state.months||{}).forEach(mo=>(mo.expenses||[]).forEach(e=>{
+    if(e.category!=='Other') return;
+    const k=cleanName(canonName(e.name)); if(k.length<2 || /^(spend|rough estimate|unexplained)/.test(k)) return;
+    const x=g[k]||(g[k]={ k, name:canonName(e.name), n:0, total:0 }); x.n++; x.total+=e.amount;
+  }));
+  return Object.values(g).map(x=>({...x, rule:matchRule(x.name)})).filter(x=>!(x.rule && x.rule.kw && x.rule.cat==='Other')).sort((a,b)=>b.total-a.total);
+}
+function sortShop(k,cat){
+  const before=JSON.stringify(state); let name=null, n=0;
+  Object.values(state.months).forEach(mo=>(mo.expenses||[]).forEach(e=>{
+    if(e.category!=='Other' || cleanName(canonName(e.name))!==k) return;
+    if(!name) learnRule(name=e.name, cat, e.type);
+    e.category=cat; n++;
+  }));
+  if(!name) return;
+  render(); save(); toast(canonName(name)+': '+cat+' ('+n+(n===1?' entry':' entries')+').', before);
+}
+function drawSort(){
+  const card=document.getElementById('sortCard'); if(!card||!state) return;
+  const list=shopsToSort(); card.hidden=!list.length; if(!list.length) return;
+  document.getElementById('sortCount').textContent=list.length+(list.length===1?' shop':' shops');
+  document.getElementById('sortList').innerHTML=list.slice(0,6).map(x=>{
+    const g=x.rule && x.rule.cat!=='Other' ? x.rule.cat : '';
+    return `<div class="sort-row"><span class="nm">${esc(x.name)}<span class="meta">${x.n} time${x.n===1?'':'s'} · ${fmt(x.total,state.viewCur)}</span></span>
+      <select aria-label="Tag for ${esc(x.name)}" onchange="sortShop(${jsq(x.k)},this.value)"><option value="" selected disabled>${g?esc(g)+'?':'Pick a tag'}</option>${state.categories.filter(c=>c!=='Other').map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}<option value="Other">Keep as Other</option></select></div>`; }).join('')
+    +(list.length>6?`<div class="hint" style="margin:8px 0 0">${list.length-6} more after these.</div>`:'');
+}
+
 function drawRules(){
   const el=document.getElementById('rulesList'); if(!el) return;
   const rs=state.rules||[];
@@ -1014,6 +1141,7 @@ function closeImport(){ document.getElementById('impPanel').hidden=true; impRows
 function impMsg(m){ const el=document.getElementById('impStatus'); if(el) el.textContent=m||''; }
 async function impFromFile(file){
   if(!file) return;
+  inboxShown=[];
   if(/\.json$/i.test(file.name)||file.type==='application/json') return impFromJson(file);
   impMsg('Reading '+file.name+'…');
   try{
@@ -1069,19 +1197,27 @@ async function clearInbox(ids){
   if(!error){ inboxRows=inboxRows.filter(r=>!ids.includes(r.id)); }
   checkInbox();
 }
-function impFromPaste(){ impShow(parseComBank(document.getElementById('impPaste').value.split(/\r?\n/))); }
+function impFromPaste(){ inboxShown=[]; impShow(parseComBank(document.getElementById('impPaste').value.split(/\r?\n/))); }
 function impShow(rows, fromFile){
   if(!rows.length){ impMsg('No ComBank transactions found. Is this a Commercial Bank statement?'); document.getElementById('impPreview').innerHTML=''; return; }
-  const have=new Set(), haveLoose=new Set(), haveRef=new Set();
+  // What is already in Funance. Each entry can explain one row only, so one logged bus fare
+  // doesn't hide three. Deposits and moves between your accounts count too.
+  const haveRef=new Set(), known=[], used=new Set(), dupOf=new Map();
+  const nm=x=>cleanName(canonName(x)), days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
   Object.values(state.months).forEach(mo=>{
+    const add=(e,dir)=>{ const d=new Date(e.date); if(!isNaN(d)) known.push({ dir, day:qlDay(d), amt:Number(e.amount).toFixed(2), name:nm(e.name), fx:!!e.fx, e }); };
     (mo.expenses||[]).concat(mo.income||[]).forEach(e=>{ if(e.ref) haveRef.add(e.ref); });
-    (mo.expenses||[]).forEach(e=>{ const d=(e.date||'').slice(0,10), a=Number(e.amount).toFixed(2); have.add(d+'|'+a+'|'+cleanName(e.name)); haveLoose.add('out|'+d+'|'+a); });
-    (mo.income||[]).forEach(e=>{ const d=(e.date||'').slice(0,10), a=Number(e.amount).toFixed(2); have.add(d+'|'+a+'|'+cleanName(e.name)); haveLoose.add('in|'+d+'|'+a); });
+    (mo.expenses||[]).forEach(e=>add(e,'out')); (mo.income||[]).forEach(e=>add(e,'in'));
+    (mo.transfers||[]).forEach(t=>add(t, t.src==='move'?'out':'in'));
   });
+  [ (r,k)=>k.day===r.date && k.name===nm(r.name), (r,k)=>k.day===r.date,           // same day and amount
+    (r,k)=>!fromFile && days(k.day,r.date)<=2 && k.name===nm(r.name) ].forEach(same=>   // banks can post a day or two later
+    rows.forEach(r=>{ if(dupOf.has(r)) return;
+      const k=known.find(k=>!used.has(k) && k.dir===r.dir && k.amt===r.amount.toFixed(2) && same(r,k)); if(k){ used.add(k); dupOf.set(r,k); } }));
+  rows.forEach(r=>{ if(dupOf.has(r) || r.dir!=='out') return;                       // logged from a USD alert: never the exact LKR figure
+    const k=known.find(k=>k.fx && !used.has(k) && sameFxCharge(r,{...k.e,date:k.day})); if(k){ used.add(k); dupOf.set(r,k); } });
   impRows=rows.map((r,i)=>{
-    const a=r.amount.toFixed(2);
-    const dup=(r.ref&&haveRef.has(r.ref)) || have.has(r.date+'|'+a+'|'+cleanName(r.name)) || haveLoose.has(r.dir+'|'+r.date+'|'+a)
-      || (r.dir==='out' && allExpenses().some(e=>e.fx && sameFxCharge(r,e)));   // logged from a USD alert
+    const dup=(r.ref&&haveRef.has(r.ref)) || dupOf.has(r);
     const rule=r.dir==='out'?matchRule(r.name):null;
     const cat=r.fileCat||(rule?rule.cat:(state.categories.includes('Other')?'Other':state.categories[0]));
     const inType=/sal|adfactors/i.test(r.name)?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
@@ -1140,9 +1276,9 @@ function impCommit(){
      on one ComBank account land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
-  otp:/\bOTP\b|one[\s-]?time\s+pass|verification\s+code/i,
+  otp:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation)\s+code/i,
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
-  cancel:/transaction\s+at\s+(.+?)\s+(?:.*?\s)?has\s+been\s+cancel+ed/i,
+  cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
   // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #8378
   // Same shape for foreign charges: ... for USD 20.00 on 04/12/26 02:38 PM
   purchase:/purchase\s+at\s+(.+?)\s+for\s+(LKR|Rs\.?|[A-Z]{3})\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
@@ -1154,7 +1290,7 @@ const QL={
   crm:/CRM\s+Deposit\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s+for\s+(?:Rs\.?|LKR)\s*([\d,]+(?:\.\d{1,2})?)/i,
   // LKR 5,000.00 credited to A/c ...
   credit:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:has\s+been\s+|is\s+)?credited\s+to/i,
-  card:/(?:ending|#)\s*(?:with\s+|in\s+)?#?\s*[xX*]*(\d{4})\b/i,
+  card:/card\s*(?:no\.?\s*|number\s*)?(?:ending)?\s*(?:with\s+|in\s+)?#?\s*[xX*]*(\d{4})\b/i,
 };
 // A new line starting with one of these is always a new message, even without a blank line.
 const QL_START=/^(?:purchase\s+at|crm\s+deposit|your\s+transaction|cash\s+withdrawal)\b/i;
@@ -1172,12 +1308,13 @@ function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
 function parseComBankSMS(text, today=todayISO()){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
   if(!raw) return null;
-  if(QL.otp.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
+  if(QL.otp.test(raw) && !/purchase\s+at\s.+\shas\s+been\s+authori[sz]ed/i.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
   const cm=raw.match(QL.card), card=cm?cm[1]:null;
   const ok=a=>a>0;
   let m;
   if((m=raw.match(QL.cancel))) return { type:'cancel', merchant:qlMerchant(m[1]), amount:null, date:null, time:null, card, raw };
   if((m=raw.match(QL.purchase)) && qlDate(m[4]) && ok(qlNum(m[3]))){
+    if(qlVoid(raw,m[1])) return { type:'void', raw };
     const cur=/^(LKR|Rs)/i.test(m[2])?'LKR':m[2].toUpperCase(), amt=qlNum(m[3]);
     const row={ type:'expense', merchant:qlMerchant(m[1]), amount:amt, date:qlDate(m[4]), time:qlTime(m[5]), card, raw };
     if(cur!=='LKR'){
@@ -1188,9 +1325,9 @@ function parseComBankSMS(text, today=todayISO()){
     return row;
   }
   if((m=raw.match(QL.alt)) && qlDate(m[3]) && ok(qlNum(m[1])))
-    return { type:'expense', merchant:qlMerchant(m[2]), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
+    return qlVoid(raw,m[2]) ? { type:'void', raw } : { type:'expense', merchant:qlMerchant(m[2]), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.atm)) && ok(qlNum(m[1])))
-    return { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||today, time:qlTime(m[4]), card, raw };
+    return qlVoid(raw,m[2]) ? { type:'void', raw } : { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||today, time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.crm)) && ok(qlNum(m[2])))
     return { type:'transfer', merchant:'Cash deposit (CRM)', amount:qlNum(m[2]), date:today, time:qlTime(m[1]), card:null, raw };
   if((m=raw.match(QL.credit)) && ok(qlNum(m[1])))
@@ -1205,6 +1342,10 @@ function parseTypedLine(text){
   if(!m || !(qlNum(m[2])>0)) return null;
   return { type:'expense', merchant:m[1].trim(), amount:qlNum(m[2]), date:todayISO(), time:null, card:null, cat:m[3]?m[3].trim():null, typed:true, raw };
 }
+/* "Purchase at X ... has been declined" is not spending. The shop's own name is ignored, so a
+   place called "Refund Cafe" still counts. */
+const QL_VOID=/\b(declin\w*|revers\w*|refund\w*|cancel+ed|fail(?:ed|ure)?|unsuccessful|insufficient|rejected|not\s+(?:been\s+)?authori[sz]ed)\b/i;
+function qlVoid(raw, merchant){ return QL_VOID.test(raw.replace(merchant,' ')); }
 function qlParseOne(s){ return parseComBankSMS(s) || parseTypedLine(s); }
 /* Split a paste into messages. Blank lines always separate. Inside a block, a line joins
    the previous one (SMS often wrap) unless it clearly starts a new message. */
@@ -1233,7 +1374,7 @@ function qlSplit(text){
 }
 function qlDay(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 // Foreign charges compare by the original amount, so changing your rate can't hide a duplicate.
-function qlKey(e){ return (e.fx?e.fx.cur+Number(e.fx.amt).toFixed(2):Number(e.amount).toFixed(2))+'|'+e.date+'|'+(e.time||('n:'+cleanName(e.name))); }
+function qlKey(e){ return (e.fx?e.fx.cur+Number(e.fx.amt).toFixed(2):Number(e.amount).toFixed(2))+'|'+e.date+'|'+(e.time||'')+'|'+cleanName(canonName(e.name)); }
 function qlExistingKeys(){
   const keys=[];
   Object.values(state.months).forEach(mo=>['expenses','income','transfers'].forEach(f=>(mo[f]||[]).forEach(e=>{
@@ -1250,16 +1391,37 @@ function sameFxCharge(a,b){
     && Math.abs(day(a.date)-day(b.date))<=3*864e5
     && Math.abs(a.amount-b.amount)<=0.1*Math.max(a.amount,b.amount);
 }
+function sameShop(a,b){
+  const x=cleanName(canonName(a)), y=cleanName(canonName(b)); if(!x||!y) return false;
+  return x===y || (Math.min(x.length,y.length)>=4 && (x.startsWith(y)||y.startsWith(x))) || (!!brandWord(x) && brandWord(x)===brandWord(y));
+}
+/* Same LKR amount, and one side has no clock time (typed by hand or from a statement): probably
+   the same purchase if it is the same shop within 2 days, or any name on the same day. `used` lets each logged entry match once. */
+function sameUntimed(row, used){
+  const day=d=>Date.parse(typeof d==='string'&&d.length===10?d:qlDay(new Date(d)));
+  const same=allExpenses().filter(e=>!used.has(e.id) && !e.fx && !(e.time&&row.time) && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2));
+  const hit=same.find(e=>cleanName(canonName(e.name))===cleanName(canonName(row.name)) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
+    || same.find(e=>day(e.date)===day(row.date));   // logged under your own name for it, like "Dinner"
+  if(hit) used.add(hit.id); return !!hit;
+}
 function allExpenses(){ return Object.values(state.months).flatMap(mo=>mo.expenses||[]); }
 function qlCatName(s){ const hit=state.categories.find(c=>c.toLowerCase()===s.toLowerCase());
   return hit || s.charAt(0).toUpperCase()+s.slice(1).toLowerCase(); }
 
 let qlRows=[];
 function qlMsg(m){ const el=document.getElementById('qlStatus'); if(el) el.textContent=m||''; }
+/* Which account new spending comes from. Never chosen: your first account. Chosen: that one. */
+function hasAcct(aid){ return state.liquids.some(a=>a.id===aid); }
+function quickAcctId(){ return state.quickAcct===undefined ? ((state.liquids[0]||{}).id||null) : state.quickAcct; }
+function defaultAcct(){
+  if(hasAcct(state.lastExpAcct)) return state.lastExpAcct;
+  if(hasAcct(state.quickAcct)) return state.quickAcct;
+  return state.lastExpAcct===undefined ? quickAcctId() : null;
+}
 function qlFillAcct(){
   const sel=document.getElementById('qlAcct'); if(!sel) return;
   sel.innerHTML='<option value="">No account (balances unchanged)</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
-  sel.value=state.liquids.some(a=>a.id===state.quickAcct)?state.quickAcct:'';
+  sel.value=hasAcct(quickAcctId())?quickAcctId():'';
 }
 function qlSetAcct(v){ state.quickAcct=v||null; save(); qlFillAcct(); qlRender(); }
 function qlClear(){ document.getElementById('qlText').value=''; qlRows=[]; smsShown=[]; qlMsg(''); qlRender(); }
@@ -1276,23 +1438,25 @@ function qlCleanMd(text){
 function qlParse(sms){
   const pieces=sms ? sms.map(x=>x.text) : qlSplit(qlCleanMd(document.getElementById('qlText').value));
   smsShown=sms ? sms.map(x=>x.id) : [];
-  const seen=new Set(qlExistingKeys());
+  const seen=new Set(qlExistingKeys()), used=new Set();
   let otp=0; qlRows=[];
   pieces.forEach((p,n)=>{
     const r=sms ? parseComBankSMS(p, sms[n].day) : qlParseOne(p);
     if(r && r.type==='skip'){ otp++; return; }
-    if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90), full:p }); return; }
-    if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140), full:p }); return; }
+    if(r && r.type==='void'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'Declined, reversed or refunded, so nothing to add. '+p.slice(0,120), done:true }); return; }
+    if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90), smsId:sms?sms[n].id:null }); return; }
+    if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140), smsId:sms?sms[n].id:null }); return; }
     const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null, smsId:sms?sms[n].id:null };
     if(r.type==='expense'){
       const rule=matchRule(r.merchant,true);
       row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
-      row.suggested=rule?rule.cat:'Other';
+      row.suggested=rule?rule.cat:'Other'; row.why=r.cat?'':(rule?rule.why:'');
+      row.unsure=!r.cat && !rule;
       row.cat=r.cat?qlCatName(r.cat):row.suggested;
       row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
     } else if(r.type==='transfer'){ row.name=r.merchant; row.flow='transfer'; }
     else { row.name=r.merchant; row.pick=''; }
-    if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k) || (row.fx && allExpenses().some(e=>!e.fx && sameFxCharge(row,e)))){ row.dup=true; row.on=false; } seen.add(k); }
+    if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k) || (row.fx && allExpenses().some(e=>!e.fx && sameFxCharge(row,e))) || (r.type==='expense' && !row.fx && sameUntimed(row,used))){ row.dup=true; row.on=false; } seen.add(k); }
     qlRows.push(row);
   });
   const good=qlRows.filter(r=>r.kind!=='bad').length, bad=qlRows.length-good, dups=qlRows.filter(r=>r.dup).length;
@@ -1304,40 +1468,45 @@ function qlParse(sms){
    SMS sit next to the purchase they cancel, so this paste's entries come first, nearest first;
    then logged entries, newest first. Nothing is pre-selected. */
 function qlCancelOptions(r){
-  const kw=cleanName(r.merchant).split(' ')[0]||'';
-  if(!kw) return [];
+  if(!cleanName(r.merchant)) return [];
   const cardOk=c=>!r.card||!c||c===r.card;
   const money=a=>'LKR '+Number(a).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-  const pasted=qlRows.filter(x=>x.kind==='expense' && cleanName(x.name+' '+x.merchant).includes(kw) && cardOk(x.card))
+  const pasted=qlRows.filter(x=>x.kind==='expense' && !x.dup && sameShop(x.merchant,r.merchant) && cardOk(x.card))
     .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
     .map(x=>({ v:'b:'+x.i, label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
-    if(!cleanName(e.name).includes(kw) || !cardOk(e.card)) return;
+    if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
     const d=new Date(e.date); if(isNaN(d)) return;
     logged.push({ v:'e:'+mk+':'+e.id, sort:qlDay(d)+' '+(e.time||'12:00'), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
   }));
   return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,40);
 }
 function qlTick(i,v){ qlRows[i].on=v; qlRender(); }
-function qlSetCat(i,v){ qlRows[i].cat=v; qlRender(); }
+function qlSetCat(i,v){
+  const r=qlRows[i]; r.cat=v; r.unsure=false; r.picked=true; r.why='';
+  // the same shop further down that you haven't touched follows along
+  qlRows.forEach(x=>{ if(x!==r && x.kind==='expense' && !x.picked && cleanName(x.name)===cleanName(r.name)){ x.cat=v; x.unsure=false; x.why='same as above'; } });
+  qlRender();
+}
 function qlAddCount(){ return qlRows.filter(r=>r.on && (r.kind==='expense'||r.kind==='transfer'||(r.kind==='cancel'&&r.pick))).length; }
 function qlRender(){
   const el=document.getElementById('qlList'); if(!el) return;
   if(!qlRows.length){ el.innerHTML=''; return; }
-  const catOpts=c=>(state.categories.includes(c)?state.categories:[...state.categories,c])
+  const catOpts=c=>(c==null||state.categories.includes(c)?state.categories:[...state.categories,c])
     .map(x=>`<option value="${esc(x)}"${x===c?' selected':''}>${esc(x)}${state.categories.includes(x)?'':' (new)'}</option>`).join('');
   const amt=(r,sign)=>`<span class="a ${sign==='+'?'in':'out'}">${sign}LKR ${Number(r.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
   const when=r=>[r.date?r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
   const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
-  const noAcct=!state.liquids.some(a=>a.id===state.quickAcct);
+  const noAcct=!hasAcct(quickAcctId());
   el.innerHTML=qlRows.map(r=>{
     if(r.kind==='bad') return `<div class="ql-card off"><span></span><span class="m">Couldn't parse<span class="ql-badge bad">skipped</span></span><span></span><div class="note">${esc(r.raw)}</div></div>`;
     const cls='ql-card'+(r.dup?' dup':'')+(r.on?'':' off');
     const dup=r.dup?'<span class="ql-badge">duplicate?</span>':'';
     if(r.kind==='expense') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}${state.categories.includes(r.cat)?'':'<span class="ql-badge new">new tag</span>'}</span>${amt(r,'−')}
       <div class="meta">${esc(when(r))}</div>
-      <select onchange="qlSetCat(${r.i},this.value)" aria-label="Category">${catOpts(r.cat)}</select></div>`;
+      <select onchange="qlSetCat(${r.i},this.value)" aria-label="Category"${r.unsure?' class="unsure"':''}>${r.unsure?'<option value="" selected disabled>Not sure, pick a tag</option>':''}${catOpts(r.unsure?null:r.cat)}</select>
+      ${r.why||r.unsure?`<div class="meta why">${esc(r.unsure?'Funance remembers your pick':r.why)}</div>`:''}</div>`;
     if(r.kind==='transfer') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}</span>${amt(r,'+')}
       <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
       <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>Transfer: my own money, not income</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select></div>`;
@@ -1345,7 +1514,7 @@ function qlRender(){
     return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(r.name)}<span class="ql-badge bad">pick one</span></span><span></span>
       <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · no amount in the SMS</div>
       <select onchange="qlRows[${r.i}].pick=this.value;qlRender()" aria-label="Which entry was cancelled"><option value="">Which one was cancelled? Nothing is removed until you pick.</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
-  }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">Add all (${qlAddCount()})</button>`;
+  }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`;
 }
 function qlRemoveExisting(mk,rid){
   const mo=state.months[mk]; const e=mo&&(mo.expenses||[]).find(x=>x.id===rid); if(!e) return false;
@@ -1353,8 +1522,8 @@ function qlRemoveExisting(mk,rid){
   mo.expenses=mo.expenses.filter(x=>x.id!==rid); return true;
 }
 function qlCommit(){
-  const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'); if(!qlAddCount()) return;
-  const acct=state.liquids.find(a=>a.id===state.quickAcct)||null;
+  const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'), count=qlAddCount(); if(!count && !smsShown.length) return;
+  const acct=state.liquids.find(a=>a.id===quickAcctId())||null;
   const skip=new Set(); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
   pick.filter(r=>r.kind==='cancel' && r.pick).forEach(r=>{
@@ -1371,7 +1540,7 @@ function qlCommit(){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
       if(acct) acct.amount=+(acct.amount-delta).toFixed(2);
       m.expenses.push({ ...base, category:r.cat, type:r.type, rough:false, acctDeduct:delta });
-      if(r.cat!==r.suggested) learnRule(r.merchant, r.cat, r.type);
+      if(r.picked && (r.cat!==r.suggested || r.cat==='Other')) learnRule(r.merchant, r.cat, r.type);
       ne++;
     } else {
       if(acct) acct.amount=+(acct.amount+delta).toFixed(2);
@@ -1382,12 +1551,12 @@ function qlCommit(){
   qlRows=[]; document.getElementById('qlText').value='';
   render(); save();
   if(smsShown.length){
-    // Done with everything added or unticked. A cancellation still waiting for a pick stays put;
-    // a text we couldn't read goes back into the box so you can fix it by hand.
-    const wait=new Set(shown.filter(x=>x.kind==='cancel'&&x.on&&!x.pick).map(x=>x.smsId));
-    document.getElementById('qlText').value=shown.filter(x=>x.kind==='bad').map(x=>x.full).join('\n\n');
+    // Done with everything added or unticked. A cancellation still waiting for a pick, or a
+    // text we couldn't read, stays until you deal with it or tap Discard.
+    const wait=new Set(shown.filter(x=>(x.kind==='cancel'&&x.on&&!x.pick) || (x.kind==='bad'&&!x.done)).map(x=>x.smsId));
     clearSms(smsShown.filter(x=>!wait.has(x)));
   }
+  if(count) toast('Added '+ne+' expense'+(ne===1?'':'s')+(ni||nt||nc?' and '+(ni+nt+nc)+' other':'')+'.');
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
     +(acct?' · '+acct.name+' updated.':' · no account changed.'));
 }
@@ -1395,13 +1564,13 @@ function qlCommit(){
    MacroDroid posts each bank text to the "sms" edge function, which parks it for your user id.
    RLS lets you only read and delete your own. They go through the same Quick log cards, and
    nothing is added until you tap Add all. */
-let smsRows=[], smsShown=[];
+let smsRows=[], smsShown=[], smsToClear=[];
 async function checkSms(){
   const card=document.getElementById('smsCard');
   if(!sb||!sbUser){ smsRows=[]; if(card) card.hidden=true; return; }
   const { data, error } = await sb.from('funance_sms').select('id,text,received_at').order('received_at');
   if(error) return;                      // offline: keep whatever is on screen
-  smsRows=(data||[]).filter(x=>!smsShown.includes(x.id));
+  smsRows=(data||[]).filter(x=>!smsShown.includes(x.id) && !smsToClear.includes(x.id));
   if(card){ card.hidden=!smsRows.length; document.getElementById('smsCount').textContent=smsRows.length+' bank text'+(smsRows.length===1?'':'s'); }
 }
 function reviewSms(){
@@ -1417,7 +1586,8 @@ async function discardSms(){
 }
 async function clearSms(ids){
   smsShown=[]; if(!sb||!sbUser||!ids.length) return;
-  await sb.from('funance_sms').delete().in('id', ids);   // if this fails they come back marked as duplicates
+  if(syncMeta().dirty){ smsToClear=smsToClear.concat(ids); checkSms(); return; }   // deleted once the entries are safely uploaded
+  await sb.from('funance_sms').delete().in('id', ids);
   checkSms();
 }
 /* Connect a phone: make a random token here, store only its SHA-256, show the token once. */
@@ -1601,16 +1771,23 @@ function setBudget(cat){
 /* ---- Pace: where this month is heading (current month only) ---- */
 const FIXED_CATS=['Rent','Savings','Phone','Subscriptions'];
 function isFixedExp(e){ return e.type==='Recurring'||e.type==='Subscription'||FIXED_CATS.includes(e.category); }
+/* Recurring costs you paid last month and haven't (fully) paid yet this month. */
+function fixedToCome(){
+  const now={}, last={}, add=(o,k)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{ const n=cleanName(canonName(e.name))||e.name; o[n]=(o[n]||0)+e.amount; });
+  add(now,keyFromIndex(0)); add(last,keyFromIndex(-1));
+  return Object.keys(last).reduce((s,k)=>s+(now[k]>=last[k]*0.9?0:last[k]-(now[k]||0)),0);
+}
 function monthPace(){
   const m=state.months[thisKey()]; if(!m) return null;
   const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const ex=m.expenses||[];
   const fixed=ex.filter(isFixedExp).reduce((s,e)=>s+e.amount,0);
-  const variable=ex.filter(e=>!isFixedExp(e)).reduce((s,e)=>s+e.amount,0);
+  const flex=ex.filter(e=>!isFixedExp(e)), BIG=15000;   // a fridge isn't a daily habit: count big buys once
+  const variable=flex.filter(e=>e.amount<BIG).reduce((s,e)=>s+e.amount,0), big=flex.filter(e=>e.amount>=BIG).reduce((s,e)=>s+e.amount,0);
   const earned=(m.income||[]).reduce((s,e)=>s+e.amount,0);
   const base=Math.max(earned, state.incomeBaseline||0);
   if(!base && !ex.length) return null;
-  const projected=fixed+variable/day*dim;
+  const projected=fixed+fixedToCome()+big+variable/day*dim;
   return { projected, end: base-projected, base, day, dim };
 }
 function catSpendTo(key, day){
@@ -1635,6 +1812,7 @@ function addExpense(){
   const acctId=document.getElementById("expAcct").value;
   const dStr=document.getElementById("expDate").value || todayISO();
   if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
+  const before=JSON.stringify(state);
   state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
   const name=nameRaw||(isRough?"Rough estimate":"Spend");
@@ -1650,7 +1828,7 @@ function addExpense(){
   document.getElementById("expName").value=""; document.getElementById("expAmt").value="";
   document.getElementById("expOtherCat").value=""; document.getElementById("expOtherCat").style.display="none";
   render(); save();
-  if(mk!==viewKey()) toast("Saved to "+labelOf(mk)+".");
+  toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
 }
 
 function addIncome(){
@@ -1660,6 +1838,7 @@ function addIncome(){
   const acctId=document.getElementById("incAcct").value;
   const dStr=document.getElementById("incDate").value || todayISO();
   if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
+  const before=JSON.stringify(state);
   const name=type==="Other"?(document.getElementById("incOther").value.trim()||"Other"):(type||"Income");
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
@@ -1672,7 +1851,7 @@ function addIncome(){
   document.getElementById("incAmt").value="";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
-  if(mk!==viewKey()) toast("Saved to "+labelOf(mk)+".");
+  toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
 }
 
 /* Mutations — continuous */
@@ -1700,7 +1879,41 @@ function addGoal(){
 function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=toLkr(parseFloat(val)||0,state.viewCur); render(); save(); } }
 
 /* removal — month-scoped or continuous */
-function removeMonth(field,rid){ const m=viewMonth(), before=JSON.stringify(state);
+/* A move takes money out of one account and puts it in another. The amount is typed in the
+   "from" account's currency. Both sides are stored, so deleting it puts both back exactly. */
+function addMove(){
+  const from=state.liquids.find(a=>a.id===document.getElementById("mvFrom").value), to=state.liquids.find(a=>a.id===document.getElementById("mvTo").value);
+  const amt=parseFloat(document.getElementById("mvAmt").value);
+  if(!from||!to||from===to){ toast("Pick two different accounts."); return; }
+  if(!(amt>0)){ toast("Enter an amount first."); document.getElementById("mvAmt").focus(); return; }
+  const before=JSON.stringify(state), lkr=toLkr(amt,from.cur||"LKR"), inAmt=+fromLkr(lkr,to.cur||"LKR").toFixed(2);
+  const d=new Date((document.getElementById("mvDate").value||todayISO())+"T12:00:00"), m=ensureMonth(keyOf(d));
+  from.amount=+(from.amount-amt).toFixed(2); to.amount=+(to.amount+inAmt).toFixed(2);
+  (m.transfers=m.transfers||[]).push({ id:id(), name:from.name+" → "+to.name, amount:lkr, date:d.toISOString(), src:"move", fromId:from.id, toId:to.id, out:amt, in:inAmt });
+  document.getElementById("mvAmt").value="";
+  render(); save(); toast("Moved "+fmt(lkr,from.cur||"LKR")+" to "+to.name+".", before);
+}
+function removeMove(mk,rid){
+  const m=state.months[mk], t=m&&(m.transfers||[]).find(x=>x.id===rid); if(!t) return;
+  const before=JSON.stringify(state), add=(aid,v)=>{ const a=state.liquids.find(x=>x.id===aid); if(a&&v) a.amount=+(a.amount+v).toFixed(2); };
+  if(t.src==="move"){ add(t.fromId,t.out); add(t.toId,-t.in); } else add(t.acctId,-(t.acctAdd||0));
+  m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); toast("Deleted.", before);
+}
+function drawMoves(){
+  const card=document.getElementById("moveCard"); if(!card) return;
+  const all=Object.keys(state.months).flatMap(mk=>(state.months[mk].transfers||[]).map(t=>({mk,...t}))).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  card.hidden=state.liquids.length<2 && !all.length;
+  const opts=state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
+  [["mvFrom",defaultAcct()||(state.liquids[0]||{}).id],["mvTo",null]].forEach(([fid,def])=>{ const el=document.getElementById(fid), was=el.value; el.innerHTML=opts;
+    const from=document.getElementById("mvFrom").value;
+    el.value=hasAcct(was)?was:(def||(state.liquids.find(a=>a.id!==from)||{}).id||""); });
+  freshDate("mvDate");
+  document.getElementById("moveList").innerHTML=all.slice(0,5).map(t=>`<div class="entry-row"><span class="nm mv">${esc(t.name)}<span class="meta">${new Date(t.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}</span></span>
+      <span class="amt">${fmt(t.amount,state.viewCur)}</span><span class="x" onclick="removeMove(${jsq(t.mk)},${jsq(t.id)})">✕</span></div>`).join("");
+}
+
+function removeMonth(field,rid){ const m=Object.values(state.months).find(mo=>(mo[field]||[]).some(x=>x.id===rid)); if(!m) return;
+  const before=JSON.stringify(state);
   if(field==="expenses"){ const e=(m.expenses||[]).find(x=>x.id===rid);
     if(e && e.acctId && e.acctDeduct){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount+e.acctDeduct).toFixed(2); } }
   if(field==="income"){ const e=(m.income||[]).find(x=>x.id===rid);
@@ -1711,7 +1924,7 @@ function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[k
 function addCat(){ const name=document.getElementById("catName").value.trim();
   if(!name||state.categories.includes(name)) return; state.categories.push(name);
   document.getElementById("catName").value=""; render(); save(); }
-function removeCat(name){ state.categories=state.categories.filter(c=>c!==name); render(); save(); }
+function removeCat(name){ const before=JSON.stringify(state); state.categories=state.categories.filter(c=>c!==name); render(); save(); toast('Removed '+name+'.', before); }
 
 function setCur(val){ state.viewCur=val; render(); save(); }
 function setRate(cur,val){ const v=parseFloat(val); if(!isNaN(v)&&v>0){ state.rates[cur]=v; render(); save(); } }
@@ -1732,7 +1945,9 @@ function removeCurrency(code){
   render(); save();
 }
 function toggleRates(){ document.getElementById("ratesBox").classList.toggle("open"); }
-function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); ensureMonth(thisKey()); viewIndex=0; render(); save(); }
+function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; render(); save();
+  if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
+  if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); })); }
 
 function downloadJSON(){ const a=document.createElement("a");
   a.href="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(state,null,2));
@@ -1763,14 +1978,14 @@ function render(){
   // month nav
   document.getElementById("mLabel").textContent=labelOf(vk);
   document.getElementById("mTag").textContent = viewIndex===0?"current":(viewIndex===-1?"last month":Math.abs(viewIndex)+" months ago");
-  document.getElementById("nextBtn").disabled = viewIndex>=0;
+  document.getElementById("nextBtn").disabled = viewIndex>=maxView();
 
   // currency dropdowns
   const vc=document.getElementById("viewCur");
   vc.innerHTML=""; curList().forEach(c=>vc.add(new Option(c,c))); vc.value=cur;
   ["liqCur","expCur","goalCur","incCur"].forEach(idd=>fillSelect(document.getElementById(idd),curList(),"LKR"));
   const ea=document.getElementById("expAcct");
-  if(ea){ const first=!ea.options.length, prev=first?state.lastExpAcct:ea.value;   // first fill: last account used
+  if(ea){ const prev=ea.dataset.touched?ea.value:defaultAcct();   // your pick stays; otherwise the usual account
     ea.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ea.value=prev; }
   const ia=document.getElementById("incAcct");
@@ -1787,8 +2002,8 @@ function render(){
   fillSelect(itEl,INCOME_TYPES);
   if(prevType) itEl.value=prevType;
   toggleOtherInc(itEl?itEl.value:"");
-  const dEl=document.getElementById("expDate"); if(dEl&&!dEl.value) dEl.value=todayISO();
-  const idEl=document.getElementById("incDate"); if(idEl&&!idEl.value) idEl.value=todayISO();
+  freshDate("expDate");
+  freshDate("incDate");
 
   // rates editor
   document.getElementById("ratesBox").innerHTML =
@@ -1810,7 +2025,7 @@ function render(){
   drawRules();
 
   // continuous
-  drawAccounts(); drawGoals();
+  drawAccounts(); drawMoves(); drawGoals(); drawSort();
   document.getElementById("liquidsSum").textContent=fmt(sumLkr(state.liquids),cur);
 
   // HERO: total cash now — filtered by acctExclude
@@ -1855,7 +2070,7 @@ function render(){
     if(hc){ hc.className=hc.className.replace(/\bmood-\w+/g,"").trim()+" mood-"+mood.cls; }
     const mm=document.getElementById("moodMsg"); if(mm) mm.textContent=hot?"We're running hot this month… easy does it?":mood.msg;
     const lu=document.getElementById("lastUpd");
-    if(lu) lu.textContent=latest?(days===0?"logged today":days===1?"logged yesterday":"logged "+days+" days ago"):"nothing logged yet";
+    if(lu) lu.textContent=latest?(days<=0?"logged today":days===1?"logged yesterday":"logged "+days+" days ago"):"nothing logged yet";
   }
   drawHeroBreak();
   drawHeroCur();
@@ -2083,7 +2298,7 @@ function drawHeroCur(){
   for(const a of state.liquids){
     const c=a.cur||'LKR';
     if(!byCur[c]) byCur[c]={total:0,accts:[]};
-    byCur[c].total+=a.amount;
+    byCur[c].total+=Number(a.amount)||0;
     byCur[c].accts.push(a);
   }
   const entries=Object.entries(byCur).sort((a,b)=>toLkr(b[1].total,b[0])-toLkr(a[1].total,a[0]));
@@ -2097,6 +2312,25 @@ function drawHeroCur(){
   }).join('');
 }
 
+/* A backup is somebody's file: accept only the shape we expect, with real numbers in it. */
+function checkBackup(d){
+  if(!d||typeof d!=="object"||!d.months||typeof d.months!=="object"||Array.isArray(d.months)) throw new Error("Not a valid Funance backup");
+  const cur=c=>/^[A-Z]{2,5}$/.test(c)?c:"LKR";
+  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x) x[k]=Number(x[k])||0; }); if("cur" in x) x.cur=cur(x.cur); return x; });
+  Object.keys(d.months).forEach(k=>{ const m=d.months[k];
+    if(!/^\d{4}-\d{2}$/.test(k)||!m||typeof m!=="object"){ delete d.months[k]; return; }
+    ["expenses","income","transfers"].forEach(f=>{ if(m[f]!==undefined) m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>!isNaN(new Date(x.date))); }); });
+  d.liquids=list(d.liquids,["amount"]); d.goals=list(d.goals,["target","saved"]);
+  if("viewCur" in d) d.viewCur=cur(d.viewCur); if("baselineCur" in d) d.baselineCur=cur(d.baselineCur);
+  return d;
+}
+/* Swap in a backup. If anything goes wrong, the data you had stays exactly as it was. */
+function useBackup(data, extra){
+  const old=state;
+  try{ state={ ...checkBackup(data), ...(extra||{}) }; histCache=null; applyDefaults(); ensureMonth(thisKey()); viewIndex=0; render(); }
+  catch(err){ state=old; histCache=null; render(); throw err; }
+  save(); applyPrivacy();
+}
 function importJSON(){
   const inp=document.createElement("input"); inp.type="file"; inp.accept=".json,application/json";
   inp.onchange=e=>{
@@ -2107,9 +2341,7 @@ function importJSON(){
         const data=JSON.parse(ev.target.result);
         if(!data||typeof data!=="object"||!data.months) throw new Error("Not a valid Funance backup");
         if(!confirm("Replace ALL your current data with this backup?")) return;
-        state=data;
-        applyDefaults();
-        ensureMonth(thisKey()); viewIndex=0; render(); save(); applyPrivacy();
+        useBackup(data);
       }catch(err){ alert("Import failed: "+err.message); }
     };
     reader.readAsText(file);
@@ -2119,7 +2351,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226121132';
+const BUILD = 'funance-20261226124314';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2273,24 +2505,7 @@ async function driveDownloadAndRestore(token){
   const when = f.modifiedTime ? new Date(f.modifiedTime).toLocaleString() : 'an unknown date';
   if(!confirm(`Restore from backup dated ${when}? This will replace your current data.`)) { driveMsg(''); return; }
 
-  // Same normalization importJSON() does, so older backups stay valid.
-  state = data;
-  state.rates = { ...DEFAULT_RATES, ...(state.rates||{}) };
-  if(!state.categories) state.categories=["Food","Transport","Shopping","Bills","Fun","Other"];
-  if(!state.currencies) state.currencies=[...DEFAULT_CURRENCIES];
-  state.currencies.forEach(c=>{ if(state.rates[c]==null) state.rates[c]=1; });
-  if(!state.months) state.months={};
-  if(!state.liquids) state.liquids=[];
-  if(!state.goals) state.goals=[];
-  if(state.incomeBaseline===undefined) state.incomeBaseline=0;
-  if(!state.baselineCur) state.baselineCur="LKR";
-  if(state.privacyMode===undefined) state.privacyMode=false;
-  if(!state.acctExclude) state.acctExclude=[];
-  state.driveConnected = true;
-  state.driveFileId = f.id;             // adopt the file we just restored from
-  if(state.lastBackupTimestamp===undefined) state.lastBackupTimestamp=0;
-
-  ensureMonth(thisKey()); viewIndex=0; save(); render(); applyPrivacy();
+  useBackup(data, { driveConnected:true, driveFileId:f.id });   // adopt the file we just restored from
   driveMsg('Restored from '+when);
 }
 
@@ -2388,7 +2603,7 @@ function syncMsg(m){ const el=document.getElementById('syncMsg'); if(el) el.text
 function cloudPayload(){ const c={ ...state }; DEVICE_ONLY.forEach(k=>delete c[k]); return c; }
 function hasLocalData(){
   return Object.values(state.months||{}).some(m=>(m.expenses||[]).length || (m.income||[]).length)
-      || (state.liquids||[]).length>0 || (state.goals||[]).length>0;
+      || (state.liquids||[]).length>0 || (state.goals||[]).length>0 || (state.rules||[]).length>0;
 }
 function ts(x){ const t=Date.parse(x||''); return isNaN(t)?0:t; }
 
@@ -2420,7 +2635,9 @@ async function fetchCloud(){
 /* Push local state up. Refuses (and asks) if the cloud copy changed since this
    device last synced, so a stale device can never silently overwrite newer data.
    force=true is only used after the user explicitly chose "upload this device". */
-async function pushNow(force){
+let pushChain=Promise.resolve(), editNo=0;
+function pushNow(force){ return pushChain=pushChain.catch(()=>{}).then(()=>doPush(force)); }
+async function doPush(force){
   if(!sb || !sbUser || (syncBlocked && !force)) return;
   clearTimeout(pushTimer);
   const meta = syncMeta();
@@ -2435,10 +2652,11 @@ async function pushNow(force){
       }
     }catch(e){ syncMsg('Sync failed: '+e.message); return; }
   }
-  const updated_at = new Date().toISOString();
+  const updated_at = new Date().toISOString(), sent = editNo;
   const { error } = await sb.from('ledgers').upsert({ user_id: sbUser.id, data: cloudPayload(), updated_at });
   if(error){ syncMsg('Sync failed: '+error.message); return; }
-  setSyncMeta({ userId: sbUser.id, lastSyncedAt: updated_at, dirty:false });
+  setSyncMeta({ userId: sbUser.id, lastSyncedAt: updated_at, dirty: editNo!==sent });
+  if(smsToClear.length && editNo===sent){ const ids=smsToClear; smsToClear=[]; await sb.from('funance_sms').delete().in('id', ids); checkSms(); }
   renderSyncUI();
 }
 
@@ -2446,6 +2664,7 @@ async function pushNow(force){
    are never lost), then push 2s after the last change if we can. */
 function queuePush(){
   if(pulling) return;
+  editNo++;
   if(syncMeta().userId) setSyncMeta({ dirty:true });
   if(!sbUser || syncBlocked) return;
   clearTimeout(pushTimer);
@@ -2454,7 +2673,7 @@ function queuePush(){
 
 /* Replace local data with the cloud copy, keeping this device's own settings. */
 function applyCloud(row){
-  hideToast();
+  hideToast(); smsToClear=[];
   clearTimeout(pushTimer);
   pulling = true;
   const keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
@@ -2543,8 +2762,10 @@ async function signUp(){
 }
 async function signOut(){
   if(!sb) return;
-  if(syncMeta().dirty) await pushNow();
-  await sb.auth.signOut();
+  for(let i=0;i<3 && syncMeta().dirty;i++) await pushNow();
+  const { error } = (await sb.auth.signOut())||{};
+  if(error){ syncMsg('Could not sign out: '+error.message); return; }
+  qlClear(); clearCachedToken();
   inboxRows=[]; checkInbox(); checkSms(); checkSmsDevice();
   syncMsg('Signed out. Your data stays on this device.');
 }
@@ -2571,6 +2792,7 @@ function whenSbReady(tries=100){
   setTimeout(()=>whenSbReady(tries-1), 300);
 }
 document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='visible' && state && !document.activeElement?.matches('input,select,textarea')) render();   // a new day may have started
   if(!sbUser) return;
   if(document.visibilityState === 'visible') syncNow();
   else if(syncMeta().dirty) pushNow();   // leaving the app: flush pending edits
@@ -2581,6 +2803,7 @@ window.addEventListener('storage', e=>{
 });
 
 load();
+loadVendors();
 showPage((location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
 qlFromShare();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.

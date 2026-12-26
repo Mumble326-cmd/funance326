@@ -8,6 +8,7 @@ Public: other people use it too, so never break signed-out behaviour.
 ## File structure
 - `index.html`: the ENTIRE app. HTML, CSS, and JS all live in this one file.
 - `sw.js`: the service worker. Offline support and when users get new code.
+- `vendors.json`: shared list of well-known shops and their categories (public).
 - `manifest.json`: PWA manifest (name, icons, home-screen install).
 - `icon-192.png`, `icon-512.png`, `digi-funance-clean.png`, `funance_0X_*.png`: icons, mascot, pet states.
 - `.githooks/pre-commit`: bumps the version (see below).
@@ -58,6 +59,13 @@ Public: other people use it too, so never break signed-out behaviour.
 - `connectSms()` makes the token in the browser. Only its SHA-256 is stored (`funance_devices`).
 - `checkSms()` shows waiting texts on Home, `reviewSms()` feeds them to Quick log, and
   `clearSms()` deletes them after Add all. The function can only add waiting texts.
+
+## Auto-tagging and shops
+- `matchRule()` order: what you taught it (`state.rules`), bank fees and ATM cash, the same shop
+  in your history, the same brand, `vendors.json`, then general words (`KEYWORDS`).
+- `vendors.json` is PUBLIC: well-known shops only, never personal ones. To add a shop, put its
+  name under a category. Personal answers live in `state.rules`, inside the private ledger.
+- `Shops to sort` (Spending) lists everything under Other that hasn't been answered for.
 
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and

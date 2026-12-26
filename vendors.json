@@ -1,0 +1,12 @@
+{
+  "Groceries": ["Keells", "Cargills", "Food City", "FoodCity", "Arpico", "Glomark", "Spar", "Sathosa", "Laugfs Super"],
+  "Food delivery": ["Uber Eats", "PickMe Food"],
+  "Transport": ["Uber", "PickMe", "LMT", "SLTB", "Ceypetco", "Lanka IOC", "Sinopec"],
+  "Food": ["KFC", "McDonalds", "Pizza Hut", "Dominos", "Burger King", "Subway", "Taco Bell", "Popeyes", "Dinemore", "Barista", "Java Lounge", "Perera and Sons", "P S", "Coffee Bean", "BreadTalk", "Chinese Dragon", "Crepe Runner", "Baskin Robbins", "Bing Chun", "Ministry of Crab"],
+  "Subscriptions": ["Anthropic", "Claude", "OpenAI", "ChatGPT", "Spotify", "Google One", "iCloud", "Apple", "Netflix", "YouTube", "Telegram", "Bitwarden", "GitHub", "Notion", "Canva", "Adobe", "Microsoft", "Dropbox", "Audible", "Patreon", "NordVPN", "LinkedIn", "Disney Plus"],
+  "Bills": ["Mobitel", "SLT", "Dialog", "Airtel", "Hutch"],
+  "Health": ["Healthguard", "Union Chemists", "Nawaloka", "Asiri", "Durdans", "Lanka Hospitals", "Hemas", "Ninewells", "Osu Sala"],
+  "Fun": ["Scope Cinemas", "PVR", "Savoy", "Steam", "PlayStation", "Nintendo", "Xbox"],
+  "Shopping": ["Daraz", "Kapruka", "Odel", "Cool Planet", "Nolimit", "Fashion Bug", "Kelly Felder", "Abans", "Singer", "Damro", "Sarasavi", "Vijitha Yapa", "Miniso", "Spa Ceylon", "Dufry", "Bata", "DSI", "Amazon", "AliExpress", "eBay", "Temu", "IKEA"],
+  "Travel": ["SriLankan Airlines", "Emirates", "Qatar Airways", "AirAsia", "Airbnb", "Booking com", "Agoda", "Klook", "VFS Global"]
+}

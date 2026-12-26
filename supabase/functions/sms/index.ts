@@ -8,7 +8,8 @@ const db = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   { auth: { persistSession: false } },
 );
-const OTP = /\bOTP\b|one[\s-]?time\s+pass|verification\s+code/i;
+const OTP = /\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation)\s+code/i;
+const PAID = /purchase\s+at\s.+\shas\s+been\s+authori[sz]ed/is; // a real payment alert, whatever the shop is called
 const MAX_WAITING = 300;
 const say = (status: number, msg: string) => new Response(msg, { status, headers: { "Content-Type": "text/plain" } });
 
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   if (Number(req.headers.get("content-length") || 0) > 8000) return say(413, "too long");
   const text = (await req.text()).trim().slice(0, 1000);
   if (!text) return say(400, "empty");
-  if (OTP.test(text)) return say(200, "ignored"); // codes are never stored or logged
+  if (OTP.test(text) && !PAID.test(text)) return say(200, "ignored"); // codes are never stored or logged
 
   const { count, error: e2 } = await db.from("funance_sms").select("id", { count: "exact", head: true }).eq("user_id", dev.user_id);
   if (e2) return say(500, "count failed");
