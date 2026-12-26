@@ -383,6 +383,7 @@
   .toast { position:fixed; left:16px; right:88px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:60; display:flex; align-items:center;
     justify-content:space-between; gap:12px; padding:10px 14px; border-radius:12px; background:var(--panel-2); border:1px solid var(--line); color:var(--ink); font-size:13px; }
   .toast[hidden] { display:none; }
+  .sms-setup { margin-top:10px; } .sms-setup > div { margin-bottom:8px; } .sms-setup button { margin-top:6px; }
   .toast button { width:auto; padding:8px 14px; font-size:13px; }
   .page-title { font-family:var(--display); font-size:20px; font-weight:600; margin:4px 2px 12px; }
   /* Month insights */
@@ -443,6 +444,12 @@
   <div class="card" id="inboxCard" hidden>
     <div class="hint"><b id="inboxCount"></b> from Claude, waiting for you to check.</div>
     <button class="full" style="margin-top:8px" onclick="reviewInbox()">Review and add</button>
+  </div>
+  <!-- Bank texts the phone sent by itself (signed in only) -->
+  <div class="card" id="smsCard" hidden>
+    <div class="hint"><b id="smsCount"></b> from your phone, ready to add.</div>
+    <button class="full" style="margin-top:8px" onclick="reviewSms()">Check and add</button>
+    <button class="ghost full" style="margin-top:8px" onclick="discardSms()">Discard</button>
   </div>
   <!-- Quick log: paste ComBank SMS (or type "uber 467"), check the cards, add all -->
   <details class="card ql" id="qlCard">
@@ -663,6 +670,16 @@
       <button class="ghost" id="syncUseLocal">Upload this device's data</button>
     </div>
     <button class="ghost" id="signOutBtn" style="display:none" onclick="signOut()">Sign out</button>
+    <div id="smsBox" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)">
+      <div class="hint" id="smsState"></div>
+      <button class="ghost" id="smsConnectBtn" onclick="connectSms()">Connect bank SMS</button>
+      <div id="smsSetup" class="sms-setup" hidden>
+        <div class="hint">For MacroDroid's HTTP Request action. The code is shown only once, so copy it now. Header name: <b>x-funance-token</b></div>
+        <div><input id="smsUrl" readonly aria-label="Address"><button onclick="copyField('smsUrl',this)">Copy address</button></div>
+        <div><input id="smsToken" readonly aria-label="Code"><button onclick="copyField('smsToken',this)">Copy code</button></div>
+      </div>
+      <button class="ghost" id="smsOffBtn" hidden style="margin-top:8px" onclick="disconnectSms()">Disconnect phone</button>
+    </div>
     <div id="syncMsg" style="font-size:11px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
   </div>
 
@@ -1152,7 +1169,7 @@ function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\
   .replace(/\s+\+?\d{7,}\s*[A-Z]{0,2}\s*$/,'').trim(); }   // foreign merchants: "... +14152360599 US"
 function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
-function parseComBankSMS(text){
+function parseComBankSMS(text, today=todayISO()){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
   if(!raw) return null;
   if(QL.otp.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
@@ -1173,11 +1190,11 @@ function parseComBankSMS(text){
   if((m=raw.match(QL.alt)) && qlDate(m[3]) && ok(qlNum(m[1])))
     return { type:'expense', merchant:qlMerchant(m[2]), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.atm)) && ok(qlNum(m[1])))
-    return { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||todayISO(), time:qlTime(m[4]), card, raw };
+    return { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||today, time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.crm)) && ok(qlNum(m[2])))
-    return { type:'transfer', merchant:'Cash deposit (CRM)', amount:qlNum(m[2]), date:todayISO(), time:qlTime(m[1]), card:null, raw };
+    return { type:'transfer', merchant:'Cash deposit (CRM)', amount:qlNum(m[2]), date:today, time:qlTime(m[1]), card:null, raw };
   if((m=raw.match(QL.credit)) && ok(qlNum(m[1])))
-    return { type:'transfer', merchant:'Deposit', amount:qlNum(m[1]), date:todayISO(), time:null, card:null, raw };
+    return { type:'transfer', merchant:'Deposit', amount:qlNum(m[1]), date:today, time:null, card:null, raw };
   return null;
 }
 // Typed shorthand: "<what> <amount> [category]", e.g. "uber 467" or "fridge 153080 shopping".
@@ -1245,7 +1262,7 @@ function qlFillAcct(){
   sel.value=state.liquids.some(a=>a.id===state.quickAcct)?state.quickAcct:'';
 }
 function qlSetAcct(v){ state.quickAcct=v||null; save(); qlFillAcct(); qlRender(); }
-function qlClear(){ document.getElementById('qlText').value=''; qlRows=[]; qlMsg(''); qlRender(); }
+function qlClear(){ document.getElementById('qlText').value=''; qlRows=[]; smsShown=[]; qlMsg(''); qlRender(); }
 /* A shared money-dump.md is plain text with light markdown. Drop headings, rules and
    struck-out lines; strip bullets, checkboxes, quotes and bold. "#9319" is not a heading. */
 function qlCleanMd(text){
@@ -1255,16 +1272,18 @@ function qlCleanMd(text){
     return t.replace(/\*\*/g,'');
   }).join('\n');
 }
-function qlParse(){
-  const pieces=qlSplit(qlCleanMd(document.getElementById('qlText').value));
+/* sms: texts the phone sent by itself, [{id,text,day}]. Without it, read the text box. */
+function qlParse(sms){
+  const pieces=sms ? sms.map(x=>x.text) : qlSplit(qlCleanMd(document.getElementById('qlText').value));
+  smsShown=sms ? sms.map(x=>x.id) : [];
   const seen=new Set(qlExistingKeys());
   let otp=0; qlRows=[];
-  pieces.forEach(p=>{
-    const r=qlParseOne(p);
+  pieces.forEach((p,n)=>{
+    const r=sms ? parseComBankSMS(p, sms[n].day) : qlParseOne(p);
     if(r && r.type==='skip'){ otp++; return; }
-    if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90) }); return; }
-    if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140) }); return; }
-    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null };
+    if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90), full:p }); return; }
+    if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140), full:p }); return; }
+    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null, smsId:sms?sms[n].id:null };
     if(r.type==='expense'){
       const rule=matchRule(r.merchant,true);
       row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
@@ -1334,7 +1353,7 @@ function qlRemoveExisting(mk,rid){
   mo.expenses=mo.expenses.filter(x=>x.id!==rid); return true;
 }
 function qlCommit(){
-  const pick=qlRows.filter(r=>r.on && r.kind!=='bad'); if(!qlAddCount()) return;
+  const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'); if(!qlAddCount()) return;
   const acct=state.liquids.find(a=>a.id===state.quickAcct)||null;
   const skip=new Set(); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
@@ -1362,9 +1381,84 @@ function qlCommit(){
   });
   qlRows=[]; document.getElementById('qlText').value='';
   render(); save();
+  if(smsShown.length){
+    // Done with everything added or unticked. A cancellation still waiting for a pick stays put;
+    // a text we couldn't read goes back into the box so you can fix it by hand.
+    const wait=new Set(shown.filter(x=>x.kind==='cancel'&&x.on&&!x.pick).map(x=>x.smsId));
+    document.getElementById('qlText').value=shown.filter(x=>x.kind==='bad').map(x=>x.full).join('\n\n');
+    clearSms(smsShown.filter(x=>!wait.has(x)));
+  }
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
     +(acct?' · '+acct.name+' updated.':' · no account changed.'));
 }
+/* ---- Bank SMS sent by the phone itself (public.funance_sms) ----
+   MacroDroid posts each bank text to the "sms" edge function, which parks it for your user id.
+   RLS lets you only read and delete your own. They go through the same Quick log cards, and
+   nothing is added until you tap Add all. */
+let smsRows=[], smsShown=[];
+async function checkSms(){
+  const card=document.getElementById('smsCard');
+  if(!sb||!sbUser){ smsRows=[]; if(card) card.hidden=true; return; }
+  const { data, error } = await sb.from('funance_sms').select('id,text,received_at').order('received_at');
+  if(error) return;                      // offline: keep whatever is on screen
+  smsRows=(data||[]).filter(x=>!smsShown.includes(x.id));
+  if(card){ card.hidden=!smsRows.length; document.getElementById('smsCount').textContent=smsRows.length+' bank text'+(smsRows.length===1?'':'s'); }
+}
+function reviewSms(){
+  if(!smsRows.length) return;
+  document.getElementById('qlText').value='';
+  qlParse(smsRows.map(x=>({ id:x.id, text:x.text, day:qlDay(new Date(x.received_at)) })));
+  document.getElementById('smsCard').hidden=true;
+  const q=document.getElementById('qlCard'); q.open=true; if(q.scrollIntoView) q.scrollIntoView({block:'start'});
+}
+async function discardSms(){
+  if(!smsRows.length || !confirm('Delete these '+smsRows.length+' waiting texts without adding them?')) return;
+  clearSms(smsRows.map(x=>x.id));
+}
+async function clearSms(ids){
+  smsShown=[]; if(!sb||!sbUser||!ids.length) return;
+  await sb.from('funance_sms').delete().in('id', ids);   // if this fails they come back marked as duplicates
+  checkSms();
+}
+/* Connect a phone: make a random token here, store only its SHA-256, show the token once. */
+async function connectSms(){
+  if(!sb||!sbUser) return;
+  if(smsDevice && !confirm('Make a new code? The one in MacroDroid will stop working.')) return;
+  const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const token=hex(crypto.getRandomValues(new Uint8Array(32)));
+  const token_hash=hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  await sb.from('funance_devices').delete().eq('user_id', sbUser.id);
+  const { error } = await sb.from('funance_devices').insert({ user_id:sbUser.id, token_hash });
+  if(error){ syncMsg('Could not connect: '+error.message); return; }
+  document.getElementById('smsUrl').value=SB_URL+'/functions/v1/sms';
+  document.getElementById('smsToken').value=token;
+  document.getElementById('smsSetup').hidden=false;
+  checkSmsDevice();
+}
+async function disconnectSms(){
+  if(!sb||!sbUser||!confirm('Stop accepting bank texts from your phone?')) return;
+  await sb.from('funance_devices').delete().eq('user_id', sbUser.id);
+  document.getElementById('smsSetup').hidden=true; document.getElementById('smsToken').value='';
+  checkSmsDevice();
+}
+let smsDevice=null;
+async function checkSmsDevice(){
+  const box=document.getElementById('smsBox'); if(!box) return;
+  box.hidden=!(sb&&sbUser);
+  if(box.hidden){ smsDevice=null; document.getElementById('smsSetup').hidden=true; document.getElementById('smsToken').value=''; return; }
+  const { data, error } = await sb.from('funance_devices').select('created_at').maybeSingle();
+  if(error) return;
+  smsDevice=data;
+  document.getElementById('smsState').textContent=data?'Phone connected since '+new Date(data.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})+'.':'Your phone can send bank texts here by itself, using MacroDroid.';
+  document.getElementById('smsConnectBtn').textContent=data?'Make a new code':'Connect bank SMS';
+  document.getElementById('smsOffBtn').hidden=!data;
+}
+async function copyField(fid,btn){
+  const el=document.getElementById(fid), was=btn.textContent;
+  try{ await navigator.clipboard.writeText(el.value); btn.textContent='Copied'; }catch(e){ el.select(); btn.textContent='Select and copy'; }
+  setTimeout(()=>{ btn.textContent=was; },1500);
+}
+
 /* Android share target: the service worker keeps a shared text or .md file in a small
    cache and opens index.html?share=1. We read it once, delete it, and parse it.
    Older installs still open index.html?shared_text=… until Android refreshes the manifest. */
@@ -2025,7 +2119,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226120328';
+const BUILD = 'funance-20261226121132';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2397,7 +2491,7 @@ async function syncNow(){
     }
   }catch(e){ syncMsg('Sync failed: '+e.message); }
   renderSyncUI();
-  checkInbox();
+  checkInbox(); checkSms(); checkSmsDevice();
 }
 
 function askWhichCopy(cloud, msg){
@@ -2451,7 +2545,7 @@ async function signOut(){
   if(!sb) return;
   if(syncMeta().dirty) await pushNow();
   await sb.auth.signOut();
-  inboxRows=[]; checkInbox();
+  inboxRows=[]; checkInbox(); checkSms(); checkSmsDevice();
   syncMsg('Signed out. Your data stays on this device.');
 }
 

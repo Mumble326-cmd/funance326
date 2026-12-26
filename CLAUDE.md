@@ -52,6 +52,13 @@ Public: other people use it too, so never break signed-out behaviour.
 - `qlFromShare()` reads it once and deletes it. Bank SMS must never go to the server.
 - Foreign charges keep the original as `fx:{cur,amt}`; `amount` is still LKR.
 
+## Bank SMS sent by the phone (MacroDroid)
+- MacroDroid POSTs the raw text to the `sms` edge function (`supabase/functions/sms/index.ts`)
+  with an `x-funance-token` header. It saves the text to `public.funance_sms`; OTPs are dropped.
+- `connectSms()` makes the token in the browser. Only its SHA-256 is stored (`funance_devices`).
+- `checkSms()` shows waiting texts on Home, `reviewSms()` feeds them to Quick log, and
+  `clearSms()` deletes them after Add all. The function can only add waiting texts.
+
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
   `index.html` (`BUILD`, shown in the footer) on every commit.
