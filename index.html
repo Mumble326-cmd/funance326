@@ -22,7 +22,7 @@
 
   :root {
     --bg:#0a0e0c; --panel:#13171a; --panel-2:#1a2024; --line:#28312f; --line-soft:#1f2724;
-    --ink:#eef2f0; --muted:#7c8a85; --accent:#2fd07f; --accent-2:#1a8f57; --accent-dim:#1e4634; --bad:#f0796a; --gold:#e0bd7a;
+    --ink:#eef2f0; --muted:#7c8a85; --accent:#2fd07f; --accent-dim:#1e4634; --bad:#f0796a; --gold:#e0bd7a;
     --green-1:#11834a; --green-2:#0e7c46;
     --display:'Fraunces',Georgia,serif; --mono:'Spline Sans Mono',monospace;
     --c0:#2fd07f; --c1:#e0bd7a; --c2:#f0796a; --c3:#6bb8e0; --c4:#c39bd4; --c5:#d4c98f; --c6:#7fd4bd; --c7:#e09b9b; --c8:#9bb0e0; --c9:#e0a86b; --c10:#8fd46b; --c11:#d48fbf; --c12:#6be0d4; --c13:#e0d46b; --c14:#b09be0;
@@ -45,13 +45,13 @@
   .savestate.flash { color:var(--accent); }
 
   /* Month navigator */
-  .monthnav { display:flex; align-items:center; justify-content:center; gap:18px; margin-bottom:14px; }
+  .monthnav { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:14px; }
   .monthnav button { background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
-    width:40px; height:40px; border-radius:50%; font-size:18px; cursor:pointer; padding:0;
+    width:40px; height:40px; flex-shrink:0; border-radius:50%; font-size:18px; cursor:pointer; padding:0;
     display:flex; align-items:center; justify-content:center; transition:border-color .15s; }
   .monthnav button:hover { border-color:var(--accent); color:var(--accent); }
   .monthnav button:disabled { opacity:0.3; cursor:default; }
-  .monthnav .mlabel { font-family:var(--display); font-size:22px; font-weight:600; min-width:160px; text-align:center; }
+  .monthnav .mlabel { font-family:var(--display); font-size:22px; font-weight:600; min-width:0; text-align:center; }
   .monthnav .mlabel .tag { display:block; font-family:var(--mono); font-size:11px; letter-spacing:1.5px;
     text-transform:uppercase; color:var(--muted); margin-top:2px; }
 
@@ -75,7 +75,7 @@
   .hero-track { display:flex; transition:transform 0.35s cubic-bezier(.4,0,.2,1); }
   .hero-panel { min-width:100%; box-sizing:border-box; padding:18px 22px 12px; position:relative; z-index:1; }
   .hero-dots { display:flex; gap:6px; padding:6px 22px 12px; position:relative; z-index:2; }
-  .hero-dot { flex:1; height:30px; border-radius:20px; background:rgba(255,255,255,0.15); cursor:pointer;
+  .hero-dot { flex:1; height:30px; border-radius:20px; background:rgba(0,0,0,.22); cursor:pointer;
     border:none; padding:0; font-family:var(--mono); font-size:12px; letter-spacing:.8px;
     color:#fff; text-transform:uppercase; transition:background .2s, color .2s; }
   .hero-dot.active { background:rgba(255,255,255,0.92); color:#0a5e34; font-weight:700; }
@@ -89,11 +89,11 @@
   .last-upd { font-size:11px; color:#fff; }
   @keyframes m-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
   .acct-chip { display:inline-flex; align-items:center; cursor:pointer; border:none; border-radius:20px;
-    padding:2px 7px; font-family:var(--mono); font-size:11px; margin:2px 2px 0 0;
-    background:rgba(255,255,255,0.22); color:#fff; transition:background .15s,opacity .15s; }
-  .acct-chip.off { background:rgba(255,255,255,0.07); opacity:0.4; text-decoration:line-through; }
+    width:auto; min-height:30px; padding:5px 12px; font-family:var(--mono); font-size:11px; margin:2px 2px 0 0;
+    background:rgba(0,0,0,.22); color:#fff; transition:background .15s,opacity .15s; }
+  .acct-chip.off { opacity:0.4; text-decoration:line-through; }
 
-  /* Mood glow variants — applied to .hero, changes glow only (NOT the image) */
+  /* Mood glow variants — render() puts one on .hero and picks the matching cat picture */
   .hero.mood-thriving { box-shadow:0 14px 40px -12px rgba(224,189,122,0.65), inset 0 1px 0 rgba(255,255,255,0.15); }
   .hero.mood-content  { box-shadow:0 14px 40px -12px rgba(47,208,127,0.5),  inset 0 1px 0 rgba(255,255,255,0.12); }
   .hero.mood-sleepy   { box-shadow:0 14px 40px -12px rgba(29,184,106,0.18),  inset 0 1px 0 rgba(255,255,255,0.07); }
@@ -101,7 +101,7 @@
   .hero.mood-sick     { box-shadow:0 14px 40px -12px rgba(160,120,80,0.25),  inset 0 1px 0 rgba(255,255,255,0.05); }
   .hero.mood-cold     { box-shadow:0 14px 40px -12px rgba(60,60,80,0.18),    inset 0 1px 0 rgba(255,255,255,0.04); }
 
-  /* Breakdown panel (hero slide 2) */
+  /* Breakdown panel (hero slide 1) */
   .hb-row { display:flex; justify-content:space-between; align-items:center; padding:7px 0;
     border-bottom:1px solid rgba(255,255,255,0.1); font-size:13px; color:#fff; }
   .hb-row.hb-net { border-top:1px solid rgba(255,255,255,0.18); border-bottom:none;
@@ -115,7 +115,7 @@
   .hb-cat-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
   .hb-cat-row .hb-val { font-size:12px; margin-left:auto; }
 
-  /* Currency panel (hero slide 3) */
+  /* Currency panel (hero slide 2) */
   .hb-cur-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0;
     border-bottom:1px solid rgba(255,255,255,0.1); }
   .hb-cur-row:last-child { border-bottom:none; }
@@ -135,7 +135,7 @@
   .card-sum, .entry-row .amt, .ci-amt, .cat-head .ctot,
   .acct-row .acct-amt, .goal-fig, .pct, #baselineInput { transition:filter .2s; }
 
-  /* Blur all money figures when privacy mode is on */
+  /* Blur money figures when privacy mode is on. A new place that shows money needs adding here. */
   body.privacy-on .hero .big { filter:blur(12px); user-select:none; }
   body.privacy-on .hb-val,
   body.privacy-on .hb-cur-amt,
@@ -149,16 +149,13 @@
   body.privacy-on .goal-fig,
   body.privacy-on .pct,
   body.privacy-on #baselineInput { filter:blur(6px); user-select:none; }
+  body.privacy-on :is(.ins-split-txt, .ins li, .ins b, #chartView svg text, .bud-txt, .ql-card .a, .sort-row .meta,
+    .fx-row .amt, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .payday .big-line, .payday .sub b) { filter:blur(6px); }
 
   .other-reveal { display:none; }
-  .hero .cur-pick { background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.25); }
-  .cur-pick { background:var(--panel-2); color:var(--ink); border:1px solid var(--line);
+  .hero .cur-pick { background:rgba(0,0,0,.22); color:#fff; border:1px solid rgba(255,255,255,0.25);
     border-radius:7px; padding:3px 7px; font-family:var(--mono); font-size:12px; cursor:pointer; }
-  .cur-break { display:none; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
-  .cur-break .cur-pill { background:var(--panel); border:1px solid var(--line-soft); border-radius:12px; padding:8px 12px; display:flex; flex-direction:column; gap:2px; }
-  .cur-break .cur-pill .cur-code { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); }
-  .cur-break .cur-pill .cur-amt { font-family:var(--mono); font-size:13px; font-weight:500; color:var(--ink); }
-  .undertop { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:14px; }
+  .undertop { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
   .undertop .mini { background:var(--panel); border:1px solid var(--line-soft); border-radius:18px; padding:15px 14px; box-shadow:0 6px 22px -16px rgba(0,0,0,0.6); }
   .undertop .mini .l { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-bottom:4px; }
   .undertop .mini .v { font-family:var(--display); font-size:18px; font-weight:600; }
@@ -174,11 +171,11 @@
   .scope-tag { font-size:11px; text-transform:uppercase; letter-spacing:1px; padding:2px 7px; border-radius:10px;
     background:var(--panel-2); color:var(--muted); border:1px solid var(--line); margin-left:6px; }
 
-  .acct-row { display:grid; grid-template-columns:1fr 96px 70px 28px; gap:8px; align-items:center;
+  .acct-row { display:grid; grid-template-columns:minmax(0,1fr) 92px 28px; gap:8px; align-items:center;
     padding:8px 2px; border-bottom:1px solid var(--line-soft); }
   .acct-row:last-of-type { border-bottom:none; }
   .acct-row input, .acct-row select { padding:9px 10px; font-size:13px; }
-  .acct-row .acct-name { background:transparent; border:1px solid transparent; }
+  .acct-row .acct-name { grid-column:1/-1; background:transparent; border:1px solid transparent; }
   .acct-row .acct-name:hover, .acct-row .acct-name:focus { border-color:var(--line); background:var(--panel-2); }
   .acct-row .acct-amt { text-align:right; font-variant-numeric:tabular-nums; }
 
@@ -188,7 +185,7 @@
   .entry-row .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .entry-row .meta { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
   .entry-row .amt { font-variant-numeric:tabular-nums; }
-  .entry-row .amt.in { color:var(--accent); } .entry-row .amt.out { color:var(--bad); }
+  .entry-row .amt.in { color:var(--accent); }
   .x { cursor:pointer; color:var(--muted); padding:2px 4px; font-size:13px; line-height:1; transition:color .15s; position:relative; }
   .x::after { content:''; position:absolute; inset:-5px -12px; }   /* bigger tap area, same look */
   .x:hover { color:var(--bad); }
@@ -208,15 +205,13 @@
   .bud > div { height:100%; border-radius:3px; transition:width .4s; }
   .bud-txt { font-size:12px; color:var(--muted); margin:3px 0 0 17px; font-variant-numeric:tabular-nums; }
   .bud-txt.over { color:var(--bad); }
-  .cat-item .nm-tap { cursor:pointer; }
+  .nm-tap { cursor:pointer; } .cat-item .nm-tap { flex:1; padding:12px 0; color:var(--ink); }
   .cat-item .nm-tap:hover { text-decoration:underline dotted; }
-  .exp-search { width:100%; margin:4px 0 10px; }
+  .exp-search { width:100%; margin:12px 0 10px; }
   .tag-hint { font-size:12px; color:var(--accent); min-height:13px; margin:-2px 0 4px; }
-  .delta { font-size:11px; margin-left:6px; opacity:.85; }
-  .delta.up { color:var(--bad); } .delta.down { color:var(--accent); }
+  .delta { font-size:11px; margin-left:6px; }
   .cat-chip .cname-tap { cursor:pointer; } .cat-chip .bud-tag { color:var(--gold); font-size:12px; margin-left:4px; }
   .imp { margin-top:14px; border-top:1px solid var(--line-soft); padding-top:12px; }
-  .imp[hidden] { display:none; }
   .imp textarea { width:100%; min-height:70px; font-family:var(--mono); font-size:12px; }
   .imp-status { font-size:12px; color:var(--accent); margin:8px 0; min-height:14px; }
   .imp-list { max-height:360px; overflow:auto; border:1px solid var(--line-soft); border-radius:10px; }
@@ -239,12 +234,13 @@
   .ql-acct select { padding:7px 9px; font-size:12px; }
   .ql-card { display:grid; grid-template-columns:22px 1fr auto; gap:4px 8px; align-items:center; padding:10px 12px; margin-top:8px;
     border:1px solid var(--line-soft); border-radius:12px; font-size:13px; }
-  .ql-card input[type=checkbox] { width:auto; }
+  .ql-card input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); }
   .ql-card.dup { border-color:var(--gold); }
-  .ql-card.off { opacity:.5; }
+  .ql-card.off { border-style:dashed; }
   .ql-card .m { font-weight:600; overflow-wrap:anywhere; }
   .ql-card .a { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
   .ql-card .a.in { color:var(--accent); } .ql-card .a.out { color:var(--bad); }
+  .ql-card.off .m, .ql-card.off .a { color:var(--muted); }   /* after .a.in and .a.out, so it wins */
   .ql-card .meta, .ql-card select, .ql-card .note { grid-column:2/-1; }
   .ql-card .meta { font-size:12px; color:var(--muted); letter-spacing:.3px; }
   .ql-card .note { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
@@ -252,17 +248,16 @@
   .entry-row .nm.mv { white-space:normal; } .entry-row .nm.mv .meta { display:block; }
   .sort-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
   .sort-row .nm { overflow-wrap:anywhere; } .sort-row .meta { display:block; font-size:12px; color:var(--muted); } .sort-row select { padding:8px; font-size:12px; }
-  body.privacy-on .sort-row .meta { filter:blur(6px); }
   .ql-card .likely { grid-column:2/-1; padding:10px; font-size:13px; }
   .ql-card select.unsure { border-color:var(--gold); color:var(--gold); }
-  .ql-card .why { margin-top:4px; opacity:.8; }
+  .ql-card .why { margin-top:4px; }
   .ql-badge { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:2px 6px;
     border-radius:6px; margin-left:6px; vertical-align:middle; background:var(--gold); color:#1a1405; }
   .ql-badge.bad { background:var(--bad); color:#1a0806; }
   .ql-badge.new { background:var(--accent-dim); color:var(--ink); }
   details.rules summary { cursor:pointer; font-size:12px; color:var(--muted); margin-top:12px; }
   .cat-items.open { display:block; }
-  .cat-item { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); padding:4px 0; border-bottom:1px solid var(--line-soft); }
+  .cat-item { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line-soft); }
   .cat-item:last-child { border-bottom:none; }
   .cat-item .ci-amt { font-variant-numeric:tabular-nums; white-space:nowrap; display:flex; align-items:center; gap:6px; }
   .cat-item .rough { color:var(--gold); }
@@ -282,15 +277,11 @@
   .chart-tabs button { background:var(--panel-2); color:var(--muted); border:1px solid var(--line);
     border-radius:8px; padding:6px 12px; font-size:12px; font-family:var(--mono); cursor:pointer; width:auto; flex:1; }
   .chart-tabs button.active { background:var(--accent); color:#06210f; border-color:var(--accent); font-weight:600; }
-  .sub-toggle { display:flex; gap:6px; margin-bottom:12px; justify-content:center; }
-  .sub-toggle button { background:transparent; color:var(--muted); border:1px solid var(--line);
-    border-radius:7px; padding:4px 14px; font-size:12px; font-family:var(--mono); cursor:pointer; width:auto; text-transform:uppercase; letter-spacing:1px; }
-  .sub-toggle button.on { color:var(--ink); border-color:var(--accent-dim); background:var(--accent-dim); }
   .chart-view { min-height:200px; }
   .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:14px; justify-content:center; }
   .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
   .legend-item .sw { width:10px; height:10px; border-radius:3px; }
-  .bar-svg text { font-family:var(--mono); fill:var(--muted); font-size:11px; }
+  .bar-svg text { font-family:var(--mono); fill:var(--muted); font-size:20px; }
 
   .entry-form { display:grid; gap:8px; margin-top:14px; }
   .entry-form .line { display:grid; gap:8px; }
@@ -302,7 +293,7 @@
     border-radius:11px; padding:11px 13px; font-family:var(--mono); font-size:13px; width:100%;
     outline:none; transition:border-color .15s; }
   input:focus, select:focus { border-color:var(--accent-dim); }
-  input::placeholder { color:var(--muted); opacity:0.7; }
+  input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
   input[type=date] { color-scheme:dark; }
   button { background:var(--accent); color:#04140b; font-weight:700; cursor:pointer; border:none; letter-spacing:0.3px; transition:filter .15s, transform .05s; border-radius:12px; }
   button:hover { filter:brightness(1.08); } button:active { transform:translateY(1px); }
@@ -315,7 +306,7 @@
   .mode-toggle button.on { background:var(--accent-dim); color:var(--ink); border-color:var(--accent-dim); }
 
   .rates { display:none; gap:8px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line); }
-  .rates.open { display:grid; grid-template-columns:1fr 1fr; }
+  .rates.open { display:grid; grid-template-columns:minmax(0,1fr); }
   .rate-item { display:flex; align-items:center; gap:8px; }
   .rate-item span { font-size:12px; color:var(--muted); width:64px; }
   .rate-item input { padding:7px 9px; font-size:12px; }
@@ -346,7 +337,7 @@
       font-size: 15px;
     }
     .wordmark { font-size: 30px; }
-    .monthnav .mlabel { font-size: 26px; min-width: 190px; }
+    .monthnav .mlabel { font-size: 26px; }
     .hero .big { font-size: 48px; }
     .hero-panel { padding: 22px 28px 14px; }
     .hero-dots { padding: 8px 28px 14px; }
@@ -354,7 +345,6 @@
     .undertop .mini { padding: 18px 18px; border-radius: 22px; }
     .undertop .mini .v { font-size: 22px; }
     .card { padding: 22px 26px; border-radius: 22px; }
-    .card h2 { font-size:12px; }
     .entry-row { font-size: 15px; }
     .cat-head .cname { font-size: 15px; }
   }
@@ -385,11 +375,11 @@
   .fab[hidden], .monthnav[hidden] { display:none; }
   body:has(.ql-card) .fab { display:none; }              /* it covered amounts and Add all */
   .undertop .mini .v.goal { padding:0; border:0; }
-  .ql-card input[type=checkbox] { width:22px; height:22px; accent-color:var(--accent); }
-  .hero .acct-chip { width:auto; min-height:30px; padding:5px 12px; }
   @media (prefers-reduced-motion:reduce){ .mascot-wrap { animation:none; } }
-  .toast { position:fixed; left:16px; right:88px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:60; display:flex; align-items:center;
-    justify-content:space-between; gap:12px; padding:10px 14px; border-radius:12px; background:var(--panel-2); border:1px solid var(--line); color:var(--ink); font-size:13px; }
+  /* The toast sits at the top so the phone's keyboard can't cover it */
+  .toast { position:fixed; left:16px; right:16px; top:calc(12px + env(safe-area-inset-top)); z-index:60; display:flex; align-items:center;
+    justify-content:space-between; gap:12px; padding:10px 14px; border-radius:12px; background:var(--panel-2); border:1px solid var(--line); color:var(--ink); font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,.45); }
   .toast[hidden] { display:none; }
   .sms-setup { margin-top:10px; } .sms-setup > div { margin-bottom:8px; } .sms-setup button { margin-top:6px; }
   .toast button { width:auto; padding:8px 14px; font-size:13px; }
@@ -415,18 +405,16 @@
   .fx-pill { font-size:12px; padding:2px 8px; border-radius:20px; white-space:nowrap; }
   .fx-pill.paid { background:rgba(47,208,127,0.14); color:var(--accent); }
   .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
-  body.privacy-on .ins-split-txt, body.privacy-on .bud-txt, body.privacy-on .ql-card .a, body.privacy-on .bar-svg text,
-  body.privacy-on .fx-row .amt, body.privacy-on .fx-sum b, body.privacy-on .ins b { filter:blur(6px); }
 
   @media print {
     .tabbar, .fab, .toast { display:none !important; }
     .page[hidden] { display:block !important; }
     body { background:#fff; color:#111; max-width:none; padding:0; }
-    .no-print, .add-form, .entry-form, .mode-toggle, .footer-actions, .rates, .cur-pick, .x, .savestate, .chart-tabs, .sub-toggle, .monthnav button { display:none !important; }
+    .no-print, .add-form, .entry-form, .mode-toggle, .footer-actions, .rates, .cur-pick, .x, .savestate, .chart-tabs, .monthnav button { display:none !important; }
     .card, .hero, .undertop .mini { border:1px solid #ccc; background:#fff; box-shadow:none; page-break-inside:avoid; }
     .hero .big, .hero .big.negative { color:#111; }
     .card h2, .card .hint, .entry-row .meta { color:#555; }
-    .entry-row .amt.out, .cat-head .ctot, .undertop .mini .v.goal { color:#444; }
+    .cat-head .ctot, .undertop .mini .v.goal { color:#444; }
     .wordmark .dot { color:#111; }
     .acct-row .acct-name, .acct-row .acct-amt, .acct-row select { border:none; background:transparent; color:#111; }
     .monthnav .mlabel { font-size:18px; }
@@ -441,37 +429,21 @@
     .line.l-3 { grid-template-columns:minmax(0,1fr) 108px; } .line.l-3 > :first-child { grid-column:1/-1; }
   }
   @media (max-width:359px){ .edit-box, .line.l-2 { grid-template-columns:minmax(0,1fr) !important; } }
-  .exp-search { margin-top:12px; }
   :focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px; }
   /* Edit an entry in place */
   .edit-box { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px 0; border-bottom:1px solid var(--line-soft); }
   .edit-box > .wide, .edit-box > .acts { grid-column:1/-1; } .edit-box .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .cat-item .nm-tap, .entry-row .nm-tap { cursor:pointer; }
   .ed-lab { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px; color:var(--muted); margin-bottom:-4px; }
-  .cat-item { padding:0; } .cat-item .nm-tap { flex:1; padding:12px 0; color:var(--ink); }
-  .acct-row { grid-template-columns:minmax(0,1fr) 92px 28px; } .acct-row .acct-name { grid-column:1/-1; }
   .set-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:8px 0; font-size:13px; } .set-row .pair { display:grid; gap:6px; }
   #balBtn { width:auto; padding:6px 12px; font-size:12px; background:rgba(0,0,0,.22); color:#fff; border-radius:20px; }
   .bal-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
   .bal-row .meta { display:block; font-size:12px; color:var(--muted); } .bal-row .amts { text-align:right; font-variant-numeric:tabular-nums; } .bal-row .gap { color:var(--gold); font-size:12px; } .bal-row button { width:auto; padding:8px 12px; font-size:12px; }
-  body.privacy-on .bal-row .amts, body.privacy-on .bal-row .gap { filter:blur(6px); }
   .hero .breakdown .start { width:auto; padding:10px 16px; background:#fff; color:#0a5e34; }
-  .toast { top:calc(12px + env(safe-area-inset-top)); bottom:auto; right:16px; box-shadow:0 8px 24px rgba(0,0,0,.45); }   /* above the keyboard */
-  input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
-  .hero .acct-chip, .hero .cur-pick, .hero-dot:not(.active) { background:rgba(0,0,0,.22) !important; }
-  .hero .delta { color:#fff !important; opacity:1; }
-  .ql-card.off { opacity:1; border-style:dashed; } .ql-card.off .m, .ql-card.off .a { color:var(--muted); } .ql-card .why { opacity:1; }
-  .bar-svg text { font-size:20px; }
-  .rates.open { grid-template-columns:minmax(0,1fr); }
-  .monthnav { gap:8px; } .monthnav .mlabel { min-width:0; } .monthnav button { flex-shrink:0; }
-  .undertop { grid-template-columns:repeat(3,minmax(0,1fr)); }
   @media (max-width:379px){ .undertop { grid-template-columns:repeat(2,minmax(0,1fr)); } .undertop .mini:last-child { grid-column:1/-1; } .ql-card .a { grid-column:2/-1; text-align:left; } }
-  body.privacy-on .ins li, body.privacy-on #chartView svg text, body.privacy-on .edit-box input[type=number] { filter:blur(6px); }
   /* Until payday */
   .payday .big-line { font-family:var(--display); font-size:22px; font-weight:600; line-height:1.25; }
   .payday .sub { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
   .payday .set { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); } .payday .set input { width:72px; padding:6px 8px; }
-  body.privacy-on .payday .big-line, body.privacy-on .payday .sub b { filter:blur(6px); }
 </style>
 </head>
 <body>
@@ -510,7 +482,7 @@
     <div id="qlList"></div>
   </details>
 
-  <!-- Hero: total cash now (swipeable — slide 0: balance+mascot, slide 1: monthly breakdown) -->
+  <!-- Hero: total cash now. Three slides, switched by the buttons underneath -->
   <div class="hero" id="heroCard">
     <div class="hero-track" id="heroTrack">
 
@@ -814,7 +786,7 @@ const EXPENSE_TYPES = ["One-off","Recurring","Subscription","Cash"];
 const EYE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
 const EYE_OFF_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
 
-let chartMode='trend', trendMode='spend', spendMode='item';
+let chartMode='trend', spendMode='item';
 let state=null;
 let viewIndex=0; // 0 = current month, -1 = last month, etc. relative to today
 
@@ -827,28 +799,15 @@ function thisKey(){ return keyOf(new Date()); }
 function keyFromIndex(i){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()+i); return keyOf(d); }
 function labelOf(key){ const [y,m]=key.split("-"); return new Date(y,m-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"}); }
 function shortLabel(key){ const [y,m]=key.split("-"); return new Date(y,m-1,1).toLocaleDateString("en-GB",{month:"short"}); }
-function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+// a day is "YYYY-MM-DD", on this phone's own clock (toISOString() uses UTC, which can be a day off)
+function qlDay(d){ return keyOf(d)+"-"+String(d.getDate()).padStart(2,"0"); }
+function todayISO(){ return qlDay(new Date()); }
+function dayLabel(iso){ return iso.slice(8)+' '+shortLabel(iso.slice(0,7)); }   // "2026-12-05" -> "05 Dec"
+function onDay(y,m,day){ return new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate())); }   // the 31st of a short month is its last day
 
-function seed(){
-  return {
-    viewCur:"LKR",
-    baselineCur:"LKR",
-    privacyMode:false,
-    currencies:[...DEFAULT_CURRENCIES],
-    rates:{ ...DEFAULT_RATES },
-    categories:["Food","Transport","Shopping","Bills","Fun","Other"],
-    months:{},
-    liquids:[],
-    goals:[],
-    acctExclude:[],
-    driveConnected:false,
-    driveFileId:null,
-    driveHint:null,
-    lastBackupTimestamp:0,
-  };
-}
+function seed(){ return {}; }   // a new, empty ledger: applyDefaults() fills in every field
 
-/* Ensure a month exists; if new, seed it from the carry-forward template */
+/* Get a month, creating it empty the first time it is needed. */
 function ensureMonth(key){
   if(!state.months[key]){
     state.months[key]={ expenses: [] };
@@ -867,7 +826,8 @@ function fmt(lkr,cur){ const v=fromLkr(lkr,cur); cur=String(cur).replace(/[^\w]/
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // Safe JS string literal for use inside an HTML attribute handler, e.g. onclick="f(${jsq(x)})"
 function jsq(s){ return esc(JSON.stringify(String(s))); }
-function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }
+function sumAmt(list){ return (list||[]).reduce((s,e)=>s+e.amount,0); }   // entries: always LKR already
+function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }   // accounts: each in its own currency
 
 /* Toast + undo. A delete keeps a copy of the state from just before it. Any later save
    (or a cloud pull) drops that copy, so Undo can never wipe out newer changes. */
@@ -928,8 +888,9 @@ function applyDefaults(){
   if(!state.budgets) state.budgets={};  // monthly budget per category, in LKR
 }
 
-/* You can go forward only as far as the latest month that has something in it. */
+/* Put today in a date box, unless you typed another date. dataset.auto is the date we filled in. */
 function freshDate(fid){ const el=document.getElementById(fid); if(el && (!el.value || el.value===el.dataset.auto)) el.value=el.dataset.auto=todayISO(); }
+/* You can go forward only as far as the latest month that has something in it. */
 function maxView(){
   const t=thisKey(), last=Object.keys(state.months).filter(k=>k>t && ['expenses','income'].some(f=>(state.months[k][f]||[]).length)).sort().pop();
   return last ? (last.slice(0,4)-t.slice(0,4))*12+(last.slice(5,7)-t.slice(5,7)) : 0;
@@ -968,7 +929,7 @@ function toggleOtherExp(v){ document.getElementById("expOtherCat").style.display
    - vendors.json: a shared list of known shops, then KEYWORDS: general words in the name.
    - state.rules: rules learned from your corrections. Learned beats built-in.
    - Longest matching keyword wins, so "uber eats" beats "uber".
-   - A rule is only used if its category exists in your category list.
+   - A tag that isn't in your category list yet is only suggested in the add form and Quick log.
    ============================================================ */
 /* Known shops live in vendors.json: { "Groceries": ["Keells", ...], ... }. Public facts only.
    Your own answers are private: they stay in state.rules, inside your ledger. */
@@ -977,7 +938,7 @@ async function loadVendors(){
   try{
     const j=await (await fetch('./vendors.json')).json();
     VENDORS=Object.entries(j).flatMap(([cat,names])=>names.map(n=>({ cat, kw:cleanName(n) }))).filter(v=>v.kw.length>=3).sort((a,b)=>b.kw.length-a.kw.length);
-    drawSort(); drawRules();
+    drawSort();
   }catch(e){}   // offline before the first visit is cached: general words and your history still work
 }
 /* General words in a merchant's name. Tested against cleanName(): lower case, letters only.
@@ -997,7 +958,7 @@ const KEYWORDS = [
   [EAT,'One-off',/\b(restaur\w*|res$|caf|cafe\w*|cof[ef]\w*|kopi|chai\w*|tea|juice\w*|bak(e|er|ery|ers|ehouse)|pizz\w*|burg\w*|shawarma|kottu|b[iu]r[iy]+ani|hoppers?|roti\w*|dosa\w*|noodle\w*|ramen|sushi|grill\w*|bbq|kitchen|din(e|er|ner|es|ing)|lunch|breakfast|brunch|eat(s|ery|eries)?|mess|veget\w*|deli|delicious|dessert\w*|gelato|ice cream|sweets?|food\w*|snacks?|hotel)\b/],
 ];
 let catTouched=false, suggested=null;
-/* Banks add codes to merchant names ("Spotify P47Bfeef95", "Google G1Sk002M").
+/* Banks add codes to merchant names ("Spotify P1Abcd234", "Google G1Ab000X").
    canonName() maps known merchants to one clean name so they group together. */
 const CANON=[
   [/spotify/i,'Spotify'],[/anthropic|claude\.ai/i,'Claude Pro'],[/apple\.com|icloud/i,'iCloud+ (Apple)'],
@@ -1013,6 +974,8 @@ function canonName(n){
   const low=t.toLowerCase(), own=((state&&state.aliases)||[]).find(a=>a&&a.has&&low.includes(a.has)); return own?own.name:n;
 }
 function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
+/* The key two names share when they are the same shop: known renames first, then cleaned up. */
+function shopKey(n){ return cleanName(canonName(n)); }
 /* Your own past entries, as votes: { exact:{name:{tag:n}}, brand:{word:{tag:n}} }.
    Rebuilt after every save. "Other" is no vote, and trip spending is about the trip, not the shop. */
 let histCache=null;
@@ -1024,7 +987,7 @@ function tagHistory(){
   const vote=(o,k,c)=>{ if(!k) return; (o[k]=o[k]||dict())[c]=(o[k][c]||0)+1; };
   Object.values(state.months||{}).forEach(mo=>(mo.expenses||[]).forEach(e=>{
     if(!e.name || !e.category || e.category==='Other' || e.category==='Travel') return;
-    const k=cleanName(canonName(e.name));
+    const k=shopKey(e.name);
     if(k.length<4 || /^(spend|rough estimate|unexplained)/.test(k)) return;
     vote(exact,k,e.category); if(e.type!=='Recurring') vote(brand,brandWord(k),e.category); vote(types,k,e.type||'One-off');
   }));
@@ -1036,10 +999,10 @@ function clearWinner(v){
   return e[0][1]/e.reduce((s,x)=>s+x[1],0)>=2/3 ? e[0][0] : null;
 }
 /* Suggest a tag for a merchant. In order: what you taught it, bank fees and ATM cash, the same
-   shop in your history, the same brand in your history, then words in the name. Returns null
-   when unsure. anyCat=true (Quick log) may suggest a tag that isn't in your list yet. */
+   shop in your history, the same brand in your history, vendors.json, then words in the name.
+   Returns null when unsure. anyCat=true (add form, Quick log) may suggest a tag that isn't in your list yet. */
 function matchRule(name, anyCat){
-  const k=cleanName(name), full=cleanName(canonName(name)), n=' '+k+' ';
+  const k=cleanName(name), full=shopKey(name), n=' '+k+' ';
   if(!k) return null;
   const taught=(state.rules||[]).filter(r=>(anyCat||state.categories.includes(r.cat)) && n.includes(' '+r.kw+' ')).sort((a,b)=>b.kw.length-a.kw.length)[0];
   if(taught) return { ...taught, why:'you taught me' };
@@ -1048,7 +1011,7 @@ function matchRule(name, anyCat){
   if(/^atm\b|\bwithdrawal\b/.test(k) && can('Cash')) return { cat:'Cash', type:'Cash', why:'cash' };
   const h=tagHistory();
   let c=clearWinner(h.exact[full]), hit=full;
-  if(!c){  // bank names get cut short, so "junior kuppanna res" is also "junior kuppanna restaurant"
+  if(!c){  // bank names get cut short, so "corner house res" is also "corner house restaurant"
     hit=Object.keys(h.exact).filter(x=>Math.min(x.length,full.length)>=8 && (x.startsWith(full)||full.startsWith(x))).sort((a,b)=>b.length-a.length)[0];
     c=hit?clearWinner(h.exact[hit]):null;
   }
@@ -1093,7 +1056,7 @@ function shopsToSort(){
   const g=dict();
   Object.values(state.months||{}).forEach(mo=>(mo.expenses||[]).forEach(e=>{
     if(e.category!=='Other') return;
-    const k=cleanName(canonName(e.name)); if(k.length<2 || /^(spend|rough estimate|unexplained)/.test(k)) return;
+    const k=shopKey(e.name); if(k.length<2 || /^(spend|rough estimate|unexplained)/.test(k)) return;
     const x=g[k]||(g[k]={ k, name:canonName(e.name), n:0, total:0 }); x.n++; x.total+=e.amount;
   }));
   return Object.values(g).map(x=>({...x, rule:matchRule(x.name)})).filter(x=>!(x.rule && x.rule.kw && x.rule.cat==='Other')).sort((a,b)=>b.total-a.total);
@@ -1101,7 +1064,7 @@ function shopsToSort(){
 function sortShop(k,cat){
   const before=JSON.stringify(state); let name=null, n=0;
   Object.values(state.months).forEach(mo=>(mo.expenses||[]).forEach(e=>{
-    if(e.category!=='Other' || cleanName(canonName(e.name))!==k) return;
+    if(e.category!=='Other' || shopKey(e.name)!==k) return;
     if(!name) learnRule(name=e.name, cat, e.type);
     e.category=cat; n++;
   }));
@@ -1127,18 +1090,16 @@ function drawRules(){
     ? rs.slice().sort((a,b)=>a.kw.localeCompare(b.kw)).map(r=>`<div class="entry-row"><span class="nm">${esc(r.kw)} <span class="meta">→ ${esc(r.cat)}</span></span><span></span><span class="x" role="button" aria-label="Remove rule" onclick="removeRule(${jsq(r.id)})">✕</span></div>`).join('')
     : `<div class="empty">None yet. Tap any expense, change its category, and Funance remembers it.</div>`;
 }
-/* Tap an expense name to re-categorise it. Every entry with the same name
-   (in every month) moves too, and the choice becomes a rule for next time. */
-/* Change an entry's tag: every entry with the same name follows, and Funance remembers. */
+/* Change an entry's tag: every entry with the same name follows, in every month, and
+   Funance remembers it as a rule. */
 function retag(e, cat){
   const key=/^(spend|rough estimate|unexplained)/.test(cleanName(e.name))?'':cleanName(e.name); let n=0;   // unnamed entries aren't one shop
   allExpenses().forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)){ x.category=cat; n++; } });
   if(key) learnRule(e.name, cat, e.type); return n;
 }
 
-/* ---- Shared statement parsing (copied verbatim into index.html) ---- */
+/* ---- Statement parsing ---- */
 const SM_MON={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
-function stmtNum(s){ return parseFloat(String(s).replace(/,/g,'')); }
 function stmtISO(d){ const [dd,mon,yy]=d.split(/\s+/); return yy+'-'+String(SM_MON[mon]).padStart(2,'0')+'-'+dd.padStart(2,'0'); }
 /* Group pdf.js text items into visual lines (same y), left to right. */
 function itemsToLines(items){
@@ -1161,9 +1122,9 @@ function parseComBank(lines){
   for(const raw of lines){
     const l=raw.replace(/\s+/g,' ').trim();
     const ob=l.match(/BALANCE AS OF \S+\s+(-?[\d,]+\.\d{2})/);
-    if(ob && prev===null && !/CLOSING/.test(l)){ prev=stmtNum(ob[1]); continue; }
+    if(ob && prev===null && !/CLOSING/.test(l)){ prev=qlNum(ob[1]); continue; }
     const m=l.match(rx); if(!m) continue;
-    const amt=stmtNum(m[4]), bal=stmtNum(m[5]);
+    const amt=qlNum(m[4]), bal=qlNum(m[5]);
     let dir;
     if(prev!==null && Math.abs(prev-amt-bal)<0.015) dir='out';
     else if(prev!==null && Math.abs(prev+amt-bal)<0.015) dir='in';
@@ -1180,7 +1141,7 @@ function parseComBank(lines){
    ComBank statement importer
    - pdf.js loads from a CDN only when you use this (offline: paste text).
    - Lines are rebuilt from text positions, then parsed by parseComBank().
-   - Rows already in Funance (same day + amount) start unticked.
+   - Rows already in Funance (same amount, same day or same shop within 2 days) start unticked.
    ============================================================ */
 const PDFJS_VER='4.10.38';
 let impRows=[], inboxShown=[];
@@ -1255,15 +1216,15 @@ function impShow(rows, fromFile){
   // What is already in Funance. Each entry can explain one row only, so one logged bus fare
   // doesn't hide three. Deposits and moves between your accounts count too.
   const haveRef=new Set(), known=[], used=new Set(), dupOf=new Map();
-  const nm=x=>cleanName(canonName(x)), days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
+  const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
   Object.values(state.months).forEach(mo=>{
-    const add=(e,dir)=>{ const d=new Date(e.date); if(!isNaN(d)) known.push({ dir, day:qlDay(d), amt:Number(e.amount).toFixed(2), name:nm(e.name), fx:!!e.fx, e }); };
+    const add=(e,dir)=>{ const d=new Date(e.date); if(!isNaN(d)) known.push({ dir, day:qlDay(d), amt:Number(e.amount).toFixed(2), name:shopKey(e.name), fx:!!e.fx, e }); };
     (mo.expenses||[]).concat(mo.income||[]).forEach(e=>{ if(e.ref) haveRef.add(e.ref); });
     (mo.expenses||[]).forEach(e=>add(e,'out')); (mo.income||[]).forEach(e=>add(e,'in'));
     (mo.transfers||[]).forEach(t=>{ if(t.src==='move') add(t,'out'); add(t,'in'); });
   });
   known.sort((a,b)=>a.day.localeCompare(b.day)); const byDate=rows.slice().sort((a,b)=>a.date.localeCompare(b.date));
-  [ (r,k)=>k.day===r.date && k.name===nm(r.name), (r,k)=>k.day===r.date,           // same day and amount
+  [ (r,k)=>k.day===r.date && k.name===shopKey(r.name), (r,k)=>k.day===r.date,           // same day and amount
     (r,k)=>!fromFile && days(k.day,r.date)<=2 && (r.dir==='in' || k.e.src==='move' || sameShop(k.e.name,r.name)) ].forEach(same=>   // banks can post a day or two later
     byDate.forEach(r=>{ if(dupOf.has(r)) return;
       const k=known.find(k=>!used.has(k) && k.dir===r.dir && k.amt===r.amount.toFixed(2) && !(r.ref && k.e.ref && r.ref!==k.e.ref) && same(r,k)); if(k){ used.add(k); dupOf.set(r,k); } }));
@@ -1290,7 +1251,7 @@ function impRender(){
   el.innerHTML=`<div class="imp-tools"><button class="ghost" onclick="impAll(true)">Tick all</button><button class="ghost" onclick="impAll(false)">Untick all</button></div>
     <div class="imp-list">${impRows.slice().sort((a,b)=>a.dup-b.dup||a.i-b.i).map(r=>`<div class="imp-row${r.dup?' dup':''}">
       <input type="checkbox" ${r.on?'checked':''} onchange="impRows[${r.i}].on=this.checked;impCount()" aria-label="Include">
-      <span class="d">${esc(r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)))}</span>
+      <span class="d">${esc(dayLabel(r.date))}</span>
       <span>${esc(r.name)}${r.dup?' <span class="d">· already logged</span>':''}</span>
       ${r.dir==='out'?`<select onchange="impRows[${r.i}].cat=this.value" aria-label="Category">${catOpts(r.cat)}</select>`
                     :`<select onchange="impRows[${r.i}].type=this.value" aria-label="Income type">${incOpts(r.type)}</select>`}
@@ -1305,7 +1266,7 @@ function offerBalance(last){
   const a=state.liquids.find(x=>x.id===quickAcctId()), el=document.getElementById('impPreview');
   if(!last || !a || (a.cur||'LKR')!=='LKR' || Date.now()-Date.parse(last.date)>7*864e5 || Math.abs(a.amount-last.bal)<0.01) return;
   const b=document.createElement('button'); b.className='full'; b.style.marginTop='10px';
-  b.textContent='Set '+a.name+' to '+fmt(last.bal,'LKR')+' (statement, '+last.date.slice(8)+' '+shortLabel(last.date.slice(0,7))+')';
+  b.textContent='Set '+a.name+' to '+fmt(last.bal,'LKR')+' (statement, '+dayLabel(last.date)+')';
   b.onclick=()=>{ el.innerHTML=''; correctBalance(a.id, last.bal, 'statement'); };
   el.appendChild(b);
 }
@@ -1328,30 +1289,33 @@ function impCommit(){
 }
 
 /* ============================================================
-   Quick log (Home): paste ComBank SMS, or type "uber 467" / "fridge 153080 shopping".
+   Quick log (Home): paste ComBank SMS, or type "uber 500" / "fridge 90000 shopping".
    - parseComBankSMS(text) reads ONE message and returns
      { type, merchant, amount, date, time, card, raw } or null if it doesn't parse.
      type: 'expense' | 'transfer' (deposits: you choose transfer or income) | 'cancel' | 'skip' (OTP)
+           | 'void' (declined or refunded) | 'norate' (no exchange rate set for that currency)
    - OTP messages are dropped before anything is shown or stored.
-   - Duplicate = same amount + date + time, because the same Uber route on another
-     trip is NOT a duplicate. Typed lines have no time: amount + date + name.
+   - Duplicate = same amount + date + time + shop (qlKey), because the same Uber route on another
+     trip is NOT a duplicate. When one side has no time, sameUntimed() compares more loosely.
    - Stored in LKR. Foreign charges convert at your own rate (Money > Currency) and keep the
-     original as fx:{cur,amt}; the bank's final LKR figure differs a little. Entries go to the "Log to" account (state.quickAcct), so both cards
-     on one ComBank account land in the same place; the card number is kept per entry.
+     original as fx:{cur,amt}; the bank's final LKR figure differs a little.
+   - Entries go to the "Log to" account (state.quickAcct), so both cards on one ComBank account
+     land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
+  // otp and alert are repeated in supabase/functions/sms/index.ts: change both together
   otp:/\bO\.?T\.?P\b|\bOTP\d+|one[\s-]?time|pass ?code|\b[tm]?PIN\b|\b(?:verification|security|authentication|authori[sz]ation|activation|access|login|log-?in|confirmation|secure)\s*code|\bcode\s+(?:is|:)|\b(?:temporary|transaction)\s+password|password\s+is/i,
   alert:/^\s*(?:dear\s+[\w ]{1,30},\s*)?(?:your\s+)?(?:(?:purchase|transaction)\s+at\s.{1,120}?\shas\s+been\s+(?:authori[sz]ed|cancel+ed)|crm\s+deposit|cash\s+withdrawal)/i,   // a real bank alert, whatever small print follows
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
   cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
-  // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #1234
-  // Same shape for foreign charges: ... for USD 20.00 on 04/12/26 02:38 PM
+  // Purchase at <MERCHANT> for LKR 1,000.00 on 01/01/26 08:15 PM ... card ending #1234
+  // Same shape for foreign charges: ... for USD 10.00 on 01/01/26 02:30 PM
   purchase:/purchase\s+at\s+(.+?)\s+for\s+(LKR|Rs\.?|[A-Z]{3})\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
-  // 1,234.00 LKR at <MERCHANT> on 28/11/26
+  // 1,234.00 LKR at <MERCHANT> on 01/01/26
   alt:/([\d,]+(?:\.\d{1,2})?)\s*LKR\s+at\s+(.+?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
-  // Cash withdrawal LKR 10,000.00 at <LOCATION> [on 28/11/26 10:02 AM]
+  // Cash withdrawal LKR 10,000.00 at <LOCATION> [on 01/01/26 10:00 AM]
   atm:/cash\s+withdrawal\s+(?:of\s+)?(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+at\s+(.+?)(?=\s+on\s+\d|\s+from\s|\s+using\s|\.\s|\.?$)(?:\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?)?/i,
-  // CRM Deposit at 13:38 for Rs. 160,000.00   (no date in the SMS: today)
+  // CRM Deposit at 10:00 for Rs. 5,000.00   (no date in the SMS: today)
   crm:/CRM\s+Deposit\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s+for\s+(?:Rs\.?|LKR)\s*([\d,]+(?:\.\d{1,2})?)/i,
   // LKR 5,000.00 credited to A/c ...
   credit:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:has\s+been\s+|is\s+)?credited\s+to/i,
@@ -1365,9 +1329,9 @@ function qlDate(s){ const [d,m,y]=String(s).split('/').map(Number); if(!(m>=1&&m
 function qlTime(s){ const m=String(s||'').match(/(\d{1,2}):(\d{2})\s*([AP]M)?/i); if(!m) return null;
   let h=+m[1]; const ap=(m[3]||'').toUpperCase(); if(ap==='PM'&&h<12) h+=12; if(ap==='AM'&&h===12) h=0;
   return (h>23||+m[2]>59) ? null : String(h).padStart(2,'0')+':'+m[2]; }
-// The bank's merchant field is fixed-width with the country glued on the end ("...BAMBALAPITIYALK").
+// The bank's merchant field is fixed-width with the country glued on the end ("... COLOMBOLK").
 function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\s*$/,'')
-  .replace(/\s+\+?\d{7,}\s*[A-Z]{0,2}\s*$/,'').trim(); }   // foreign merchants: "... +14152360599 US"
+  .replace(/\s+\+?\d{7,}\s*[A-Z]{0,2}\s*$/,'').trim(); }   // foreign merchants: "... +10000000000 US"
 function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
 function parseComBankSMS(text, today=todayISO()){
@@ -1399,7 +1363,7 @@ function parseComBankSMS(text, today=todayISO()){
     return { type:'transfer', merchant:'Deposit', amount:qlNum(m[1]), date:today, time:null, card:null, raw };
   return null;
 }
-// Typed shorthand: "<what> <amount> [category]", e.g. "uber 467" or "fridge 153080 shopping".
+// Typed shorthand: "<what> <amount> [category]", e.g. "uber 500" or "fridge 90000 shopping".
 function parseTypedLine(text){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
   if(!raw || raw.length>60) return null;
@@ -1440,9 +1404,8 @@ function qlSplit(text){
   });
   return out;
 }
-function qlDay(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 // Foreign charges compare by the original amount, so changing your rate can't hide a duplicate.
-function qlKey(e){ return (e.fx?e.fx.cur+Number(e.fx.amt).toFixed(2):Number(e.amount).toFixed(2))+'|'+e.date+'|'+(e.time||'')+'|'+cleanName(canonName(e.name)); }
+function qlKey(e){ return (e.fx?e.fx.cur+Number(e.fx.amt).toFixed(2):Number(e.amount).toFixed(2))+'|'+e.date+'|'+(e.time||'')+'|'+shopKey(e.name); }
 function qlExistingKeys(){
   const keys=[];
   Object.values(state.months).forEach(mo=>['expenses','income','transfers'].forEach(f=>(mo[f]||[]).forEach(e=>{
@@ -1455,26 +1418,27 @@ function qlExistingKeys(){
    our estimate, so match loosely: same merchant, within 3 days, within 10%. */
 function sameFxCharge(a,b){
   const day=d=>Date.parse(String(d).slice(0,10));
-  return cleanName(canonName(a.name))===cleanName(canonName(b.name))
+  return shopKey(a.name)===shopKey(b.name)
     && Math.abs(day(a.date)-day(b.date))<=3*864e5
     && Math.abs(a.amount-b.amount)<=0.1*Math.max(a.amount,b.amount);
 }
 function sameShop(a,b){
-  const x=cleanName(canonName(a)), y=cleanName(canonName(b)); if(!x||!y) return false;
+  const x=shopKey(a), y=shopKey(b); if(!x||!y) return false;
   return x===y || (x+' ').startsWith(y+' ') || (y+' ').startsWith(x+' ') || (!!brandWord(x) && brandWord(x)===brandWord(y));
 }
-/* Same LKR amount, and one side has no clock time (typed by hand or from a statement): probably
-   the same purchase if it is the same shop within 2 days, or any name on the same day. `used` lets each logged entry match once. */
 /* Stricter than sameShop: used when Funance acts by itself. Uber and Uber Eats stay apart. */
 function exactShop(a,b){
   const p=canonName(a), q=canonName(b), x=cleanName(p), y=cleanName(q); if(!x||!y) return false;
   return x===y || (p===a && q===b && ((x+' ').startsWith(y+' ')||(y+' ').startsWith(x+' ')));
 }
+/* Same LKR amount, and one side has no clock time (typed by hand or from a statement): probably
+   the same purchase if it is the same shop within 2 days, or any name on the same day.
+   `used` lets each logged entry match once. */
 function sameUntimed(row, used){
-  const day=d=>Date.parse(typeof d==='string'&&d.length===10?d:qlDay(new Date(d))), nm=x=>cleanName(canonName(x)), amt=x=>Number(x).toFixed(2);
+  const day=d=>Date.parse(typeof d==='string'&&d.length===10?d:qlDay(new Date(d))), amt=x=>Number(x).toFixed(2);
   const logged=allExpenses().map(e=>({ key:e.id, e })), inPaste=qlRows.filter(x=>x.kind==='expense'&&!x.dup).map(x=>({ key:'row'+x.i, e:x }));
   const same=logged.concat(inPaste).filter(({key,e})=>!used.has(key) && !e.fx && !(e.time&&row.time) && amt(e.amount)===amt(row.amount));
-  const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && nm(e.name)===nm(row.name) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
+  const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && shopKey(e.name)===shopKey(row.name) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
     || same.find(({e})=>!!e.time!==!!row.time && day(e.date)===day(row.date));   // your own name for it, like "Dinner"
   if(hit){ used.add(hit.key); return hit.e; } return null;
 }
@@ -1491,9 +1455,10 @@ function qlCatName(s){ const hit=state.categories.find(c=>c.toLowerCase()===s.to
 
 let qlRows=[];
 function qlMsg(m){ const el=document.getElementById('qlStatus'); if(el) el.textContent=m||''; }
-/* Which account new spending comes from. Never chosen: your first account. Chosen: that one. */
 function goBalance(){ showPage('money'); const el=document.querySelector('.acct-amt'); if(el){ el.scrollIntoView({block:'center'}); el.focus(); el.select(); } }
 function hasAcct(aid){ return state.liquids.some(a=>a.id===aid); }
+function acctOptions(){ return state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''); }
+/* Which account new spending comes from. Never chosen: your first account. Chosen: that one. */
 function quickAcctId(){ return state.quickAcct===undefined ? ((state.liquids[0]||{}).id||null) : state.quickAcct; }
 function defaultAcct(){
   if(hasAcct(state.lastExpAcct)) return state.lastExpAcct;
@@ -1502,7 +1467,7 @@ function defaultAcct(){
 }
 function qlFillAcct(){
   const sel=document.getElementById('qlAcct'); if(!sel) return;
-  sel.innerHTML='<option value="">No account (balances unchanged)</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  sel.innerHTML='<option value="">No account (balances unchanged)</option>'+acctOptions();
   sel.value=hasAcct(quickAcctId())?quickAcctId():'';
 }
 function qlSetAcct(v){ state.quickAcct=v||null; save(); qlFillAcct(); qlRender(); }
@@ -1542,7 +1507,7 @@ function qlParse(sms){
       const k=qlKey(row), like=seen.has(k)?row
         : row.fx ? allExpenses().find(e=>!e.fx && sameFxCharge(row,e))
         : r.type==='expense' ? sameUntimed(row,used) : loggedDeposit(row,used);
-      if(like){ row.dup=true; row.on=false; row.like=like===row?'':like.name+', '+qlDay(new Date(like.date)).slice(8)+' '+shortLabel(qlDay(new Date(like.date)).slice(0,7)); }
+      if(like){ row.dup=true; row.on=false; row.like=like===row?'':like.name+', '+dayLabel(qlDay(new Date(like.date))); }
       seen.add(k);
     }
     qlRows.push(row);
@@ -1562,7 +1527,7 @@ function qlCancelOptions(r){
   const money=a=>'LKR '+Number(a).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
   const pasted=qlRows.filter(x=>x.kind==='expense' && !x.dup && sameShop(x.merchant,r.merchant) && cardOk(x.card))
     .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
-    .map(x=>({ v:'b:'+x.i, exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?Date.parse(x.date+'T'+x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
+    .map(x=>({ v:'b:'+x.i, exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?Date.parse(x.date+'T'+x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${dayLabel(x.date)} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
     if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
@@ -1576,7 +1541,7 @@ function qlCancelOptions(r){
    day that it could be. A repeat of the same cancellation is never matched. Otherwise you pick. */
 const CANCEL_WINDOW=6*36e5;
 function qlAutoCancel(){
-  const taken=new Set(), shop=x=>cleanName(canonName(x.merchant));
+  const taken=new Set(), shop=x=>shopKey(x.merchant);
   qlRows.filter(r=>r.kind==='cancel').forEach(r=>{
     const prev=qlRows.slice(0,r.i).reverse().find(x=>x.time&&x.date);          // pasted texts carry no arrival time
     const at=r.at?Date.parse(r.at):prev?Date.parse(prev.date+'T'+prev.time):NaN; if(isNaN(at)) return;
@@ -1604,7 +1569,7 @@ function qlRender(){
   const catOpts=c=>(c==null||state.categories.includes(c)?state.categories:[...state.categories,c])
     .map(x=>`<option value="${esc(x)}"${x===c?' selected':''}>${esc(x)}${state.categories.includes(x)?'':' (new)'}</option>`).join('');
   const amt=(r,sign)=>`<span class="a ${sign==='+'?'in':'out'}">${sign}LKR ${Number(r.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
-  const when=r=>[r.date?r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
+  const when=r=>[r.date?dayLabel(r.date):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
   const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
   const noAcct=!hasAcct(quickAcctId());
   el.innerHTML=qlRows.map(r=>{
@@ -1636,7 +1601,7 @@ function qlCommit(){
   pick.filter(r=>r.kind==='cancel' && r.pick).forEach(r=>{
     const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(new Date(f.e.date))})(findEntry('expenses',b));
     if(gone) state.cancelledKeys=(state.cancelledKeys||[]).concat(qlKey(gone)).slice(-200);            // if that text is sent again, it stays out
-    if(r.at) state.cancels=(state.cancels||[]).concat({ s:cleanName(canonName(r.merchant)), at:r.at }).slice(-50);
+    if(r.at) state.cancels=(state.cancels||[]).concat({ s:shopKey(r.merchant), at:r.at }).slice(-50);
     if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(b)) nc++;
   });
   pick.forEach(r=>{
@@ -1799,10 +1764,10 @@ function drawMonthInsights(){
   const ex=((state.months[vk]||{}).expenses)||[];
   if(!ex.length){ el.innerHTML='<div class="empty">Log a few expenses and your insights show up here.</div>'; return; }
   const day=isNow?new Date().getDate():null;
-  const nowC=catSpendTo(vk,null), prevC=catSpendTo(keyFromIndex(viewIndex-1),day);
+  const nowC=catSpendTo(vk), prevC=catSpendTo(keyFromIndex(viewIndex-1),day);
   const avgC=dict(); let nAvg=0;
   for(let i=1;i<=3;i++){ const mo=state.months[keyFromIndex(viewIndex-i)]; if(!mo||!(mo.expenses||[]).length) continue;
-    nAvg++; Object.entries(catSpendTo(keyFromIndex(viewIndex-i),null)).forEach(([c,v])=>{ avgC[c]=(avgC[c]||0)+v; }); }
+    nAvg++; Object.entries(catSpendTo(keyFromIndex(viewIndex-i))).forEach(([c,v])=>{ avgC[c]=(avgC[c]||0)+v; }); }
   Object.keys(avgC).forEach(c=>{ avgC[c]/=nAvg; });
   const flex=c=>!FIXED_CATS.includes(c);
   const cats=[...new Set([...Object.keys(nowC),...Object.keys(prevC)])].filter(flex);
@@ -1817,7 +1782,7 @@ function drawMonthInsights(){
       return {c,proj,avg,bud,over:isNow?Math.min(over,proj-nowC[c]):over}; })   // you can only save what isn't spent yet
     .filter(x=>x.over>1000).sort((a,b)=>b.over-a.over).slice(0,3);
   const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=15000).sort((a,b)=>b.amount-a.amount).slice(0,3);
-  const fixed=ex.filter(isFixedExp).reduce((s,e)=>s+e.amount,0), all=ex.reduce((s,e)=>s+e.amount,0), flexAmt=all-fixed;
+  const fixed=sumAmt(ex.filter(isFixedExp)), all=sumAmt(ex), flexAmt=all-fixed;
   const vs=isNow?'this point last month':'last month';
   const li=t=>`<li>${t}</li>`;
   let h=`<div class="ins-bar" role="img" aria-label="Fixed versus flexible spending"><div style="width:${all?fixed/all*100:0}%"></div></div>
@@ -1841,7 +1806,7 @@ function drawFixedCosts(){
   const el=document.getElementById('fixedList'); if(!el) return;
   const cur=state.viewCur, keys=[0,-1,-2,-3].map(keyFromIndex), items=dict();
   keys.forEach((k,ix)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{
-    const key=cleanName(canonName(e.name))||e.name;
+    const key=shopKey(e.name)||e.name;
     const it=items[key]||(items[key]={name:canonName(e.name),cat:e.category,m:{},day:null});
     it.m[k]=(it.m[k]||0)+e.amount;
     if(ix>0 && it.day==null) it.day=new Date(e.date).getDate();
@@ -1898,20 +1863,20 @@ function paydayDay(){
   return sal ? new Date(sal.date).getDate() : 1;
 }
 function nextPayday(from=new Date()){
-  const day=paydayDay(), at=(y,m)=>new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate()));
+  const day=paydayDay(), at=(y,m)=>onDay(y,m,day);
   const t=new Date(from.getFullYear(),from.getMonth(),from.getDate()), here=at(t.getFullYear(),t.getMonth());
   return here>t ? here : at(t.getFullYear(),t.getMonth()+1);
 }
 /* Regular costs that fall before the next payday. Each is due on its usual day: this month if
    it isn't paid yet, otherwise next month. */
 function dueBefore(next){
-  const t=new Date(), on=(c,add)=>new Date(t.getFullYear(),t.getMonth()+add,Math.min(c.day,new Date(t.getFullYear(),t.getMonth()+add+1,0).getDate()));
+  const t=new Date(), on=(c,add)=>onDay(t.getFullYear(),t.getMonth()+add,c.day);
   return regularCosts().reduce((s,c)=>s+(!c.paid&&on(c,0)<next?c.amount:0)+(on(c,1)<next?c.amount:0),0);
 }
 /* Payday came and went in the last week but no salary is logged. */
 function salaryLate(){
   const inc=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(e=>new Date(e.date))); if(!inc.length) return false;
-  const t=new Date(), y=t.getFullYear(), m=t.getMonth(), last=[new Date(y,m,Math.min(paydayDay(),new Date(y,m+1,0).getDate())),new Date(y,m-1,Math.min(paydayDay(),new Date(y,m,0).getDate()))].find(d=>d<=t);
+  const t=new Date(), y=t.getFullYear(), m=t.getMonth(), last=[onDay(y,m,paydayDay()),onDay(y,m-1,paydayDay())].find(d=>d<=t);
   return t-last<7*864e5 && !inc.some(d=>d>last-5*864e5);
 }
 function untilPayday(){
@@ -1932,31 +1897,32 @@ function drawPayday(){
 }
 /* Costs that repeat every month, with their usual amount and day, and whether this month's is paid. */
 function regularCosts(){
-  const get=i=>((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(e=>isFixedExp(e) && e.type!=='One-off'), key=e=>cleanName(canonName(e.name))||e.name;
+  const get=i=>((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(e=>isFixedExp(e) && e.type!=='One-off'), key=e=>shopKey(e.name)||e.name;
   const now=get(0), last=get(-1), out=[];
   [...new Set(last.concat(now).map(key))].forEach(k=>{
     const a=now.filter(e=>key(e)===k), b=last.filter(e=>key(e)===k), e=(b.length?b:a).slice().sort((x,y)=>new Date(x.date)-new Date(y.date))[0];
     const renamed=!a.length && now.some(x=>!last.some(y=>key(y)===key(x)) && x.category===e.category && Math.abs(x.amount-e.amount)<=e.amount*0.02);
     if(!b.length && last.some(x=>!now.some(y=>key(y)===key(x)) && x.category===e.category && Math.abs(x.amount-e.amount)<=e.amount*0.02)) return;   // the renamed one, counted above
-    const paid=a.reduce((t,x)=>t+x.amount,0)>=e.amount*0.9 || b.length>1 || renamed;    // twice last month: paid early
+    const paid=sumAmt(a)>=e.amount*0.9 || b.length>1 || renamed;    // twice last month: paid early
     out.push({ amount:e.amount, day:new Date(e.date).getDate(), paid });
   });
   return out;
 }
-function fixedToCome(){ return regularCosts().filter(c=>!c.paid).reduce((s,c)=>s+c.amount,0); }
+function fixedToCome(){ return sumAmt(regularCosts().filter(c=>!c.paid)); }
 function monthPace(){
   const m=state.months[thisKey()]; if(!m) return null;
   const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const ex=m.expenses||[];
-  const fixed=ex.filter(isFixedExp).reduce((s,e)=>s+e.amount,0);
+  const fixed=sumAmt(ex.filter(isFixedExp));
   const flex=ex.filter(e=>!isFixedExp(e)), BIG=15000;   // a fridge isn't a daily habit: count big buys once
-  const variable=flex.filter(e=>e.amount<BIG).reduce((s,e)=>s+e.amount,0), big=flex.filter(e=>e.amount>=BIG).reduce((s,e)=>s+e.amount,0);
-  const earned=(m.income||[]).reduce((s,e)=>s+e.amount,0);
+  const variable=sumAmt(flex.filter(e=>e.amount<BIG)), big=sumAmt(flex.filter(e=>e.amount>=BIG));
+  const earned=sumAmt(m.income);
   const base=Math.max(earned, state.incomeBaseline||0);
   if(!base && !ex.length) return null;
   const projected=fixed+fixedToCome()+big+variable/day*dim;
   return { projected, end: base-projected, base, day, dim };
 }
+/* Spending per category in one month. With a day, only up to that day of the month. */
 function catSpendTo(key, day){
   const out=dict(); ((state.months[key]||{}).expenses||[]).forEach(e=>{
     if(day==null || new Date(e.date).getDate()<=day) out[e.category]=(out[e.category]||0)+e.amount; });
@@ -2010,7 +1976,6 @@ function addIncome(){
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
   const mk=keyOf(d); ensureMonth(mk);
-  if(!state.months[mk].income) state.months[mk].income=[];
   const e={ id:id(), name, amount:lkr, type, date:d.toISOString() };
   applyAcct(e, acctId, 'in'); state.months[mk].income.push(e); noteExplained(cur, amt, acctId);
   document.getElementById("incAmt").value="";
@@ -2136,7 +2101,6 @@ function saveEdit(){
   editing=null; render(); save(); toast(n>1?`Saved. ${n} ${e.name} entries are now ${cat}.`:mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.', before); focusEntry(e.id);
 }
 
-/* removal — month-scoped or continuous */
 /* A move takes money out of one account and puts it in another. The amount is typed in the
    "from" account's currency. Both sides are stored, so deleting it puts both back exactly. */
 function addMove(){
@@ -2161,8 +2125,7 @@ function drawMoves(){
   const card=document.getElementById("moveCard"); if(!card) return;
   const all=Object.keys(state.months).flatMap(mk=>(state.months[mk].transfers||[]).map(t=>({mk,...t}))).sort((a,b)=>new Date(b.date)-new Date(a.date));
   card.hidden=state.liquids.length<2 && !all.length;
-  const opts=state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
-  [["mvFrom",defaultAcct()||(state.liquids[0]||{}).id],["mvTo",null]].forEach(([fid,def])=>{ const el=document.getElementById(fid), was=el.value; el.innerHTML=opts;
+  [["mvFrom",defaultAcct()||(state.liquids[0]||{}).id],["mvTo",null]].forEach(([fid,def])=>{ const el=document.getElementById(fid), was=el.value; el.innerHTML=acctOptions();
     const from=document.getElementById("mvFrom").value;
     el.value=hasAcct(was)?was:(def||(state.liquids.find(a=>a.id!==from)||{}).id||""); });
   freshDate("mvDate");
@@ -2170,6 +2133,7 @@ function drawMoves(){
       <span class="amt">${fmt(t.amount,state.viewCur)}</span><span class="x" onclick="removeMove(${jsq(t.mk)},${jsq(t.id)})">✕</span></div>`).join("");
 }
 
+/* Removal: an entry in a month, then an account or goal. */
 function removeMonth(field,rid){ const m=Object.values(state.months).find(mo=>(mo[field]||[]).some(x=>x.id===rid)); if(!m) return;
   const before=JSON.stringify(state);
   undoAcct(m[field].find(x=>x.id===rid));
@@ -2211,7 +2175,7 @@ function downloadJSON(){ const a=document.createElement("a");
 function downloadSnapshot(){ const html="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
   const blob=new Blob([html],{type:"text/html"}); const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download="ledger_snapshot.html"; a.click(); URL.revokeObjectURL(a.href); }
-function printMonth(){ document.body.classList.remove("print-all"); window.print(); }
+function printMonth(){ window.print(); }
 function printAll(){ alert("Tip: the PDF shows the month you're viewing. For a full record, use JSON backup."); window.print(); }
 
 async function refreshRates(){
@@ -2240,14 +2204,10 @@ function render(){
   const vc=document.getElementById("viewCur");
   vc.innerHTML=""; curList().forEach(c=>vc.add(new Option(c,c))); vc.value=cur;
   ["liqCur","expCur","goalCur","incCur"].forEach(idd=>fillSelect(document.getElementById(idd),curList(),"LKR"));
-  const ea=document.getElementById("expAcct");
-  if(ea){ const prev=ea.dataset.touched?ea.value:defaultAcct();   // your pick stays; otherwise the usual account
-    ea.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
-    if(prev && state.liquids.some(a=>a.id===prev)) ea.value=prev; }
-  const ia=document.getElementById("incAcct");
-  if(ia){ const prev=ia.dataset.touched?ia.value:defaultAcct();
-    ia.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
-    if(prev && state.liquids.some(a=>a.id===prev)) ia.value=prev; }
+  ["expAcct","incAcct"].forEach(fid=>{ const el=document.getElementById(fid);
+    const prev=el.dataset.touched?el.value:defaultAcct();   // your pick stays; otherwise the usual account
+    el.innerHTML='<option value="">No account</option>'+acctOptions();
+    if(hasAcct(prev)) el.value=prev; });
   qlFillAcct();
   fillSelect(document.getElementById("expType"),EXPENSE_TYPES);
   const ecEl=document.getElementById("expCat"); const prevCat=ecEl?ecEl.value:null;
@@ -2288,7 +2248,7 @@ function render(){
   const excl=new Set(state.acctExclude||[]);
   const activeLiquids=state.liquids.filter(a=>!excl.has(a.id));
   const cash=sumLkr(activeLiquids);
-  const spent=(m.expenses||[]).reduce((s,e)=>s+e.amount,0);
+  const spent=sumAmt(m.expenses);
   const lb=document.getElementById("leftBig");
   lb.textContent=fmt(cash,cur); lb.classList.toggle("negative",cash<0);
   document.getElementById("leftBreak").innerHTML = state.liquids.length
@@ -2302,7 +2262,7 @@ function render(){
       : "";
   }
 
-  // Mascot mood — single image, only glow + text change
+  // Mascot mood: picture, glow and text all follow how long ago you last logged
   { let latest=null;
     Object.values(state.months).forEach(mo=>{
       (mo.income||[]).concat(mo.expenses||[]).forEach(e=>{ const d=new Date(e.date); if(!latest||d>latest) latest=d; });
@@ -2332,7 +2292,7 @@ function render(){
   drawHeroCur();
 
   // under-top: income + spent this month + goals
-  const earned=(m.income||[]).reduce((s,e)=>s+e.amount,0);
+  const earned=sumAmt(m.income);
   document.getElementById("incomeMini").textContent=fmt(earned,cur);
   if(state.incomeBaseline>0){
     const earnedView=fromLkr(earned,cur);
@@ -2358,25 +2318,10 @@ function render(){
   drawFixedCosts();
 }
 
-function drawMonthEntries(elId,arr,field,dir){
-  const el=document.getElementById(elId);
-  if(!arr||!arr.length){ el.innerHTML=`<div class="empty">Nothing yet.</div>`; return; }
-  const cls=dir==="in"?"amt in":"amt out"; const pre=dir==="out"?"−":"";
-  el.innerHTML=arr.map(i=>{
-    const lkr=toLkr(i.amount,i.cur||"LKR");
-    const native=(i.cur&&i.cur!=="LKR")?`${i.cur} ${i.amount}`:"";
-    const bits=[]; if(i.type) bits.push(esc(i.type)); if(native) bits.push(native);
-    const meta=bits.length?`<span class="meta">${bits.join(" · ")}</span>`:"";
-    return `<div class="entry-row"><span class="nm">${esc(i.name)} ${meta}</span>
-      <span class="${cls}">${pre}${fmt(lkr,state.viewCur)}</span>
-      <span class="x" onclick="removeMonth(${jsq(field)},${jsq(i.id)})">✕</span></div>`;
-  }).join("");
-}
-
 function drawIncome(m){
   const el=document.getElementById("incomeList"); const cur=state.viewCur;
   const inc=m.income||[];
-  document.getElementById("incomeSum").textContent = inc.length?fmt(inc.reduce((s,e)=>s+e.amount,0),cur):"";
+  document.getElementById("incomeSum").textContent = inc.length?fmt(sumAmt(inc),cur):"";
   if(!inc.length){ el.innerHTML=`<div class="empty">No income logged this month yet.</div>`; return; }
   el.innerHTML=inc.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(e=>{
     const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
@@ -2394,16 +2339,16 @@ function drawExpenses(m){
   const el=document.getElementById("expenseList"); const cur=state.viewCur;
   const all=m.expenses||[];
   const exps=expQuery?all.filter(expMatches):all;
-  const sumTxt=fmt(exps.reduce((s,e)=>s+e.amount,0),cur);
+  const sumTxt=fmt(sumAmt(exps),cur);
   document.getElementById("expenseSum").textContent = !all.length?"":(expQuery?`${exps.length} of ${all.length} · ${sumTxt}`:sumTxt);
   if(!all.length){ el.innerHTML=`<div class="empty">Nothing logged this month yet.</div>`; return; }
   if(!exps.length){ el.innerHTML=`<div class="empty">No matches for “${esc(expQuery)}”.</div>`; return; }
-  const catTotal=dict(); all.forEach(e=>{ catTotal[e.category]=(catTotal[e.category]||0)+e.amount; });
+  const catTotal=catSpendTo(viewKey());
   const groups=dict(); exps.forEach(e=>{ (groups[e.category]=groups[e.category]||[]).push(e); });
   const ordered=Object.keys(groups).sort((a,b)=>
-    groups[b].reduce((s,e)=>s+e.amount,0)-groups[a].reduce((s,e)=>s+e.amount,0));
+    sumAmt(groups[b])-sumAmt(groups[a]));
   el.innerHTML=ordered.map((cat,idx)=>{
-    const items=groups[cat]; const tot=items.reduce((s,e)=>s+e.amount,0);
+    const items=groups[cat]; const tot=sumAmt(items);
     const color=catColor(cat);
     const cid='c'+idx; const isOpen=openCats.has(cat)||!!expQuery;
     const bud=budgetOf(cat), bt=catTotal[cat]||0, bp=bud?Math.min(100,bt/bud*100):0;
@@ -2470,9 +2415,8 @@ function drawTrend(){
   const keys=Object.keys(state.months).sort().slice(-6);
   if(!keys.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No months yet.</div>`; return; }
   const vals=keys.map(k=>{ const m=state.months[k];
-    return (m.expenses||[]).reduce((s,e)=>s+e.amount,0); // spend per month
+    return sumAmt(m.expenses); // spend per month
   });
-  const fromLkrV=v=>fromLkr(v,cur);
   const W=560,H=210,pad=34, gap=(W-pad*2)/keys.length, bw=gap*0.6;
   const hasNeg=vals.some(v=>v<0);
   const maxV=Math.max(...vals.map(Math.abs),1);
@@ -2482,20 +2426,16 @@ function drawTrend(){
     const y = v>=0 ? zeroY-h : zeroY; return {h,y}; };
   let bars="";
   keys.forEach((k,i)=>{ const v=vals[i]; const {h,y}=barFor(v); const x=pad+i*gap+(gap-bw)/2;
-    const color = "var(--accent)";
-    bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="4" fill="${color}" opacity="0.85"/>`;
+    bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="4" fill="var(--accent)" opacity="0.85"/>`;
     bars+=`<text x="${x+bw/2}" y="${H-pad+14}" text-anchor="middle">${shortLabel(k)}</text>`;
     const lblY = v>=0 ? y-5 : y+h+12;
-    bars+=`<text x="${x+bw/2}" y="${lblY}" text-anchor="middle" fill="var(--ink)">${Math.round(fromLkrV(v)/1000)}k</text>`; });
-  let ref="";
-  const cap = "Spend per month across your tracked months.";
-  view.innerHTML=`<svg class="bar-svg" viewBox="0 0 ${W} ${H}" width="100%">${ref}${bars}</svg>
-    <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">${cap}</div>`;
+    bars+=`<text x="${x+bw/2}" y="${lblY}" text-anchor="middle" fill="var(--ink)">${Math.round(fromLkr(v,cur)/1000)}k</text>`; });
+  view.innerHTML=`<svg class="bar-svg" viewBox="0 0 ${W} ${H}" width="100%">${bars}</svg>
+    <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Spend per month across your tracked months.</div>`;
 }
 
 function drawPie(){
-  const view=document.getElementById("chartView"); const cur=state.viewCur; const m=viewMonth();
-  const byCat=dict(); (m.expenses||[]).forEach(e=>{ byCat[e.category]=(byCat[e.category]||0)+e.amount; });
+  const view=document.getElementById("chartView"); const cur=state.viewCur; const byCat=catSpendTo(viewKey());
   const entries=Object.entries(byCat).filter(([,v])=>v>0);
   if(!entries.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No spending this month yet.</div>`; return; }
   const total=entries.reduce((s,[,v])=>s+v,0); const cx=100,cy=100,r=80; let ang=-Math.PI/2,paths="",legend="";
@@ -2512,9 +2452,7 @@ function drawPie(){
 }
 
 /* Hero swipe */
-let heroPage=0;
 function heroGo(p){
-  heroPage=p;
   const track=document.getElementById('heroTrack');
   if(track) track.style.transform=`translateX(${-p*100}%)`;
   ['dot0','dot1','dot2'].forEach((id,i)=>{
@@ -2524,16 +2462,15 @@ function heroGo(p){
 
 function drawHeroBreak(){
   const m=viewMonth(); const cur=state.viewCur; const vk=viewKey();
-  const earned=(m.income||[]).reduce((s,e)=>s+e.amount,0);
-  const spent=(m.expenses||[]).reduce((s,e)=>s+e.amount,0);
+  const earned=sumAmt(m.income);
+  const spent=sumAmt(m.expenses);
   const net=earned-spent;
-  const byCat=dict();
-  (m.expenses||[]).forEach(e=>{ byCat[e.category]=(byCat[e.category]||0)+e.amount; });
+  const byCat=catSpendTo(vk);
   const allCats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]), topCats=allCats.slice(0,4), rest=allCats.slice(4).reduce((s,x)=>s+x[1],0);
   const isNow=viewIndex===0, pace=isNow?monthPace():null;
   const prev=catSpendTo(keyFromIndex(viewIndex-1), isNow?new Date().getDate():null);
   const delta=(c,v)=>{ const p=prev[c]; if(!p) return ''; const d=Math.round((v-p)/p*100); if(!d) return '';
-    return `<span class="delta ${d>0?'up':'down'}">${d>0?'↑':'↓'}${Math.abs(d)}%</span>`; };
+    return `<span class="delta">${d>0?'↑':'↓'}${Math.abs(d)}%</span>`; };
   const el=document.getElementById('heroBreakContent');
   const tEl=document.getElementById('heroBreakTitle');
   if(tEl) tEl.textContent=labelOf(vk);
@@ -2614,7 +2551,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226131052';
+const BUILD = 'funance-20261226133904';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2622,8 +2559,6 @@ if ('serviceWorker' in navigator) {
       .then(reg => { reg.update(); })   // proactively check for a newer SW each launch
       .catch(()=>{});
   });
-  // When a new service worker takes control, reload once into the fresh code.
-  // This removes the "close and reopen twice" dance for every future update.
   // Reload once when a new SW takes control. sessionStorage guard survives the
   // reload itself, so a flaky/repeated activation (notably on iOS WKWebView)
   // can't trigger a reload loop. Cleared automatically when the app is closed.
@@ -2687,11 +2622,10 @@ function loadGis(){
 }
 
 function initTokenClient(){
-  if(tokenClient) return true;
+  if(tokenClient) return;
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: DRIVE_CLIENT_ID, scope: DRIVE_SCOPE, callback: ()=>{}
   });
-  return true;
 }
 
 /* Return a valid access token.
@@ -2783,7 +2717,6 @@ function renderDriveUI(){
                    : 'Connected'+hint;
   const btn = document.getElementById('driveConnectBtn');
   btn.textContent = state.driveConnected ? 'Reconnect Google Drive' : 'Connect Google Drive';
-  btn.style.display = '';   // always show — lets user switch accounts
   document.getElementById('driveLast').textContent =
     state.lastBackupTimestamp ? 'Last backup: '+new Date(state.lastBackupTimestamp).toLocaleString()
                               : 'Last backup: never';
