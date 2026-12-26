@@ -23,7 +23,7 @@
   :root {
     --bg:#0a0e0c; --panel:#13171a; --panel-2:#1a2024; --line:#28312f; --line-soft:#1f2724;
     --ink:#eef2f0; --muted:#7c8a85; --accent:#2fd07f; --accent-2:#1a8f57; --accent-dim:#1e4634; --bad:#f0796a; --gold:#e0bd7a;
-    --green-1:#1db86a; --green-2:#0e7c46;
+    --green-1:#11834a; --green-2:#0e7c46;
     --display:'Fraunces',Georgia,serif; --mono:'Spline Sans Mono',monospace;
     --c0:#2fd07f; --c1:#e0bd7a; --c2:#f0796a; --c3:#6bb8e0; --c4:#c39bd4; --c5:#d4c98f; --c6:#7fd4bd; --c7:#e09b9b; --c8:#9bb0e0; --c9:#e0a86b; --c10:#8fd46b; --c11:#d48fbf; --c12:#6be0d4; --c13:#e0d46b; --c14:#b09be0;
   }
@@ -41,7 +41,7 @@
   header { margin-bottom:18px; display:flex; align-items:baseline; justify-content:space-between; }
   .wordmark { font-family:var(--display); font-size:26px; font-weight:700; letter-spacing:-0.6px; }
   .wordmark .dot { color:var(--accent); }
-  .savestate { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; transition:color .3s; }
+  .savestate { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; transition:color .3s; }
   .savestate.flash { color:var(--accent); }
 
   /* Month navigator */
@@ -52,7 +52,7 @@
   .monthnav button:hover { border-color:var(--accent); color:var(--accent); }
   .monthnav button:disabled { opacity:0.3; cursor:default; }
   .monthnav .mlabel { font-family:var(--display); font-size:22px; font-weight:600; min-width:160px; text-align:center; }
-  .monthnav .mlabel .tag { display:block; font-family:var(--mono); font-size:9px; letter-spacing:1.5px;
+  .monthnav .mlabel .tag { display:block; font-family:var(--mono); font-size:11px; letter-spacing:1.5px;
     text-transform:uppercase; color:var(--muted); margin-top:2px; }
 
   /* Hero */
@@ -64,14 +64,14 @@
     background:radial-gradient(circle, rgba(255,255,255,0.16), transparent 70%); pointer-events:none; z-index:0; }
   .hero::after { content:""; position:absolute; bottom:-50%; left:-10%; width:200px; height:200px; border-radius:50%;
     background:radial-gradient(circle, rgba(255,255,255,0.08), transparent 70%); pointer-events:none; z-index:0; }
-  .hero .label { color:rgba(255,255,255,0.85); font-size:10px; text-transform:uppercase; letter-spacing:1.8px; margin-bottom:6px;
+  .hero .label { color:#fff; font-size:12px; text-transform:uppercase; letter-spacing:1.8px; margin-bottom:6px;
     display:flex; justify-content:space-between; align-items:center; position:relative; z-index:1; }
   .hero .big { font-family:var(--display); font-size:40px; font-weight:700; letter-spacing:-1.5px; margin:2px 0 5px; color:#fff; position:relative; z-index:1; }
   .hero .big.negative { color:#ffe2dc; }
-  .hero .breakdown { font-size:11px; color:rgba(255,255,255,0.78); position:relative; z-index:1; }
+  .hero .breakdown { font-size:12px; color:#fff; position:relative; z-index:1; }
   .hero .breakdown b { color:#fff; font-weight:600; }
-  .hero .hero-baseline { font-size:11px; color:rgba(255,255,255,0.65); margin-top:4px; position:relative; z-index:1; display:flex; align-items:center; gap:5px; }
-  .hero .hero-baseline input { background:rgba(255,255,255,0.13); border:1px solid rgba(255,255,255,0.22); color:#fff; border-radius:8px; padding:3px 8px; font-family:var(--mono); font-size:11px; width:90px; }
+  .hero .hero-baseline { font-size:12px; color:#fff; margin-top:4px; position:relative; z-index:1; display:flex; align-items:center; gap:5px; }
+  .hero .hero-baseline input { background:rgba(255,255,255,0.13); border:1px solid rgba(255,255,255,0.22); color:#fff; border-radius:8px; padding:3px 8px; font-family:var(--mono); font-size:12px; width:90px; }
   .hero .hero-baseline input:focus { outline:none; background:rgba(255,255,255,0.2); border-color:rgba(255,255,255,0.45); }
 
   /* Hero swipe / track */
@@ -79,8 +79,8 @@
   .hero-panel { min-width:100%; box-sizing:border-box; padding:18px 22px 12px; position:relative; z-index:1; }
   .hero-dots { display:flex; gap:6px; padding:6px 22px 12px; position:relative; z-index:2; }
   .hero-dot { flex:1; height:30px; border-radius:20px; background:rgba(255,255,255,0.15); cursor:pointer;
-    border:none; padding:0; font-family:var(--mono); font-size:10px; letter-spacing:.8px;
-    color:rgba(255,255,255,0.65); text-transform:uppercase; transition:background .2s, color .2s; }
+    border:none; padding:0; font-family:var(--mono); font-size:12px; letter-spacing:.8px;
+    color:#fff; text-transform:uppercase; transition:background .2s, color .2s; }
   .hero-dot.active { background:rgba(255,255,255,0.92); color:#0a5e34; font-weight:700; }
 
   /* Mascot row (in-flow, inside first panel) */
@@ -88,12 +88,12 @@
   .mascot-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
   .mascot-wrap { pointer-events:none; animation:m-float 3s ease-in-out infinite; }
   .mascot-wrap img { width:100px; image-rendering:pixelated; display:block; }
-  .mood-msg { font-size:10px; color:rgba(255,255,255,0.88); line-height:1.4; text-align:right; max-width:100px; }
-  .last-upd { font-size:9px; color:rgba(255,255,255,0.5); }
+  .mood-msg { font-size:12px; color:#fff; line-height:1.4; text-align:right; max-width:100px; }
+  .last-upd { font-size:11px; color:#fff; }
   @keyframes m-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
   .acct-chip { display:inline-flex; align-items:center; cursor:pointer; border:none; border-radius:20px;
-    padding:2px 7px; font-family:var(--mono); font-size:9px; margin:2px 2px 0 0;
-    background:rgba(255,255,255,0.22); color:rgba(255,255,255,0.9); transition:background .15s,opacity .15s; }
+    padding:2px 7px; font-family:var(--mono); font-size:11px; margin:2px 2px 0 0;
+    background:rgba(255,255,255,0.22); color:#fff; transition:background .15s,opacity .15s; }
   .acct-chip.off { background:rgba(255,255,255,0.07); opacity:0.4; text-decoration:line-through; }
 
   /* Mood glow variants — applied to .hero, changes glow only (NOT the image) */
@@ -106,7 +106,7 @@
 
   /* Breakdown panel (hero slide 2) */
   .hb-row { display:flex; justify-content:space-between; align-items:center; padding:7px 0;
-    border-bottom:1px solid rgba(255,255,255,0.1); font-size:13px; color:rgba(255,255,255,0.8); }
+    border-bottom:1px solid rgba(255,255,255,0.1); font-size:13px; color:#fff; }
   .hb-row.hb-net { border-top:1px solid rgba(255,255,255,0.18); border-bottom:none;
     margin-top:2px; padding-top:9px; font-weight:500; }
   .hb-val { font-family:var(--display); font-size:15px; font-weight:600; }
@@ -114,22 +114,22 @@
   .hb-val.hb-out { color:#ffd8d4; }
   .hb-cats { margin-top:12px; }
   .hb-cat-row { display:flex; align-items:center; gap:7px; padding:4px 0;
-    font-size:11px; color:rgba(255,255,255,0.65); }
+    font-size:12px; color:#fff; }
   .hb-cat-dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
-  .hb-cat-row .hb-val { font-size:11px; margin-left:auto; }
+  .hb-cat-row .hb-val { font-size:12px; margin-left:auto; }
 
   /* Currency panel (hero slide 3) */
   .hb-cur-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0;
     border-bottom:1px solid rgba(255,255,255,0.1); }
   .hb-cur-row:last-child { border-bottom:none; }
-  .hb-cur-code { font-size:13px; font-weight:600; color:rgba(255,255,255,0.9); letter-spacing:.5px; }
+  .hb-cur-code { font-size:13px; font-weight:600; color:#fff; letter-spacing:.5px; }
   .hb-cur-amt { font-family:var(--display); font-size:22px; font-weight:700; color:#fff; text-align:right; }
-  .hb-cur-accts { font-size:10px; color:rgba(255,255,255,0.5); margin-top:3px; line-height:1.6; }
+  .hb-cur-accts { font-size:12px; color:#fff; margin-top:3px; line-height:1.6; }
 
   /* Privacy blur toggle button */
   #privacyBtn { width:26px; height:26px; padding:0; min-width:0; flex-shrink:0;
     background:rgba(255,255,255,0.18); border:none; border-radius:50%; cursor:pointer;
-    color:rgba(255,255,255,0.9); display:flex; align-items:center; justify-content:center;
+    color:#fff; display:flex; align-items:center; justify-content:center;
     transition:background .15s; }
   #privacyBtn:hover { background:rgba(255,255,255,0.3); }
 
@@ -156,25 +156,25 @@
   .other-reveal { display:none; }
   .hero .cur-pick { background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.25); }
   .cur-pick { background:var(--panel-2); color:var(--ink); border:1px solid var(--line);
-    border-radius:7px; padding:3px 7px; font-family:var(--mono); font-size:11px; cursor:pointer; }
+    border-radius:7px; padding:3px 7px; font-family:var(--mono); font-size:12px; cursor:pointer; }
   .cur-break { display:none; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
   .cur-break .cur-pill { background:var(--panel); border:1px solid var(--line-soft); border-radius:12px; padding:8px 12px; display:flex; flex-direction:column; gap:2px; }
-  .cur-break .cur-pill .cur-code { font-size:9px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); }
+  .cur-break .cur-pill .cur-code { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); }
   .cur-break .cur-pill .cur-amt { font-family:var(--mono); font-size:13px; font-weight:500; color:var(--ink); }
   .undertop { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:14px; }
   .undertop .mini { background:var(--panel); border:1px solid var(--line-soft); border-radius:18px; padding:15px 14px; box-shadow:0 6px 22px -16px rgba(0,0,0,0.6); }
-  .undertop .mini .l { font-size:9px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-bottom:4px; }
+  .undertop .mini .l { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-bottom:4px; }
   .undertop .mini .v { font-family:var(--display); font-size:18px; font-weight:600; }
   .undertop .mini .v.cash { color:var(--ink); } .undertop .mini .v.goal { color:var(--gold); }
-  .undertop .mini .s { font-size:10px; color:var(--muted); margin-top:2px; }
+  .undertop .mini .s { font-size:12px; color:var(--muted); margin-top:2px; }
 
   .card { background:var(--panel); border:1px solid var(--line-soft); border-radius:20px; padding:18px 20px; margin-bottom:12px;
     box-shadow:0 6px 22px -14px rgba(0,0,0,0.6); }
-  .card h2 { font-size:10px; text-transform:uppercase; color:var(--muted); letter-spacing:1.8px;
+  .card h2 { font-size:12px; text-transform:uppercase; color:var(--muted); letter-spacing:1.8px;
     margin-bottom:4px; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
-  .card .hint { font-size:11px; color:var(--muted); margin-bottom:12px; font-style:italic; opacity:0.75; }
+  .card .hint { font-size:12px; color:var(--muted); margin-bottom:12px; font-style:italic; }
   .card-sum { font-family:var(--mono); color:var(--ink); font-weight:500; }
-  .scope-tag { font-size:9px; text-transform:uppercase; letter-spacing:1px; padding:2px 7px; border-radius:10px;
+  .scope-tag { font-size:11px; text-transform:uppercase; letter-spacing:1px; padding:2px 7px; border-radius:10px;
     background:var(--panel-2); color:var(--muted); border:1px solid var(--line); margin-left:6px; }
 
   .acct-row { display:grid; grid-template-columns:1fr 96px 70px 28px; gap:8px; align-items:center;
@@ -189,13 +189,13 @@
     padding:10px 2px; border-bottom:1px solid var(--line-soft); font-size:14px; }
   .entry-row:last-of-type { border-bottom:none; }
   .entry-row .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .entry-row .meta { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
+  .entry-row .meta { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
   .entry-row .amt { font-variant-numeric:tabular-nums; }
   .entry-row .amt.in { color:var(--accent); } .entry-row .amt.out { color:var(--bad); }
   .x { cursor:pointer; color:var(--muted); padding:2px 4px; font-size:13px; line-height:1; transition:color .15s; position:relative; }
   .x::after { content:''; position:absolute; inset:-5px -12px; }   /* bigger tap area, same look */
   .x:hover { color:var(--bad); }
-  .empty { color:var(--muted); font-size:12px; padding:8px 2px; opacity:0.6; }
+  .empty { color:var(--muted); font-size:13px; padding:8px 2px; }
 
   .cat-block { padding:10px 2px; border-bottom:1px solid var(--line-soft); }
   .cat-block:last-child { border-bottom:none; }
@@ -204,42 +204,41 @@
   .cat-head .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
   .cat-head .cname { font-weight:500; }
   .cat-head .ctot { font-variant-numeric:tabular-nums; color:var(--bad); }
-  .cat-head .chev { font-size:10px; color:var(--muted); margin-left:4px; transition:transform .2s; }
+  .cat-head .chev { font-size:12px; color:var(--muted); margin-left:4px; transition:transform .2s; }
   .cat-head .chev.open { transform:rotate(90deg); }
   .cat-items { margin:6px 0 2px 17px; display:none; }
   .bud { height:3px; border-radius:3px; background:var(--line-soft); margin:6px 0 0 17px; overflow:hidden; }
   .bud > div { height:100%; border-radius:3px; transition:width .4s; }
-  .bud-txt { font-size:10px; color:var(--muted); margin:3px 0 0 17px; font-variant-numeric:tabular-nums; }
+  .bud-txt { font-size:12px; color:var(--muted); margin:3px 0 0 17px; font-variant-numeric:tabular-nums; }
   .bud-txt.over { color:var(--bad); }
   .cat-item .nm-tap { cursor:pointer; }
   .cat-item .nm-tap:hover { text-decoration:underline dotted; }
-  select.recat { margin-left:6px; padding:3px 6px; font-size:11px; width:auto; }
   .exp-search { width:100%; margin:4px 0 10px; }
-  .tag-hint { font-size:10px; color:var(--accent); min-height:13px; margin:-2px 0 4px; }
-  .delta { font-size:9px; margin-left:6px; opacity:.85; }
+  .tag-hint { font-size:12px; color:var(--accent); min-height:13px; margin:-2px 0 4px; }
+  .delta { font-size:11px; margin-left:6px; opacity:.85; }
   .delta.up { color:var(--bad); } .delta.down { color:var(--accent); }
-  .cat-chip .cname-tap { cursor:pointer; } .cat-chip .bud-tag { color:var(--gold); font-size:10px; margin-left:4px; }
+  .cat-chip .cname-tap { cursor:pointer; } .cat-chip .bud-tag { color:var(--gold); font-size:12px; margin-left:4px; }
   .imp { margin-top:14px; border-top:1px solid var(--line-soft); padding-top:12px; }
   .imp[hidden] { display:none; }
-  .imp textarea { width:100%; min-height:70px; font-family:var(--mono); font-size:11px; }
-  .imp-status { font-size:11px; color:var(--accent); margin:8px 0; min-height:14px; }
+  .imp textarea { width:100%; min-height:70px; font-family:var(--mono); font-size:12px; }
+  .imp-status { font-size:12px; color:var(--accent); margin:8px 0; min-height:14px; }
   .imp-list { max-height:360px; overflow:auto; border:1px solid var(--line-soft); border-radius:10px; }
   .imp-row { display:grid; grid-template-columns:22px 52px 1fr auto auto; gap:6px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line-soft); font-size:12px; }
   .imp-row.dup { opacity:.45; }
-  .imp-row select { padding:3px 4px; font-size:11px; width:auto; max-width:120px; }
-  .imp-row .d { color:var(--muted); font-size:10px; }
+  .imp-row select { padding:3px 4px; font-size:12px; width:auto; max-width:120px; }
+  .imp-row .d { color:var(--muted); font-size:12px; }
   .imp-row .a { font-variant-numeric:tabular-nums; text-align:right; }
   .imp-row .a.in { color:var(--accent); } .imp-row .a.out { color:var(--bad); }
   .imp-tools { display:flex; gap:8px; margin:8px 0; flex-wrap:wrap; }
-  .imp-tools button { width:auto; padding:6px 10px; font-size:11px; }
+  .imp-tools button { width:auto; padding:6px 10px; font-size:12px; }
   /* Quick log (Home): paste bank SMS → cards → Add all */
   details.ql > summary { list-style:none; cursor:pointer; }
   details.ql > summary::-webkit-details-marker { display:none; }
   details.ql > summary h2 { margin:0; }
   details.ql[open] > summary h2 { margin-bottom:10px; }
-  .ql textarea { width:100%; min-height:84px; font-family:var(--mono); font-size:11px; background:var(--panel-2); color:var(--ink);
+  .ql textarea { width:100%; min-height:84px; font-family:var(--mono); font-size:12px; background:var(--panel-2); color:var(--ink);
     border:1px solid var(--line); border-radius:11px; padding:10px 12px; outline:none; resize:vertical; }
-  .ql-acct { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; font-size:11px; color:var(--muted); margin:8px 0; }
+  .ql-acct { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; font-size:12px; color:var(--muted); margin:8px 0; }
   .ql-acct select { padding:7px 9px; font-size:12px; }
   .ql-card { display:grid; grid-template-columns:22px 1fr auto; gap:4px 8px; align-items:center; padding:10px 12px; margin-top:8px;
     border:1px solid var(--line-soft); border-radius:12px; font-size:13px; }
@@ -250,16 +249,16 @@
   .ql-card .a { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
   .ql-card .a.in { color:var(--accent); } .ql-card .a.out { color:var(--bad); }
   .ql-card .meta, .ql-card select, .ql-card .note { grid-column:2/-1; }
-  .ql-card .meta { font-size:10px; color:var(--muted); letter-spacing:.3px; }
-  .ql-card .note { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+  .ql-card .meta { font-size:12px; color:var(--muted); letter-spacing:.3px; }
+  .ql-card .note { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
   .ql-card select { padding:6px 8px; font-size:12px; }
   .entry-row .nm.mv { white-space:normal; } .entry-row .nm.mv .meta { display:block; }
   .sort-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
-  .sort-row .nm { overflow-wrap:anywhere; } .sort-row .meta { display:block; font-size:11px; color:var(--muted); } .sort-row select { padding:8px; font-size:12px; }
+  .sort-row .nm { overflow-wrap:anywhere; } .sort-row .meta { display:block; font-size:12px; color:var(--muted); } .sort-row select { padding:8px; font-size:12px; }
   body.privacy-on .sort-row .meta { filter:blur(6px); }
   .ql-card select.unsure { border-color:var(--gold); color:var(--gold); }
   .ql-card .why { margin-top:4px; opacity:.8; }
-  .ql-badge { display:inline-block; font-size:9px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:2px 6px;
+  .ql-badge { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:2px 6px;
     border-radius:6px; margin-left:6px; vertical-align:middle; background:var(--gold); color:#1a1405; }
   .ql-badge.bad { background:var(--bad); color:#1a0806; }
   .ql-badge.new { background:var(--accent-dim); color:var(--ink); }
@@ -277,23 +276,23 @@
   .bar-wrap { background:var(--panel-2); border-radius:6px; height:8px; overflow:hidden; }
   .bar { background:linear-gradient(90deg,var(--accent-dim),var(--gold)); height:100%; border-radius:6px; transition:width .5s cubic-bezier(.2,.8,.2,1); }
   .goal-edit { display:flex; gap:8px; margin-top:8px; align-items:center; }
-  .goal-edit label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
+  .goal-edit label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
   .goal-edit input { flex:1; }
-  .pct { font-size:11px; color:var(--accent); font-weight:500; margin-top:4px; }
+  .pct { font-size:12px; color:var(--accent); font-weight:500; margin-top:4px; }
 
   .chart-tabs { display:flex; gap:6px; margin-bottom:10px; }
   .chart-tabs button { background:var(--panel-2); color:var(--muted); border:1px solid var(--line);
-    border-radius:8px; padding:6px 12px; font-size:11px; font-family:var(--mono); cursor:pointer; width:auto; flex:1; }
+    border-radius:8px; padding:6px 12px; font-size:12px; font-family:var(--mono); cursor:pointer; width:auto; flex:1; }
   .chart-tabs button.active { background:var(--accent); color:#06210f; border-color:var(--accent); font-weight:600; }
   .sub-toggle { display:flex; gap:6px; margin-bottom:12px; justify-content:center; }
   .sub-toggle button { background:transparent; color:var(--muted); border:1px solid var(--line);
-    border-radius:7px; padding:4px 14px; font-size:10px; font-family:var(--mono); cursor:pointer; width:auto; text-transform:uppercase; letter-spacing:1px; }
+    border-radius:7px; padding:4px 14px; font-size:12px; font-family:var(--mono); cursor:pointer; width:auto; text-transform:uppercase; letter-spacing:1px; }
   .sub-toggle button.on { color:var(--ink); border-color:var(--accent-dim); background:var(--accent-dim); }
   .chart-view { min-height:200px; }
   .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:14px; justify-content:center; }
-  .legend-item { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); }
+  .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
   .legend-item .sw { width:10px; height:10px; border-radius:3px; }
-  .bar-svg text { font-family:var(--mono); fill:var(--muted); font-size:9px; }
+  .bar-svg text { font-family:var(--mono); fill:var(--muted); font-size:11px; }
 
   .entry-form { display:grid; gap:8px; margin-top:14px; }
   .entry-form .line { display:grid; gap:8px; }
@@ -314,7 +313,7 @@
   button.full { grid-column:1/-1; }
 
   .mode-toggle { display:flex; gap:6px; margin-bottom:6px; }
-  .mode-toggle button { flex:1; padding:8px; font-size:11px; background:var(--panel-2); color:var(--muted); border:1px solid var(--line); font-weight:400; }
+  .mode-toggle button { flex:1; padding:8px; font-size:12px; background:var(--panel-2); color:var(--muted); border:1px solid var(--line); font-weight:400; }
   .mode-toggle button.on { background:var(--accent-dim); color:var(--ink); border-color:var(--accent-dim); }
 
   .rates { display:none; gap:8px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--line); }
@@ -322,7 +321,7 @@
   .rate-item { display:flex; align-items:center; gap:8px; }
   .rate-item span { font-size:12px; color:var(--muted); width:64px; }
   .rate-item input { padding:7px 9px; font-size:12px; }
-  .rate-status { grid-column:1/-1; font-size:10px; color:var(--muted); text-align:center; padding-top:4px; }
+  .rate-status { grid-column:1/-1; font-size:12px; color:var(--muted); text-align:center; padding-top:4px; }
   .rate-item .x { margin-left:auto; }
   .rate-add { grid-column:1/-1; display:grid; grid-template-columns:70px 1fr 60px; gap:6px; margin-top:6px; padding-top:8px; border-top:1px dashed var(--line); }
   .rate-add input { padding:8px 9px; font-size:12px; } .rate-add button { padding:8px; font-size:12px; }
@@ -331,7 +330,7 @@
   .cat-chip { display:inline-flex; align-items:center; gap:6px; background:var(--panel-2);
     border:1px solid var(--line); border-radius:20px; padding:4px 10px; font-size:12px; }
   .cat-chip .dot { width:8px; height:8px; border-radius:50%; }
-  .cat-chip .rm { cursor:pointer; color:var(--muted); font-size:11px; } .cat-chip .rm:hover { color:var(--bad); }
+  .cat-chip .rm { cursor:pointer; color:var(--muted); font-size:12px; } .cat-chip .rm:hover { color:var(--bad); }
 
   .footer-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
   .footer-actions .reset { grid-column:1/-1; background:transparent; color:var(--bad); border:1px solid var(--bad); opacity:0.7; }
@@ -357,7 +356,7 @@
     .undertop .mini { padding: 18px 18px; border-radius: 22px; }
     .undertop .mini .v { font-size: 22px; }
     .card { padding: 22px 26px; border-radius: 22px; }
-    .card h2 { font-size: 11px; }
+    .card h2 { font-size:12px; }
     .entry-row { font-size: 15px; }
     .cat-head .cname { font-size: 15px; }
   }
@@ -379,7 +378,7 @@
     border-top:1px solid var(--line-soft); padding:6px 8px calc(6px + env(safe-area-inset-bottom)); }
   .tabbar .tabs { display:flex; gap:4px; width:100%; max-width:520px; }
   .tabbar button { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; background:none; border:none;
-    color:var(--muted); font-family:var(--mono); font-size:10px; letter-spacing:.5px; padding:6px 0; border-radius:12px; cursor:pointer; }
+    color:var(--muted); font-family:var(--mono); font-size:12px; letter-spacing:.5px; padding:6px 0; border-radius:12px; cursor:pointer; }
   .tabbar button svg { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .tabbar button.on { color:var(--accent); background:rgba(47,208,127,0.08); }
   .fab { position:fixed; right:18px; bottom:calc(78px + env(safe-area-inset-bottom)); z-index:51; width:56px; height:56px; border-radius:50%;
@@ -398,24 +397,24 @@
   .toast button { width:auto; padding:8px 14px; font-size:13px; }
   .page-title { font-family:var(--display); font-size:20px; font-weight:600; margin:4px 2px 12px; }
   /* Month insights */
-  .ins h3 { font-family:var(--mono); font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:14px 0 6px; font-weight:500; }
+  .ins h3 { font-family:var(--mono); font-size:12px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:14px 0 6px; font-weight:500; }
   .ins ul { list-style:none; }
   .ins li { padding:7px 0; border-bottom:1px solid var(--line-soft); font-size:13px; line-height:1.45; }
   .ins li:last-child { border-bottom:none; }
   .ins b.good { color:var(--accent); font-weight:500; } .ins b.bad { color:var(--bad); font-weight:500; }
-  .ins .meta { color:var(--muted); font-size:11px; }
+  .ins .meta { color:var(--muted); font-size:12px; }
   .ins-bar { height:8px; border-radius:6px; background:var(--accent-dim); overflow:hidden; }
   .ins-bar > div { height:100%; background:var(--gold); border-radius:6px; }
-  .ins-split-txt { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:5px; }
+  .ins-split-txt { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:5px; }
   .ins-split-txt span:first-child { color:var(--gold); }
   /* Fixed costs */
   .fx-sum { font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.6; }
   .fx-sum b { color:var(--ink); font-weight:500; }
   .fx-row { display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
   .fx-row:last-child { border-bottom:none; }
-  .fx-row .sub { display:block; font-size:10px; color:var(--muted); }
+  .fx-row .sub { display:block; font-size:12px; color:var(--muted); }
   .fx-row .amt { font-variant-numeric:tabular-nums; }
-  .fx-pill { font-size:10px; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+  .fx-pill { font-size:12px; padding:2px 8px; border-radius:20px; white-space:nowrap; }
   .fx-pill.paid { background:rgba(47,208,127,0.14); color:var(--accent); }
   .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
   body.privacy-on .ins-split-txt, body.privacy-on .bud-txt, body.privacy-on .ql-card .a, body.privacy-on .bar-svg text,
@@ -434,6 +433,28 @@
     .acct-row .acct-name, .acct-row .acct-amt, .acct-row select { border:none; background:transparent; color:#111; }
     .monthnav .mlabel { font-size:18px; }
   }
+
+  /* Phones: 16px fields (iPhones zoom in on anything smaller), room for the currency name */
+  @media (pointer:coarse){
+    input, select, textarea { font-size:16px !important; }
+    input[type=checkbox] { font-size:inherit !important; }
+    .line.l-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #page-money .add-form:has(select) { grid-template-columns:minmax(0,1fr) 108px; } #page-money .add-form:has(select) > :first-child, #page-money .add-form:has(select) > button { grid-column:1/-1; }
+    .line.l-3 { grid-template-columns:minmax(0,1fr) 108px; } .line.l-3 > :first-child { grid-column:1/-1; }
+    .hero-baseline input, .hero .cur-pick, .hero-baseline select { font-size:16px !important; }
+  }
+  @media (max-width:359px){ .edit-box, .line.l-2 { grid-template-columns:minmax(0,1fr) !important; } }
+  .exp-search { margin-top:12px; }
+  :focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px; }
+  /* Edit an entry in place */
+  .edit-box { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px 0; border-bottom:1px solid var(--line-soft); }
+  .edit-box > .wide, .edit-box > .acts { grid-column:1/-1; } .edit-box .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cat-item .nm-tap, .entry-row .nm-tap { cursor:pointer; }
+  /* Until payday */
+  .payday .big-line { font-family:var(--display); font-size:22px; font-weight:600; line-height:1.25; }
+  .payday .sub { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
+  .payday .set { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); } .payday .set input { width:72px; padding:6px 8px; }
+  body.privacy-on .payday .big-line, body.privacy-on .payday .sub b { filter:blur(6px); }
 </style>
 </head>
 <body>
@@ -515,6 +536,14 @@
     </div>
   </div>
 
+  <!-- Until payday -->
+  <div class="card payday" id="paydayCard" hidden>
+    <h2><span>Until payday</span><span class="card-sum" id="paydayWhen"></span></h2>
+    <div class="big-line" id="paydayBig"></div>
+    <div class="sub" id="paydaySub"></div>
+    <label class="set">Payday is on day <input type="number" id="paydayDay" min="1" max="31" inputmode="numeric" onchange="setPayday(this.value)"> of the month</label>
+  </div>
+
   <!-- Under-top: income + spent this month + goals -->
   <div class="undertop">
     <div class="mini"><div class="l">Income this month</div><div class="v" style="color:var(--accent)" id="incomeMini">—</div><div class="s" id="incomeMiniSub">vs 217k baseline</div></div>
@@ -542,6 +571,44 @@
   <section class="page" id="page-spend" hidden>
   <div class="two-col-grid">
 
+  <!-- Spending (per month) -->
+  <div class="card">
+    <h2><span>Spending <span class="scope-tag">this month</span></span><span class="card-sum" id="expenseSum"></span></h2>
+    <div class="entry-form">
+      <div class="mode-toggle">
+        <button id="modeItem" class="on" onclick="setSpendMode('item')">Real spend</button>
+        <button id="modeRough" onclick="setSpendMode('rough')">Rough number</button>
+      </div>
+      <div class="line l-3">
+        <input type="text" id="expName" autocomplete="off" placeholder="What (Dinner)" oninput="autoTag()" aria-label="What">
+        <input type="number" id="expAmt" placeholder="Amount" inputmode="decimal" enterkeyhint="done" aria-label="Amount" onkeydown="if(event.key==='Enter')addExpense()">
+        <select id="expCur"></select>
+      </div>
+      <div class="line l-2">
+        <select id="expCat" onchange="catTouched=true;toggleOtherExp(this.value)" aria-label="Category"></select>
+        <select id="expType"></select>
+      </div>
+      <div class="tag-hint" id="tagHint"></div>
+      <input type="text" id="expOtherCat" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
+      <div class="line l-2">
+        <input type="date" id="expDate">
+        <select id="expAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
+      </div>
+      <button class="full" onclick="addExpense()">Add</button>
+    </div>
+    <input type="search" id="expSearch" class="exp-search" placeholder="Search spending (uber, keells, &gt;5000)" oninput="setExpQuery(this.value)" aria-label="Search spending">
+    <div id="expenseList"></div>
+    <button class="ghost full" style="margin-top:12px" onclick="openImport()">↑ Import statement (PDF) or update file</button>
+    <div class="imp" id="impPanel" hidden>
+      <div class="hint">Unlock the PDF first (Print → Save as PDF), then pick it here. Everything is read on this device; nothing is uploaded except the entries you add. No PDF? Paste the statement text instead. Got a Funance update file (.json) from Claude? Pick it here too.</div>
+      <input type="file" id="impFile" accept="application/pdf,.pdf,application/json,.json" onchange="impFromFile(this.files[0])" aria-label="Statement PDF">
+      <textarea id="impPaste" placeholder="…or paste statement text here" aria-label="Statement text"></textarea>
+      <div class="imp-tools"><button class="ghost" onclick="impFromPaste()">Read pasted text</button><button class="ghost" onclick="closeImport()">Close</button></div>
+      <div class="imp-status" id="impStatus"></div>
+      <div id="impPreview"></div>
+    </div>
+  </div>
+
   <!-- Income (per month) -->
   <div class="card">
     <h2><span>Income <span class="scope-tag">this month</span></span><span class="card-sum" id="incomeSum"></span></h2>
@@ -561,45 +628,6 @@
         <select id="incAcct"></select>
       </div>
       <button class="full" onclick="addIncome()">Add</button>
-    </div>
-  </div>
-
-  <!-- Spending (per month) -->
-  <div class="card">
-    <h2><span>Spending <span class="scope-tag">this month</span></span><span class="card-sum" id="expenseSum"></span></h2>
-    <div class="hint">Rough number or real spend — they add up per category.</div>
-    <input type="search" id="expSearch" class="exp-search" placeholder="Search spending (uber, keells, &gt;5000)" oninput="setExpQuery(this.value)" aria-label="Search spending">
-    <div id="expenseList"></div>
-    <div class="entry-form">
-      <div class="mode-toggle">
-        <button id="modeItem" class="on" onclick="setSpendMode('item')">Real spend</button>
-        <button id="modeRough" onclick="setSpendMode('rough')">Rough number</button>
-      </div>
-      <div class="line l-3">
-        <input type="text" id="expName" placeholder="What (Dinner)" oninput="autoTag()" aria-label="What">
-        <input type="number" id="expAmt" placeholder="Amount" inputmode="decimal" enterkeyhint="done" aria-label="Amount" onkeydown="if(event.key==='Enter')addExpense()">
-        <select id="expCur"></select>
-      </div>
-      <div class="line l-2">
-        <select id="expCat" onchange="catTouched=true;toggleOtherExp(this.value)" aria-label="Category"></select>
-        <select id="expType"></select>
-      </div>
-      <div class="tag-hint" id="tagHint"></div>
-      <input type="text" id="expOtherCat" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
-      <div class="line l-2">
-        <input type="date" id="expDate">
-        <select id="expAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
-      </div>
-      <button class="full" onclick="addExpense()">Add</button>
-      <button class="ghost full" style="margin-top:8px" onclick="openImport()">↑ Import statement (PDF) or update file</button>
-    </div>
-    <div class="imp" id="impPanel" hidden>
-      <div class="hint">Unlock the PDF first (Print → Save as PDF), then pick it here. Everything is read on this device; nothing is uploaded except the entries you add. No PDF? Paste the statement text instead. Got a Funance update file (.json) from Claude? Pick it here too.</div>
-      <input type="file" id="impFile" accept="application/pdf,.pdf,application/json,.json" onchange="impFromFile(this.files[0])" aria-label="Statement PDF">
-      <textarea id="impPaste" placeholder="…or paste statement text here" aria-label="Statement text"></textarea>
-      <div class="imp-tools"><button class="ghost" onclick="impFromPaste()">Read pasted text</button><button class="ghost" onclick="closeImport()">Close</button></div>
-      <div class="imp-status" id="impStatus"></div>
-      <div id="impPreview"></div>
     </div>
   </div>
 
@@ -676,7 +704,7 @@
   <!-- Currency -->
   <div class="card no-print">
     <h2><span>Currency</span>
-      <button class="ghost" style="width:auto;padding:4px 10px;font-size:11px" onclick="toggleRates()">Edit rates</button></h2>
+      <button class="ghost" style="width:auto;padding:4px 10px;font-size:12px" onclick="toggleRates()">Edit rates</button></h2>
     <div class="hint">Stored in LKR. Rates = LKR per 1 unit.</div>
     <button class="ghost" onclick="refreshRates()" id="refreshBtn">↻ Refresh live rates</button>
     <div class="rates" id="ratesBox"></div>
@@ -687,7 +715,7 @@
     <h2><span>Account &amp; sync</span></h2>
     <div class="hint">Sign in to keep your data in sync across your phone and laptop. Without an account, everything stays on this device.</div>
     <div id="syncStatus" style="font-size:13px;margin-bottom:4px;">Not signed in</div>
-    <div id="syncLast" style="font-size:11px;color:var(--muted);margin-bottom:12px;"></div>
+    <div id="syncLast" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></div>
     <div id="authForm" class="add-form" style="grid-template-columns:1fr">
       <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
       <input type="password" id="authPass" placeholder="Password (8+ characters)" autocomplete="current-password">
@@ -709,7 +737,7 @@
       </div>
       <button class="ghost" id="smsOffBtn" hidden style="margin-top:8px" onclick="disconnectSms()">Disconnect phone</button>
     </div>
-    <div id="syncMsg" style="font-size:11px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
+    <div id="syncMsg" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
   </div>
 
   <!-- Cloud backup (Google Drive) -->
@@ -717,11 +745,11 @@
     <h2><span>Cloud backup</span></h2>
     <div class="hint">Back up to your Google Drive so you can recover after a reinstall or a new phone.</div>
     <div id="driveStatus" style="font-size:13px;margin-bottom:4px;">Not connected</div>
-    <div id="driveLast" style="font-size:11px;color:var(--muted);margin-bottom:12px;">Last backup: never</div>
+    <div id="driveLast" style="font-size:12px;color:var(--muted);margin-bottom:12px;">Last backup: never</div>
     <button class="ghost" id="driveConnectBtn" onclick="driveConnect()">Connect Google Drive</button>
     <button class="ghost" onclick="driveBackupNow()">↑ Back up now</button>
     <button class="ghost" onclick="driveRestore()">↓ Load latest backup</button>
-    <div id="driveMsg" style="font-size:11px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
+    <div id="driveMsg" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
   </div>
 
   <div class="footer-actions no-print">
@@ -743,7 +771,7 @@
     <button id="tab-money" onclick="showPage('money')"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Money</button>
   </div></nav>
 
-  <div id="buildStamp" style="text-align:center;font-size:10px;color:var(--muted);opacity:0.6;margin-top:14px;letter-spacing:0.5px;"></div>
+  <div id="buildStamp" style="text-align:center;font-size:12px;color:var(--muted);opacity:0.6;margin-top:14px;letter-spacing:0.5px;"></div>
 
 <script>
 const DEFAULT_CURRENCIES = ["LKR","USD","BDT","EUR","INR"];
@@ -1057,26 +1085,15 @@ function drawRules(){
   const rc=document.getElementById('rulesCount'); if(rc) rc.textContent=rs.length?'('+rs.length+')':'';
   el.innerHTML = rs.length
     ? rs.slice().sort((a,b)=>a.kw.localeCompare(b.kw)).map(r=>`<div class="entry-row"><span class="nm">${esc(r.kw)} <span class="meta">→ ${esc(r.cat)}</span></span><span></span><span class="x" role="button" aria-label="Remove rule" onclick="removeRule(${jsq(r.id)})">✕</span></div>`).join('')
-    : `<div class="empty">None yet. Tap any expense to change its category and Funance remembers it.</div>`;
+    : `<div class="empty">None yet. Tap any expense, change its category, and Funance remembers it.</div>`;
 }
 /* Tap an expense name to re-categorise it. Every entry with the same name
    (in every month) moves too, and the choice becomes a rule for next time. */
-function openRecat(el, rid){
-  if(el.querySelector('select')) return;
-  const e=(viewMonth().expenses||[]).find(x=>x.id===rid); if(!e) return;
-  const sel=document.createElement('select'); sel.className='recat'; sel.setAttribute('aria-label','Change category');
-  state.categories.forEach(c=>sel.add(new Option(c,c))); sel.value=e.category;
-  sel.onclick=ev=>ev.stopPropagation();
-  sel.onchange=()=>recatExpense(rid, sel.value);
-  sel.onblur=()=>setTimeout(render,150);
-  el.appendChild(sel); sel.focus();
-}
-function recatExpense(rid, cat){
-  const e=(viewMonth().expenses||[]).find(x=>x.id===rid); if(!e||!cat) return;
+/* Change an entry's tag: every entry with the same name follows, and Funance remembers. */
+function retag(e, cat){
   const key=cleanName(e.name);
-  Object.values(state.months).forEach(mo=>(mo.expenses||[]).forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)) x.category=cat; }));
+  allExpenses().forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)) x.category=cat; });
   learnRule(e.name, cat, e.type);
-  render(); save();
 }
 
 /* ---- Shared statement parsing (copied verbatim into index.html) ---- */
@@ -1446,7 +1463,7 @@ function qlParse(sms){
     if(r && r.type==='void'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'Declined, reversed or refunded, so nothing to add. '+p.slice(0,120), done:true }); return; }
     if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90), smsId:sms?sms[n].id:null }); return; }
     if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140), smsId:sms?sms[n].id:null }); return; }
-    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null, smsId:sms?sms[n].id:null };
+    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null, smsId:sms?sms[n].id:null, at:sms?sms[n].at:null };
     if(r.type==='expense'){
       const rule=matchRule(r.merchant,true);
       row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
@@ -1459,6 +1476,7 @@ function qlParse(sms){
     if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k) || (row.fx && allExpenses().some(e=>!e.fx && sameFxCharge(row,e))) || (r.type==='expense' && !row.fx && sameUntimed(row,used))){ row.dup=true; row.on=false; } seen.add(k); }
     qlRows.push(row);
   });
+  qlAutoCancel();
   const good=qlRows.filter(r=>r.kind!=='bad').length, bad=qlRows.length-good, dups=qlRows.filter(r=>r.dup).length;
   qlMsg(!qlRows.length&&!otp ? 'Nothing to parse yet.'
     : [good+' parsed', dups?dups+' possible duplicate'+(dups>1?'s':'')+' (unticked)':'', bad?bad+" couldn't parse":'', otp?otp+' OTP ignored':''].filter(Boolean).join(' · '));
@@ -1473,14 +1491,27 @@ function qlCancelOptions(r){
   const money=a=>'LKR '+Number(a).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
   const pasted=qlRows.filter(x=>x.kind==='expense' && !x.dup && sameShop(x.merchant,r.merchant) && cardOk(x.card))
     .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
-    .map(x=>({ v:'b:'+x.i, label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
+    .map(x=>({ v:'b:'+x.i, t:x.time?Date.parse(x.date+'T'+x.time):NaN, label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
     if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
     const d=new Date(e.date); if(isNaN(d)) return;
-    logged.push({ v:'e:'+mk+':'+e.id, sort:qlDay(d)+' '+(e.time||'12:00'), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
+    logged.push({ v:'e:'+mk+':'+e.id, t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
   }));
   return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,40);
+}
+/* A cancellation names the shop but not the amount. If exactly one charge from that shop came in
+   the 6 hours before it, that's the one; with none or several, you pick. */
+const CANCEL_WINDOW=6*36e5;
+function qlAutoCancel(){
+  const when=(d,t)=>t?Date.parse(d+'T'+t):NaN, taken=new Set();
+  qlRows.filter(r=>r.kind==='cancel').forEach(r=>{
+    const prev=qlRows.slice(0,r.i).reverse().find(x=>x.time&&x.date);          // pasted texts carry no arrival time
+    const at=r.at?Date.parse(r.at):prev?when(prev.date,prev.time):NaN; if(isNaN(at)) return;
+    const near=t=>t<=at+6e4 && at-t<=CANCEL_WINDOW;
+    const hits=qlCancelOptions(r).filter(o=>!taken.has(o.v) && near(o.t) && !(o.v[0]==='b' && +o.v.slice(2)>r.i));
+    if(hits.length===1){ r.pick=hits[0].v; r.auto=true; taken.add(r.pick); }
+  });
 }
 function qlTick(i,v){ qlRows[i].on=v; qlRender(); }
 function qlSetCat(i,v){
@@ -1511,14 +1542,14 @@ function qlRender(){
       <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
       <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>Transfer: my own money, not income</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select></div>`;
     const opts=qlCancelOptions(r);
-    return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(r.name)}<span class="ql-badge bad">pick one</span></span><span></span>
-      <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · no amount in the SMS</div>
-      <select onchange="qlRows[${r.i}].pick=this.value;qlRender()" aria-label="Which entry was cancelled"><option value="">Which one was cancelled? Nothing is removed until you pick.</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
+    return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
+      <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · ${r.auto?'matched for you, change it if wrong':'no amount in the SMS'}</div>
+      <select onchange="qlRows[${r.i}].pick=this.value;qlRows[${r.i}].auto=false;qlRender()" aria-label="Which entry was cancelled"><option value="">Which one was cancelled? Nothing is removed until you pick.</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
   }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`;
 }
 function qlRemoveExisting(mk,rid){
   const mo=state.months[mk]; const e=mo&&(mo.expenses||[]).find(x=>x.id===rid); if(!e) return false;
-  if(e.acctId && e.acctDeduct){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount+e.acctDeduct).toFixed(2); }
+  undoAcct(e);
   mo.expenses=mo.expenses.filter(x=>x.id!==rid); return true;
 }
 function qlCommit(){
@@ -1534,18 +1565,16 @@ function qlCommit(){
     if(r.kind==='cancel' || skip.has(r.i)) return;
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
-    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, acctId:acct?acct.id:null, src:r.src, ...(r.fx?{fx:r.fx}:{}) };
-    const delta=acct?fromLkr(r.amount, acct.cur||'LKR'):0;
+    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}) };
+    applyAcct(base, acct?acct.id:null, r.kind==='expense'?'out':'in');
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
-      if(acct) acct.amount=+(acct.amount-delta).toFixed(2);
-      m.expenses.push({ ...base, category:r.cat, type:r.type, rough:false, acctDeduct:delta });
+      m.expenses.push({ ...base, category:r.cat, type:r.type, rough:false });
       if(r.picked && (r.cat!==r.suggested || r.cat==='Other')) learnRule(r.merchant, r.cat, r.type);
       ne++;
     } else {
-      if(acct) acct.amount=+(acct.amount+delta).toFixed(2);
-      if(r.flow==='income'){ m.income.push({ ...base, type:'Other', acctAdd:delta }); ni++; }
-      else { if(!m.transfers) m.transfers=[]; m.transfers.push({ ...base, acctAdd:delta }); nt++; }   // moves money into the account, not income
+      if(r.flow==='income'){ m.income.push({ ...base, type:'Other' }); ni++; }
+      else { if(!m.transfers) m.transfers=[]; m.transfers.push(base); nt++; }   // moves money into the account, not income
     }
   });
   qlRows=[]; document.getElementById('qlText').value='';
@@ -1576,7 +1605,7 @@ async function checkSms(){
 function reviewSms(){
   if(!smsRows.length) return;
   document.getElementById('qlText').value='';
-  qlParse(smsRows.map(x=>({ id:x.id, text:x.text, day:qlDay(new Date(x.received_at)) })));
+  qlParse(smsRows.map(x=>({ id:x.id, text:x.text, day:qlDay(new Date(x.received_at)), at:x.received_at })));
   document.getElementById('smsCard').hidden=true;
   const q=document.getElementById('qlCard'); q.open=true; if(q.scrollIntoView) q.scrollIntoView({block:'start'});
 }
@@ -1661,7 +1690,7 @@ function showPage(p){
     const t=document.getElementById('tab-'+x); if(t){ t.classList.toggle('on',x===p); t.setAttribute('aria-current',x===p?'page':'false'); }
   });
   const mn=document.getElementById('monthNav'); if(mn) mn.hidden=(p==='money');
-  const fab=document.getElementById('fab'); if(fab) fab.hidden=(p==='money');
+  const fab=document.getElementById('fab'); if(fab) fab.hidden=(p!=='home');   // Spending opens with the form on top
   try{ sessionStorage.setItem('funance_page',p); }catch(e){}
   if(location.hash!=='#'+p){ try{ history.replaceState(null,'','#'+p); }catch(e){} }
   if(window.scrollTo) try{ window.scrollTo(0,0); }catch(e){}
@@ -1771,6 +1800,35 @@ function setBudget(cat){
 /* ---- Pace: where this month is heading (current month only) ---- */
 const FIXED_CATS=['Rent','Savings','Phone','Subscriptions'];
 function isFixedExp(e){ return e.type==='Recurring'||e.type==='Subscription'||FIXED_CATS.includes(e.category); }
+/* ---- Until payday ----
+   What's in the account you spend from, minus recurring costs still due, spread over the days
+   left. Rounded on purpose: it's a guide, not a target to spend up to. */
+function paydayDay(){
+  if(state.payday>=1 && state.payday<=31) return state.payday;
+  const sal=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary')).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+  return sal ? new Date(sal.date).getDate() : 1;
+}
+function nextPayday(from=new Date()){
+  const day=paydayDay(), at=(y,m)=>new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate()));
+  const t=new Date(from.getFullYear(),from.getMonth(),from.getDate()), here=at(t.getFullYear(),t.getMonth());
+  return here>t ? here : at(t.getFullYear(),t.getMonth()+1);
+}
+function untilPayday(){
+  const a=state.liquids.find(x=>x.id===quickAcctId())||state.liquids[0]; if(!a) return null;
+  const t=new Date(), next=nextPayday(t), days=Math.round((next-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
+  const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=fixedToCome();
+  return { acct:a.name, days, next, cash, due, free:cash-due };
+}
+function setPayday(v){ const n=parseInt(v,10); if(n>=1&&n<=31){ state.payday=n; render(); save(); } else drawPayday(); }
+function drawPayday(){
+  const card=document.getElementById('paydayCard'); if(!card) return;
+  const p=viewIndex===0?untilPayday():null; card.hidden=!p; if(!p) return;
+  const cur=state.viewCur, step=toLkr(cur==='LKR'?500:5,cur), about=v=>fmt(Math.floor(v/step)*step,cur), left=p.days+(p.days===1?' day':' days');
+  document.getElementById('paydayWhen').textContent=p.next.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+left;
+  document.getElementById('paydayBig').textContent=p.free<0 ? 'Short by '+fmt(-p.free,cur) : p.days>7 ? 'About '+about(p.free/p.days*7)+' a week' : 'About '+about(p.free)+' for '+left;
+  document.getElementById('paydaySub').innerHTML='<b>'+fmt(p.cash,cur)+'</b> in '+esc(p.acct)+(p.due?', minus <b>'+fmt(p.due,cur)+'</b> of regular costs still due.':'. No regular costs still due.');
+  const d=document.getElementById('paydayDay'); if(document.activeElement!==d) d.value=paydayDay();
+}
 /* Recurring costs you paid last month and haven't (fully) paid yet this month. */
 function fixedToCome(){
   const now={}, last={}, add=(o,k)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{ const n=cleanName(canonName(e.name))||e.name; o[n]=(o[n]||0)+e.amount; });
@@ -1818,11 +1876,9 @@ function addExpense(){
   const name=nameRaw||(isRough?"Rough estimate":"Spend");
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
-  let acctDeduct=0;
-  if(acctId){ const a=state.liquids.find(x=>x.id===acctId);
-    if(a){ acctDeduct=fromLkr(lkr, a.cur||"LKR"); a.amount=+(a.amount-acctDeduct).toFixed(2); } }
   const mk=keyOf(d); ensureMonth(mk);
-  state.months[mk].expenses.push({ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString(), acctId:acctId||null, acctDeduct });
+  const e={ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString() };
+  applyAcct(e, acctId, 'out'); state.months[mk].expenses.push(e);
   if(nameRaw && catTouched && cat!==suggested) learnRule(nameRaw, cat, type);
   catTouched=false; suggested=null; const th=document.getElementById('tagHint'); if(th) th.textContent='';
   document.getElementById("expName").value=""; document.getElementById("expAmt").value="";
@@ -1842,12 +1898,10 @@ function addIncome(){
   const name=type==="Other"?(document.getElementById("incOther").value.trim()||"Other"):(type||"Income");
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
-  let acctAdd=0;
-  if(acctId){ const a=state.liquids.find(x=>x.id===acctId);
-    if(a){ acctAdd=fromLkr(lkr, a.cur||"LKR"); a.amount=+(a.amount+acctAdd).toFixed(2); } }
   const mk=keyOf(d); ensureMonth(mk);
   if(!state.months[mk].income) state.months[mk].income=[];
-  state.months[mk].income.push({ id:id(), name, amount:lkr, type, date:d.toISOString(), acctId:acctId||null, acctAdd });
+  const e={ id:id(), name, amount:lkr, type, date:d.toISOString() };
+  applyAcct(e, acctId, 'in'); state.months[mk].income.push(e);
   document.getElementById("incAmt").value="";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
@@ -1878,6 +1932,54 @@ function addGoal(){
 }
 function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=toLkr(parseFloat(val)||0,state.viewCur); render(); save(); } }
 
+/* Put back what an entry did to its account: spending returns, income leaves. If the account's
+   currency was changed since, convert first. */
+function undoAcct(e){
+  const a=state.liquids.find(x=>x.id===e.acctId); if(!a) return;
+  let v=(e.acctDeduct||0)-(e.acctAdd||0); if(!v) return;
+  const now=a.cur||'LKR', was=e.acctCur||now; if(was!==now) v=fromLkr(toLkr(v,was),now);
+  a.amount=+(a.amount+v).toFixed(2);
+}
+/* Apply an entry (amount in LKR) to an account and note what was done, so it can be undone. */
+function applyAcct(e, acctId, dir){
+  const a=state.liquids.find(x=>x.id===acctId), v=a?fromLkr(e.amount,a.cur||'LKR'):0;
+  e.acctId=a?a.id:null; e.acctCur=a?(a.cur||'LKR'):null; if(dir==='in') e.acctAdd=v; else e.acctDeduct=v;
+  if(a) a.amount=+(a.amount+(dir==='in'?v:-v)).toFixed(2);
+}
+
+/* ---- Edit an entry ---- */
+let editing=null;   // { field:'expenses'|'income', id }
+function findEntry(field,rid){ for(const mk of Object.keys(state.months)){ const e=(state.months[mk][field]||[]).find(x=>x.id===rid); if(e) return { mk, e }; } return null; }
+function openEdit(field,rid){ editing={ field, id:rid }; render(); const el=document.getElementById('edAmt'); if(el){ el.scrollIntoView({block:'center'}); el.focus(); } }
+function closeEdit(){ editing=null; render(); }
+function editBox(e, field){
+  const opt=(v,t,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(t)}</option>`;
+  const cats=state.categories.includes(e.category)?state.categories:[...state.categories,e.category];
+  return `<div class="edit-box" onkeydown="if(event.key==='Escape')closeEdit()">
+    <input class="wide" id="edName" value="${esc(e.name)}" aria-label="Name">
+    <input id="edAmt" type="number" inputmode="decimal" value="${+Number(e.amount).toFixed(2)}" aria-label="Amount in LKR" onkeydown="if(event.key==='Enter')saveEdit()">
+    <input id="edDate" type="date" value="${qlDay(new Date(e.date))}" aria-label="Date">
+    ${field==='expenses'?`<select id="edCat" aria-label="Category">${cats.map(c=>opt(c,c,c===e.category)).join('')}</select>`:''}
+    <select id="edAcct" aria-label="Account"${field==='income'?' class="wide"':''}>${opt('','No account',!e.acctId)}${state.liquids.map(a=>opt(a.id,a.name,a.id===e.acctId)).join('')}</select>
+    <div class="acts"><button onclick="saveEdit()">Save</button><button class="ghost" onclick="closeEdit()">Cancel</button></div></div>`;
+}
+function saveEdit(){
+  const f=editing&&findEntry(editing.field,editing.id); if(!f){ closeEdit(); return; }
+  const v=k=>document.getElementById(k).value, amt=parseFloat(v('edAmt')), field=editing.field, e=f.e;
+  if(!(amt>0)){ toast('Enter an amount first.'); document.getElementById('edAmt').focus(); return; }
+  const before=JSON.stringify(state), old=new Date(e.date), [y,m,d]=(v('edDate')||qlDay(old)).split('-').map(Number);
+  // the account only moves if the amount or the account changed: a hand-corrected balance stays put
+  if(amt!==+Number(e.amount).toFixed(2) || (v('edAcct')||null)!==(e.acctId||null)){
+    undoAcct(e); e.amount=amt; applyAcct(e, v('edAcct'), field==='income'?'in':'out'); }
+  const when=new Date(y,m-1,d,old.getHours(),old.getMinutes()), mk=keyOf(when);
+  e.date=when.toISOString();
+  if(mk!==f.mk){ state.months[f.mk][field]=state.months[f.mk][field].filter(x=>x!==e); const to=ensureMonth(mk); to[field].push(e); }
+  const cat=field==='expenses'?v('edCat'):null, name=v('edName').trim();
+  if(cat && cat!==e.category) retag(e, cat);   // same shop everywhere, and remembered
+  if(name) e.name=name;
+  editing=null; render(); save(); toast(mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.', before);
+}
+
 /* removal — month-scoped or continuous */
 /* A move takes money out of one account and puts it in another. The amount is typed in the
    "from" account's currency. Both sides are stored, so deleting it puts both back exactly. */
@@ -1896,7 +1998,7 @@ function addMove(){
 function removeMove(mk,rid){
   const m=state.months[mk], t=m&&(m.transfers||[]).find(x=>x.id===rid); if(!t) return;
   const before=JSON.stringify(state), add=(aid,v)=>{ const a=state.liquids.find(x=>x.id===aid); if(a&&v) a.amount=+(a.amount+v).toFixed(2); };
-  if(t.src==="move"){ add(t.fromId,t.out); add(t.toId,-t.in); } else add(t.acctId,-(t.acctAdd||0));
+  if(t.src==="move"){ add(t.fromId,t.out); add(t.toId,-t.in); } else undoAcct(t);
   m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); toast("Deleted.", before);
 }
 function drawMoves(){
@@ -1914,10 +2016,7 @@ function drawMoves(){
 
 function removeMonth(field,rid){ const m=Object.values(state.months).find(mo=>(mo[field]||[]).some(x=>x.id===rid)); if(!m) return;
   const before=JSON.stringify(state);
-  if(field==="expenses"){ const e=(m.expenses||[]).find(x=>x.id===rid);
-    if(e && e.acctId && e.acctDeduct){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount+e.acctDeduct).toFixed(2); } }
-  if(field==="income"){ const e=(m.income||[]).find(x=>x.id===rid);
-    if(e && e.acctId && e.acctAdd){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount-e.acctAdd).toFixed(2); } }
+  undoAcct(m[field].find(x=>x.id===rid));
   m[field]=m[field].filter(i=>i.id!==rid); render(); save(); toast("Deleted.", before); }
 function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[key].filter(i=>i.id!==rid); render(); save(); toast("Deleted.", before); }
 
@@ -2025,7 +2124,7 @@ function render(){
   drawRules();
 
   // continuous
-  drawAccounts(); drawMoves(); drawGoals(); drawSort();
+  drawAccounts(); drawMoves(); drawGoals(); drawSort(); drawPayday();
   document.getElementById("liquidsSum").textContent=fmt(sumLkr(state.liquids),cur);
 
   // HERO: total cash now — filtered by acctExclude
@@ -2127,7 +2226,8 @@ function drawIncome(m){
     const acct=e.acctId?((state.liquids.find(a=>a.id===e.acctId)||{}).name||""):"";
     const bits=[]; bits.push(day); if(acct) bits.push("→ "+esc(acct));
     const meta=`<span class="meta">${bits.join(" · ")}</span>`;
-    return `<div class="entry-row"><span class="nm">${esc(e.name)} ${meta}</span>
+    if(editing && editing.id===e.id) return editBox(e,'income');
+    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${esc(e.name)} ${meta}</span>
       <span class="amt in">+${fmt(e.amount,cur)}</span>
       <span class="x" onclick="removeMonth('income',${jsq(e.id)})">✕</span></div>`;
   }).join("");
@@ -2155,14 +2255,15 @@ function drawExpenses(m){
     const rows=items.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(e=>{
       const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
       const label=e.rough?`<span class="rough">~</span> ${esc(e.name)||'rough estimate'}`:esc(e.name);
-      return `<div class="cat-item"><span class="nm-tap" title="Tap to change category" onclick="openRecat(this,${jsq(e.id)})">${label} <span style="color:var(--muted);font-size:10px">${day}</span></span>
+      if(editing && editing.id===e.id) return editBox(e,'expenses');
+      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span></span>
         <span class="ci-amt">${fmt(e.amount,cur)}<span class="x" onclick="removeMonth('expenses',${jsq(e.id)})">✕</span></span></div>`;
     }).join("");
     return `<div class="cat-block">
       <div class="cat-head" onclick="toggleCat(${jsq(cid)})"><div class="left">
         <span class="dot" style="background:${color}"></span>
         <span class="cname">${esc(cat)}</span>
-        <span style="font-size:10px;color:var(--muted)">${count} item${count>1?'s':''}</span>
+        <span style="font-size:12px;color:var(--muted)">${count} item${count>1?'s':''}</span>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
         <span class="ctot">−${fmt(tot,cur)}</span>
@@ -2302,11 +2403,11 @@ function drawHeroCur(){
     byCur[c].accts.push(a);
   }
   const entries=Object.entries(byCur).sort((a,b)=>toLkr(b[1].total,b[0])-toLkr(a[1].total,a[0]));
-  if(!entries.length){ el.innerHTML='<div style="color:rgba(255,255,255,0.5);font-size:12px;padding-top:8px">No accounts yet — add one below.</div>'; return; }
+  if(!entries.length){ el.innerHTML='<div style="color:#fff;font-size:12px;padding-top:8px">No accounts yet — add one below.</div>'; return; }
   el.innerHTML=entries.map(([c,{total,accts}])=>{
     const p=c==='LKR'?0:2;
     return `<div class="hb-cur-row">
-      <div><div class="hb-cur-code">${esc(c)}<span class="hb-cur-accts" style="margin-left:6px;font-size:9px">${accts.length} acct${accts.length>1?"s":""}</span></div></div>
+      <div><div class="hb-cur-code">${esc(c)}<span class="hb-cur-accts" style="margin-left:6px;font-size:12px">${accts.length} acct${accts.length>1?"s":""}</span></div></div>
       <div class="hb-cur-amt">${total.toLocaleString(undefined,{maximumFractionDigits:p})}</div>
     </div>`;
   }).join('');
@@ -2351,7 +2452,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226124314';
+const BUILD = 'funance-20261226125133';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
