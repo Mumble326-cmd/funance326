@@ -15,7 +15,7 @@
      Loading it eagerly lets Google auto-trigger FedCM/One Tap popups on startup. -->
 <!-- Supabase JS — email/password login + cloud sync. Loaded async; the app works
      fully without it (signed out / offline), all sync code guards on sbInit(). -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async onload="window.sbInit&&sbInit()"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" async onload="window.sbInit&&sbInit()"></script>
 <title>Funance</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
@@ -2025,7 +2025,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226120152';
+const BUILD = 'funance-20261226120328';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
