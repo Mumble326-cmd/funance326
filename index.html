@@ -192,7 +192,8 @@
   .entry-row .meta { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
   .entry-row .amt { font-variant-numeric:tabular-nums; }
   .entry-row .amt.in { color:var(--accent); } .entry-row .amt.out { color:var(--bad); }
-  .x { cursor:pointer; color:var(--muted); padding:2px 4px; font-size:13px; line-height:1; transition:color .15s; }
+  .x { cursor:pointer; color:var(--muted); padding:2px 4px; font-size:13px; line-height:1; transition:color .15s; position:relative; }
+  .x::after { content:''; position:absolute; inset:-5px -12px; }   /* bigger tap area, same look */
   .x:hover { color:var(--bad); }
   .empty { color:var(--muted); font-size:12px; padding:8px 2px; opacity:0.6; }
 
@@ -379,6 +380,10 @@
     border:none; background:var(--accent); color:#06281a; font-size:28px; line-height:1; cursor:pointer;
     box-shadow:0 6px 20px rgba(47,208,127,0.35); display:flex; align-items:center; justify-content:center; }
   .fab[hidden] { display:none; }
+  .toast { position:fixed; left:16px; right:88px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:60; display:flex; align-items:center;
+    justify-content:space-between; gap:12px; padding:10px 14px; border-radius:12px; background:var(--panel-2); border:1px solid var(--line); color:var(--ink); font-size:13px; }
+  .toast[hidden] { display:none; }
+  .toast button { width:auto; padding:8px 14px; font-size:13px; }
   .page-title { font-family:var(--display); font-size:20px; font-weight:600; margin:4px 2px 12px; }
   /* Month insights */
   .ins h3 { font-family:var(--mono); font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); margin:14px 0 6px; font-weight:500; }
@@ -401,10 +406,11 @@
   .fx-pill { font-size:10px; padding:2px 8px; border-radius:20px; white-space:nowrap; }
   .fx-pill.paid { background:rgba(47,208,127,0.14); color:var(--accent); }
   .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
+  body.privacy-on .ins-split-txt, body.privacy-on .bud-txt, body.privacy-on .ql-card .a, body.privacy-on .bar-svg text,
   body.privacy-on .fx-row .amt, body.privacy-on .fx-sum b, body.privacy-on .ins b { filter:blur(6px); }
 
   @media print {
-    .tabbar, .fab { display:none !important; }
+    .tabbar, .fab, .toast { display:none !important; }
     .page[hidden] { display:block !important; }
     body { background:#fff; color:#111; max-width:none; padding:0; }
     .no-print, .add-form, .entry-form, .mode-toggle, .footer-actions, .rates, .cur-pick, .x, .savestate, .chart-tabs, .sub-toggle, .monthnav button { display:none !important; }
@@ -684,6 +690,7 @@
   </section>
 
   <button class="fab" id="fab" onclick="quickAdd()" aria-label="Add expense">+</button>
+  <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" onclick="undoDelete()">Undo</button></div>
   <nav class="tabbar" aria-label="Sections"><div class="tabs">
     <button id="tab-home" onclick="showPage('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
     <button id="tab-spend" onclick="showPage('spend')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Spending</button>
@@ -756,8 +763,22 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function jsq(s){ return esc(JSON.stringify(String(s))); }
 function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }
 
+/* Toast + undo. A delete keeps a copy of the state from just before it. Any later save
+   (or a cloud pull) drops that copy, so Undo can never wipe out newer changes. */
+let toastTimer=null, undoCopy=null;
+function hideToast(){ undoCopy=null; clearTimeout(toastTimer); const t=document.getElementById("toast"); if(t) t.hidden=true; }
+function toast(msg, before){
+  hideToast(); undoCopy=before||null;
+  document.getElementById("toastMsg").textContent=msg;
+  document.getElementById("toastUndo").hidden=!before;
+  document.getElementById("toast").hidden=false;
+  toastTimer=setTimeout(hideToast, before?7000:3500);
+}
+function undoDelete(){ if(!undoCopy) return; state=JSON.parse(undoCopy); render(); save(); }
+
 let saveTimer=null;
 function save(){
+  hideToast();
   try{ localStorage.setItem("ledger_v7", JSON.stringify(state));
     queuePush(); // no-op unless signed in
     const el=document.getElementById("saveState"); el.textContent="saved"; el.classList.add("flash");
@@ -1167,8 +1188,10 @@ function qlSplit(text){
     // or the rest of an OTP). Otherwise it starts a new one, so junk never swallows a good line.
     const joins=l=>{
       if(QL_START.test(l)) return false;
+      const prev=qlParseOne(cur);
       const alone=qlParseOne(l), both=qlParseOne(cur+' '+l);
-      return qlParseOne(cur) ? (!alone && !!both) : !(alone && !both);
+      // Two typed lines are always two entries ("lunch 850 food" + "1500 dinner"), never one.
+      return prev ? (!alone && !!both && !(prev.typed && both.typed)) : !(alone && !both);
     };
     lines.forEach(l=>{
       if(!cur) cur=l;
@@ -1479,7 +1502,7 @@ function addExpense(){
   const type=document.getElementById("expType").value;
   const acctId=document.getElementById("expAcct").value;
   const dStr=document.getElementById("expDate").value || todayISO();
-  if(isNaN(amt)) return;
+  if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
   state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
   const name=nameRaw||(isRough?"Rough estimate":"Spend");
@@ -1495,6 +1518,7 @@ function addExpense(){
   document.getElementById("expName").value=""; document.getElementById("expAmt").value="";
   document.getElementById("expOtherCat").value=""; document.getElementById("expOtherCat").style.display="none";
   render(); save();
+  if(mk!==viewKey()) toast("Saved to "+labelOf(mk)+".");
 }
 
 function addIncome(){
@@ -1503,7 +1527,7 @@ function addIncome(){
   const type=document.getElementById("incType").value;
   const acctId=document.getElementById("incAcct").value;
   const dStr=document.getElementById("incDate").value || todayISO();
-  if(isNaN(amt)) return;
+  if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
   const name=type==="Other"?(document.getElementById("incOther").value.trim()||"Other"):(type||"Income");
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
@@ -1516,6 +1540,7 @@ function addIncome(){
   document.getElementById("incAmt").value="";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
+  if(mk!==viewKey()) toast("Saved to "+labelOf(mk)+".");
 }
 
 /* Mutations — continuous */
@@ -1543,13 +1568,13 @@ function addGoal(){
 function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=toLkr(parseFloat(val)||0,state.viewCur); render(); save(); } }
 
 /* removal — month-scoped or continuous */
-function removeMonth(field,rid){ const m=viewMonth();
+function removeMonth(field,rid){ const m=viewMonth(), before=JSON.stringify(state);
   if(field==="expenses"){ const e=(m.expenses||[]).find(x=>x.id===rid);
     if(e && e.acctId && e.acctDeduct){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount+e.acctDeduct).toFixed(2); } }
   if(field==="income"){ const e=(m.income||[]).find(x=>x.id===rid);
     if(e && e.acctId && e.acctAdd){ const a=state.liquids.find(x=>x.id===e.acctId); if(a) a.amount=+(a.amount-e.acctAdd).toFixed(2); } }
-  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); }
-function remove(key,rid){ state[key]=state[key].filter(i=>i.id!==rid); render(); save(); }
+  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); toast("Deleted.", before); }
+function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[key].filter(i=>i.id!==rid); render(); save(); toast("Deleted.", before); }
 
 function addCat(){ const name=document.getElementById("catName").value.trim();
   if(!name||state.categories.includes(name)) return; state.categories.push(name);
@@ -1575,7 +1600,7 @@ function removeCurrency(code){
   render(); save();
 }
 function toggleRates(){ document.getElementById("ratesBox").classList.toggle("open"); }
-function resetAll(){ if(!confirm("Wipe everything to empty?")) return; state=seed(); ensureMonth(thisKey()); viewIndex=0; render(); save(); }
+function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); ensureMonth(thisKey()); viewIndex=0; render(); save(); }
 
 function downloadJSON(){ const a=document.createElement("a");
   a.href="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(state,null,2));
@@ -1962,7 +1987,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261201172315';
+const BUILD = 'funance-20261226113547';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2297,6 +2322,7 @@ function queuePush(){
 
 /* Replace local data with the cloud copy, keeping this device's own settings. */
 function applyCloud(row){
+  hideToast();
   clearTimeout(pushTimer);
   pulling = true;
   const keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
