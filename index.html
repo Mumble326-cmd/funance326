@@ -70,9 +70,6 @@
   .hero .big.negative { color:#ffe2dc; }
   .hero .breakdown { font-size:12px; color:#fff; position:relative; z-index:1; }
   .hero .breakdown b { color:#fff; font-weight:600; }
-  .hero .hero-baseline { font-size:12px; color:#fff; margin-top:4px; position:relative; z-index:1; display:flex; align-items:center; gap:5px; }
-  .hero .hero-baseline input { background:rgba(255,255,255,0.13); border:1px solid rgba(255,255,255,0.22); color:#fff; border-radius:8px; padding:3px 8px; font-family:var(--mono); font-size:12px; width:90px; }
-  .hero .hero-baseline input:focus { outline:none; background:rgba(255,255,255,0.2); border-color:rgba(255,255,255,0.45); }
 
   /* Hero swipe / track */
   .hero-track { display:flex; transition:transform 0.35s cubic-bezier(.4,0,.2,1); }
@@ -87,7 +84,7 @@
   .mascot-row { display:flex; align-items:flex-end; justify-content:space-between; margin-top:8px; position:relative; z-index:2; }
   .mascot-side { display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
   .mascot-wrap { pointer-events:none; animation:m-float 3s ease-in-out infinite; }
-  .mascot-wrap img { width:100px; image-rendering:pixelated; display:block; }
+  .mascot-wrap img { width:112px; image-rendering:pixelated; display:block; }
   .mood-msg { font-size:12px; color:#fff; line-height:1.4; text-align:right; max-width:100px; }
   .last-upd { font-size:11px; color:#fff; }
   @keyframes m-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
@@ -256,6 +253,7 @@
   .sort-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
   .sort-row .nm { overflow-wrap:anywhere; } .sort-row .meta { display:block; font-size:12px; color:var(--muted); } .sort-row select { padding:8px; font-size:12px; }
   body.privacy-on .sort-row .meta { filter:blur(6px); }
+  .ql-card .likely { grid-column:2/-1; padding:10px; font-size:13px; }
   .ql-card select.unsure { border-color:var(--gold); color:var(--gold); }
   .ql-card .why { margin-top:4px; opacity:.8; }
   .ql-badge { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; padding:2px 6px;
@@ -441,7 +439,6 @@
     .line.l-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
     #page-money .add-form:has(select) { grid-template-columns:minmax(0,1fr) 108px; } #page-money .add-form:has(select) > :first-child, #page-money .add-form:has(select) > button { grid-column:1/-1; }
     .line.l-3 { grid-template-columns:minmax(0,1fr) 108px; } .line.l-3 > :first-child { grid-column:1/-1; }
-    .hero-baseline input, .hero .cur-pick, .hero-baseline select { font-size:16px !important; }
   }
   @media (max-width:359px){ .edit-box, .line.l-2 { grid-template-columns:minmax(0,1fr) !important; } }
   .exp-search { margin-top:12px; }
@@ -450,6 +447,26 @@
   .edit-box { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px 0; border-bottom:1px solid var(--line-soft); }
   .edit-box > .wide, .edit-box > .acts { grid-column:1/-1; } .edit-box .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .cat-item .nm-tap, .entry-row .nm-tap { cursor:pointer; }
+  .ed-lab { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px; color:var(--muted); margin-bottom:-4px; }
+  .cat-item { padding:0; } .cat-item .nm-tap { flex:1; padding:12px 0; color:var(--ink); }
+  .acct-row { grid-template-columns:minmax(0,1fr) 92px 28px; } .acct-row .acct-name { grid-column:1/-1; }
+  .set-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:8px 0; font-size:13px; } .set-row .pair { display:grid; gap:6px; }
+  #balBtn { width:auto; padding:6px 12px; font-size:12px; background:rgba(0,0,0,.22); color:#fff; border-radius:20px; }
+  .bal-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
+  .bal-row .meta { display:block; font-size:12px; color:var(--muted); } .bal-row .amts { text-align:right; font-variant-numeric:tabular-nums; } .bal-row .gap { color:var(--gold); font-size:12px; } .bal-row button { width:auto; padding:8px 12px; font-size:12px; }
+  body.privacy-on .bal-row .amts, body.privacy-on .bal-row .gap { filter:blur(6px); }
+  .hero .breakdown .start { width:auto; padding:10px 16px; background:#fff; color:#0a5e34; }
+  .toast { top:calc(12px + env(safe-area-inset-top)); bottom:auto; right:16px; box-shadow:0 8px 24px rgba(0,0,0,.45); }   /* above the keyboard */
+  input::placeholder, textarea::placeholder { color:var(--muted); opacity:1; }
+  .hero .acct-chip, .hero .cur-pick, .hero-dot:not(.active) { background:rgba(0,0,0,.22) !important; }
+  .hero .delta { color:#fff !important; opacity:1; }
+  .ql-card.off { opacity:1; border-style:dashed; } .ql-card.off .m, .ql-card.off .a { color:var(--muted); } .ql-card .why { opacity:1; }
+  .bar-svg text { font-size:20px; }
+  .rates.open { grid-template-columns:minmax(0,1fr); }
+  .monthnav { gap:8px; } .monthnav .mlabel { min-width:0; } .monthnav button { flex-shrink:0; }
+  .undertop { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  @media (max-width:379px){ .undertop { grid-template-columns:repeat(2,minmax(0,1fr)); } .undertop .mini:last-child { grid-column:1/-1; } .ql-card .a { grid-column:2/-1; text-align:left; } }
+  body.privacy-on .ins li, body.privacy-on #chartView svg text, body.privacy-on .edit-box input[type=number] { filter:blur(6px); }
   /* Until payday */
   .payday .big-line { font-family:var(--display); font-size:22px; font-weight:600; line-height:1.25; }
   .payday .sub { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
@@ -466,9 +483,9 @@
 
   <!-- Month navigator -->
   <div class="monthnav" id="monthNav">
-    <button onclick="stepMonth(-1)">‹</button>
+    <button onclick="stepMonth(-1)" aria-label="Previous month">‹</button>
     <div class="mlabel"><span id="mLabel">—</span><span class="tag" id="mTag"></span></div>
-    <button id="nextBtn" onclick="stepMonth(1)">›</button>
+    <button id="nextBtn" onclick="stepMonth(1)" aria-label="Next month">›</button>
   </div>
 
   <section class="page" id="page-home">
@@ -501,17 +518,17 @@
       <div class="hero-panel">
         <div class="label"><span>Total cash now</span>
           <div style="display:flex;align-items:center;gap:8px">
+            <button id="balBtn" onclick="goBalance()">Update</button>
             <button id="privacyBtn" onclick="togglePrivacy()" aria-label="Toggle privacy blur"></button>
-            <select class="cur-pick" id="viewCur" onchange="setCur(this.value)"></select>
+            <select class="cur-pick" id="viewCur" aria-label="Show amounts in" onchange="setCur(this.value)"></select>
           </div></div>
         <div class="big" id="leftBig">—</div>
         <div class="breakdown" id="leftBreak"></div>
-        <div class="hero-baseline"><span>income goal</span><input type="number" id="baselineInput" placeholder="optional" onchange="setBaseline(this.value)"><select id="baselineCurPick" class="cur-pick" onchange="setBaselineCur(this.value)"></select></div>
         <div class="mascot-row">
           <div class="last-upd" id="lastUpd"></div>
           <div class="mascot-side">
             <div class="mood-msg" id="moodMsg"></div>
-            <div class="mascot-wrap"><img id="mascotImg" src="digi-funance-clean.png" alt="" aria-hidden="true"></div>
+            <div class="mascot-wrap"><img id="mascotImg" src="cat_02_content.png" alt="" aria-hidden="true"></div>
           </div>
         </div>
       </div>
@@ -541,12 +558,11 @@
     <h2><span>Until payday</span><span class="card-sum" id="paydayWhen"></span></h2>
     <div class="big-line" id="paydayBig"></div>
     <div class="sub" id="paydaySub"></div>
-    <label class="set">Payday is on day <input type="number" id="paydayDay" min="1" max="31" inputmode="numeric" onchange="setPayday(this.value)"> of the month</label>
   </div>
 
   <!-- Under-top: income + spent this month + goals -->
   <div class="undertop">
-    <div class="mini"><div class="l">Income this month</div><div class="v" style="color:var(--accent)" id="incomeMini">—</div><div class="s" id="incomeMiniSub">vs 217k baseline</div></div>
+    <div class="mini"><div class="l">Income this month</div><div class="v" style="color:var(--accent)" id="incomeMini">—</div><div class="s" id="incomeMiniSub">this month</div></div>
     <div class="mini"><div class="l">Spent this month</div><div class="v cash" id="cashMini">—</div><div class="s" id="cashMiniSub">across all categories</div></div>
     <div class="mini"><div class="l">Goals</div><div class="v goal" id="goalMini">—</div><div class="s" id="goalMiniSub">saved toward targets</div></div>
   </div>
@@ -582,16 +598,16 @@
       <div class="line l-3">
         <input type="text" id="expName" autocomplete="off" placeholder="What (Dinner)" oninput="autoTag()" aria-label="What">
         <input type="number" id="expAmt" placeholder="Amount" inputmode="decimal" enterkeyhint="done" aria-label="Amount" onkeydown="if(event.key==='Enter')addExpense()">
-        <select id="expCur"></select>
+        <select id="expCur" aria-label="Currency"></select>
       </div>
       <div class="line l-2">
         <select id="expCat" onchange="catTouched=true;toggleOtherExp(this.value)" aria-label="Category"></select>
-        <select id="expType"></select>
+        <select id="expType" aria-label="Type"></select>
       </div>
       <div class="tag-hint" id="tagHint"></div>
       <input type="text" id="expOtherCat" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
       <div class="line l-2">
-        <input type="date" id="expDate">
+        <input type="date" id="expDate" aria-label="Date">
         <select id="expAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
       </div>
       <button class="full" onclick="addExpense()">Add</button>
@@ -616,16 +632,16 @@
     <div id="incomeList"></div>
     <div class="entry-form">
       <div class="line l-2">
-        <input type="number" id="incAmt" placeholder="Amount">
-        <select id="incCur"></select>
+        <input type="number" id="incAmt" aria-label="Amount received" inputmode="decimal" placeholder="Amount">
+        <select id="incCur" aria-label="Currency"></select>
       </div>
       <div class="line l-2">
-        <select id="incType" onchange="toggleOtherInc(this.value)"></select>
-        <input type="date" id="incDate">
+        <select id="incType" aria-label="Income type" onchange="toggleOtherInc(this.value)"></select>
+        <input type="date" id="incDate" aria-label="Date received">
       </div>
       <input type="text" id="incOther" class="other-reveal" placeholder="Describe income (e.g. Sold camera gear)">
       <div class="line" style="grid-template-columns:1fr">
-        <select id="incAcct"></select>
+        <select id="incAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
       </div>
       <button class="full" onclick="addIncome()">Add</button>
     </div>
@@ -653,14 +669,28 @@
   <!-- Accounts (continuous) -->
   <div class="card">
     <h2><span>Accounts <span class="scope-tag">all months</span></span><span class="card-sum" id="liquidsSum"></span></h2>
-    <div class="hint">Your live balances — change the number any time.</div>
+    <div class="hint">Tap a number to match your bank. Funance keeps a note of the change.</div>
     <div id="liquidsList"></div>
     <div class="add-form">
       <input type="text" id="liqName" placeholder="New account (Amex, Cash)">
-      <input type="number" id="liqAmt" placeholder="Amount">
-      <select id="liqCur"></select>
+      <input type="number" id="liqAmt" aria-label="Starting balance" inputmode="decimal" placeholder="Amount">
+      <select id="liqCur" aria-label="Currency"></select>
       <button onclick="addAccount()">Add account</button>
     </div>
+  </div>
+
+  <!-- Balance changes: what the bank said against what Funance expected -->
+  <div class="card" id="balCard" hidden>
+    <h2><span>Balance changes</span></h2>
+    <div class="hint">Each time you correct a balance. The gap is money that moved without being logged.</div>
+    <div id="balList"></div>
+  </div>
+
+  <!-- Payday and income goal -->
+  <div class="card">
+    <h2><span>Payday and income</span></h2>
+    <label class="set-row"><span>Payday, day of the month</span><input type="number" id="paydayDay" min="1" max="31" inputmode="numeric" onchange="setPayday(this.value)"></label>
+    <div class="set-row"><span>Monthly income goal</span><span class="pair"><input type="number" id="baselineInput" placeholder="optional" inputmode="decimal" aria-label="Monthly income goal" onchange="setBaseline(this.value)"><select id="baselineCurPick" aria-label="Income goal currency" onchange="setBaselineCur(this.value)"></select></span></div>
   </div>
 
   <!-- Move money between your own accounts: not spending, not income -->
@@ -681,9 +711,9 @@
     <div class="hint">Progress toward each goal.</div>
     <div id="goalList"></div>
     <div class="add-form">
-      <input type="text" id="goalName" placeholder="Goal (Bangladesh trip)">
-      <input type="number" id="goalAmt" placeholder="Target">
-      <select id="goalCur"></select>
+      <input type="text" id="goalName" placeholder="Goal (Holiday)">
+      <input type="number" id="goalAmt" aria-label="Target amount" inputmode="decimal" placeholder="Target">
+      <select id="goalCur" aria-label="Currency"></select>
       <button onclick="addGoal()">Create goal</button>
     </div>
   </div>
@@ -788,6 +818,7 @@ let chartMode='trend', trendMode='spend', spendMode='item';
 let state=null;
 let viewIndex=0; // 0 = current month, -1 = last month, etc. relative to today
 
+const dict=()=>Object.create(null);   // a plain lookup with no built-in keys, so a shop called "constructor" is just a shop
 let idCount=0;
 function id(){ return Date.now().toString(36)+(idCount++%1296).toString(36).padStart(2,'0')+Math.random().toString(36).slice(2,8); }
 // month key helpers — a month is "YYYY-MM"
@@ -955,7 +986,6 @@ const EAT='Eating out';   // filed under Food unless you keep a separate Eating 
 const KEYWORDS = [
   ['Groceries','One-off',/\b(super ?market\w*|mini ?mart|grocer\w*)\b/],
   ['Transport','One-off',/\b(bus|train|railway\w*|tuk|taxi|cab|fuel|petrol|filling st\w*|service station|parking|car park|expressway|toll)\b/],
-  ['Phone','Recurring',/\bpixel payment\b/],
   ['Rent','Recurring',/\brent\b/],
   ['Savings','Recurring',/\b(seetu|savings)\b/],
   ['Bills','Recurring',/\b(ceb|leco|water b\w*|nwsdb|electricity|insurance|mintpay|koko)\b/],
@@ -972,21 +1002,26 @@ let catTouched=false, suggested=null;
 const CANON=[
   [/spotify/i,'Spotify'],[/anthropic|claude\.ai/i,'Claude Pro'],[/apple\.com|icloud/i,'iCloud+ (Apple)'],
   [/google ?one|^google g1/i,'Google One'],[/telegram/i,'Telegram Premium'],[/netflix/i,'Netflix'],
-  [/youtube/i,'YouTube Premium'],[/pixel payment/i,'Pixel payment (dad)'],[/seetu/i,'Seed savings (HNB)'],
-  [/^uber eats/i,'Uber Eats'],[/^uber\b/i,'Uber'],[/^pickme food/i,'PickMe Food'],[/^pickme/i,'PickMe Ride'],
+  [/youtube/i,'YouTube Premium'],
+  [/^uber\W*eats/i,'Uber Eats'],[/^uber\b/i,'Uber'],[/^pickme\W*food/i,'PickMe Food'],[/^pickme/i,'PickMe Ride'],
   [/^mobitel/i,'Mobitel reload'],[/^dialog/i,'Dialog'],[/^lmt/i,'LMT bus'],[/^bitwarden/i,'Bitwarden'],
 ];
-function canonName(n){ const hit=CANON.find(([rx])=>rx.test(String(n||'').trim())); return hit?hit[1]:n; }
+/* state.aliases: your own renames, [{ has:'words in the bank name', name:'What you call it' }].
+   They are private, so they live in the ledger and never in this file. */
+function canonName(n){
+  const t=String(n||'').trim(), hit=CANON.find(([rx])=>rx.test(t)); if(hit) return hit[1];
+  const low=t.toLowerCase(), own=((state&&state.aliases)||[]).find(a=>a&&a.has&&low.includes(a.has)); return own?own.name:n;
+}
 function cleanName(s){ return String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\b(purchase|pos|online|trf|ref|pvt|ltd)\b/g,' ').replace(/\s+/g,' ').trim(); }
 /* Your own past entries, as votes: { exact:{name:{tag:n}}, brand:{word:{tag:n}} }.
    Rebuilt after every save. "Other" is no vote, and trip spending is about the trip, not the shop. */
 let histCache=null;
-const NOT_BRAND=new Set('the new old sri lanka ceylon colombo dehiwala hotel cafe coffee restaurant food shop store stores super market bank city royal grand little blue green golden china hong kong dept ministry registrar office transfer withdrawal balance debit card statement charges spend rough estimate unexplained dinner lunch breakfast from with payment online holdings international global'.split(' '));
+const NOT_BRAND=new Set('the new old sri lanka ceylon colombo dehiwala hotel cafe coffee restaurant food shop store stores super market bank city royal grand little blue green golden china hong kong dept ministry registrar office transfer withdrawal balance debit card statement charges spend rough estimate unexplained dinner lunch breakfast from with payment online holdings international global kandy galle mount lavinia nugegoda negombo matara jaffna kurunegala maharagama bambalapitiya wellawatte wellawatta kollupitiya borella rajagiriya battaramulla kotte moratuwa panadura ratmalana kiribathgoda kadawatha gampaha wattala havelock union place'.split(' '));
 function brandWord(k){ return k.split(' ').slice(0,3).find(w=>w.length>=4 && !NOT_BRAND.has(w))||null; }
 function tagHistory(){
   if(histCache) return histCache;
-  const exact={}, brand={}, types={};
-  const vote=(o,k,c)=>{ if(!k) return; (o[k]=o[k]||{})[c]=(o[k][c]||0)+1; };
+  const exact=dict(), brand=dict(), types=dict();
+  const vote=(o,k,c)=>{ if(!k) return; (o[k]=o[k]||dict())[c]=(o[k][c]||0)+1; };
   Object.values(state.months||{}).forEach(mo=>(mo.expenses||[]).forEach(e=>{
     if(!e.name || !e.category || e.category==='Other' || e.category==='Travel') return;
     const k=cleanName(canonName(e.name));
@@ -1031,15 +1066,20 @@ function matchRule(name, anyCat){
   }
   return null;
 }
+function setCat(c){
+  const el=document.getElementById('expCat');
+  if(![...el.options].some(o=>o.value===c)) el.add(new Option(c+' (new)',c));
+  el.value=c; toggleOtherExp(c);
+}
 function autoTag(){
-  const hint=document.getElementById('tagHint');
+  const hint=document.getElementById('tagHint'), name=document.getElementById('expName').value.trim();
   if(catTouched) return;
-  const r=matchRule(document.getElementById('expName').value);
-  if(!r){ suggested=null; if(hint) hint.textContent=''; return; }
-  document.getElementById('expCat').value=r.cat; toggleOtherExp(r.cat);
-  if(r.type && EXPENSE_TYPES.includes(r.type)) document.getElementById('expType').value=r.type;
-  suggested=r.cat;
-  if(hint) hint.textContent='Auto-tagged: '+r.cat+' ('+r.why+')';
+  const r=name?matchRule(name,true):null;
+  suggested=r?r.cat:null;
+  setCat(r?r.cat:name.length>2?'Other':state.categories[0]);
+  document.getElementById('expOtherCat').style.display='none';
+  document.getElementById('expType').value=r&&EXPENSE_TYPES.includes(r.type)?r.type:'One-off';
+  hint.textContent=r?'Tagged '+r.cat+': '+r.why:name.length>2?'Not sure what this is. Pick a tag and Funance remembers.':'';
 }
 function learnRule(name,cat,type){
   const kw=cleanName(name); if(kw.length<2) return;
@@ -1050,7 +1090,7 @@ function removeRule(rid){ state.rules=(state.rules||[]).filter(r=>r.id!==rid); r
 /* Shops to sort: everything filed under Other that you haven't answered for yet. One answer
    fixes all its past entries and is remembered. "Keep as Other" counts as an answer. */
 function shopsToSort(){
-  const g={};
+  const g=dict();
   Object.values(state.months||{}).forEach(mo=>(mo.expenses||[]).forEach(e=>{
     if(e.category!=='Other') return;
     const k=cleanName(canonName(e.name)); if(k.length<2 || /^(spend|rough estimate|unexplained)/.test(k)) return;
@@ -1091,9 +1131,9 @@ function drawRules(){
    (in every month) moves too, and the choice becomes a rule for next time. */
 /* Change an entry's tag: every entry with the same name follows, and Funance remembers. */
 function retag(e, cat){
-  const key=cleanName(e.name);
-  allExpenses().forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)) x.category=cat; });
-  learnRule(e.name, cat, e.type);
+  const key=/^(spend|rough estimate|unexplained)/.test(cleanName(e.name))?'':cleanName(e.name); let n=0;   // unnamed entries aren't one shop
+  allExpenses().forEach(x=>{ if(x===e || (key && cleanName(x.name)===key)){ x.category=cat; n++; } });
+  if(key) learnRule(e.name, cat, e.type); return n;
 }
 
 /* ---- Shared statement parsing (copied verbatim into index.html) ---- */
@@ -1197,7 +1237,7 @@ async function checkInbox(){
   const card=document.getElementById('inboxCard');
   if(!sb||!sbUser){ if(card) card.hidden=true; return; }
   const { data, error } = await sb.from('funance_inbox').select('id,ref,date,dir,name,amount,category,type').order('date');
-  inboxRows = error ? [] : (data||[]);
+  inboxRows = error ? [] : (data||[]).filter(x=>!toClear.funance_inbox.includes(x.id));
   if(card){ card.hidden=!inboxRows.length; document.getElementById('inboxCount').textContent=inboxRows.length+(inboxRows.length===1?' update':' updates'); }
 }
 function reviewInbox(){
@@ -1208,12 +1248,7 @@ function reviewInbox(){
   inboxShown=inboxRows.map(r=>r.id);
   impShow(rows, true);
 }
-async function clearInbox(ids){
-  if(!sb||!sbUser||!ids.length) return;
-  const { error } = await sb.from('funance_inbox').delete().in('id', ids);
-  if(!error){ inboxRows=inboxRows.filter(r=>!ids.includes(r.id)); }
-  checkInbox();
-}
+function clearInbox(ids){ return clearLater('funance_inbox', ids); }
 function impFromPaste(){ inboxShown=[]; impShow(parseComBank(document.getElementById('impPaste').value.split(/\r?\n/))); }
 function impShow(rows, fromFile){
   if(!rows.length){ impMsg('No ComBank transactions found. Is this a Commercial Bank statement?'); document.getElementById('impPreview').innerHTML=''; return; }
@@ -1225,19 +1260,21 @@ function impShow(rows, fromFile){
     const add=(e,dir)=>{ const d=new Date(e.date); if(!isNaN(d)) known.push({ dir, day:qlDay(d), amt:Number(e.amount).toFixed(2), name:nm(e.name), fx:!!e.fx, e }); };
     (mo.expenses||[]).concat(mo.income||[]).forEach(e=>{ if(e.ref) haveRef.add(e.ref); });
     (mo.expenses||[]).forEach(e=>add(e,'out')); (mo.income||[]).forEach(e=>add(e,'in'));
-    (mo.transfers||[]).forEach(t=>add(t, t.src==='move'?'out':'in'));
+    (mo.transfers||[]).forEach(t=>{ if(t.src==='move') add(t,'out'); add(t,'in'); });
   });
+  known.sort((a,b)=>a.day.localeCompare(b.day)); const byDate=rows.slice().sort((a,b)=>a.date.localeCompare(b.date));
   [ (r,k)=>k.day===r.date && k.name===nm(r.name), (r,k)=>k.day===r.date,           // same day and amount
-    (r,k)=>!fromFile && days(k.day,r.date)<=2 && k.name===nm(r.name) ].forEach(same=>   // banks can post a day or two later
-    rows.forEach(r=>{ if(dupOf.has(r)) return;
-      const k=known.find(k=>!used.has(k) && k.dir===r.dir && k.amt===r.amount.toFixed(2) && same(r,k)); if(k){ used.add(k); dupOf.set(r,k); } }));
+    (r,k)=>!fromFile && days(k.day,r.date)<=2 && (r.dir==='in' || k.e.src==='move' || sameShop(k.e.name,r.name)) ].forEach(same=>   // banks can post a day or two later
+    byDate.forEach(r=>{ if(dupOf.has(r)) return;
+      const k=known.find(k=>!used.has(k) && k.dir===r.dir && k.amt===r.amount.toFixed(2) && !(r.ref && k.e.ref && r.ref!==k.e.ref) && same(r,k)); if(k){ used.add(k); dupOf.set(r,k); } }));
   rows.forEach(r=>{ if(dupOf.has(r) || r.dir!=='out') return;                       // logged from a USD alert: never the exact LKR figure
     const k=known.find(k=>k.fx && !used.has(k) && sameFxCharge(r,{...k.e,date:k.day})); if(k){ used.add(k); dupOf.set(r,k); } });
+  const payers=new Set(Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(e=>brandWord(cleanName(e.name)))).filter(Boolean));   // who has paid your salary before
   impRows=rows.map((r,i)=>{
     const dup=(r.ref&&haveRef.has(r.ref)) || dupOf.has(r);
     const rule=r.dir==='out'?matchRule(r.name):null;
     const cat=r.fileCat||(rule?rule.cat:(state.categories.includes('Other')?'Other':state.categories[0]));
-    const inType=/sal|adfactors/i.test(r.name)?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
+    const inType=/\bsal(ary)?\b/i.test(r.name)||payers.has(brandWord(cleanName(r.name)))?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
     const okType=r.fileType&&(r.dir==='out'?EXPENSE_TYPES:INCOME_TYPES).includes(r.fileType)?r.fileType:null;
     // update files keep their exact names (e.g. two MintPay plans); statements get one clean name per merchant
     return {...r, name:fromFile?r.name:canonName(r.name), i, dup, on:!dup, cat, type:okType||(rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType))};
@@ -1251,20 +1288,30 @@ function impRender(){
   const catOpts=c=>(state.categories.includes(c)?state.categories:[...state.categories,c]).map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
   const incOpts=t=>INCOME_TYPES.map(x=>`<option${x===t?' selected':''}>${esc(x)}</option>`).join('');
   el.innerHTML=`<div class="imp-tools"><button class="ghost" onclick="impAll(true)">Tick all</button><button class="ghost" onclick="impAll(false)">Untick all</button></div>
-    <div class="imp-list">${impRows.map(r=>`<div class="imp-row${r.dup?' dup':''}">
+    <div class="imp-list">${impRows.slice().sort((a,b)=>a.dup-b.dup||a.i-b.i).map(r=>`<div class="imp-row${r.dup?' dup':''}">
       <input type="checkbox" ${r.on?'checked':''} onchange="impRows[${r.i}].on=this.checked;impCount()" aria-label="Include">
       <span class="d">${esc(r.date.slice(8)+' '+shortLabel(r.date.slice(0,7)))}</span>
       <span>${esc(r.name)}${r.dup?' <span class="d">· already logged</span>':''}</span>
       ${r.dir==='out'?`<select onchange="impRows[${r.i}].cat=this.value" aria-label="Category">${catOpts(r.cat)}</select>`
                     :`<select onchange="impRows[${r.i}].type=this.value" aria-label="Income type">${incOpts(r.type)}</select>`}
-      <span class="a ${r.dir}">${r.dir==='in'?'+':'−'}${Number(r.amount).toLocaleString(undefined,{maximumFractionDigits:2})}</span>
+      <span class="a ${r.dir==='in'?'in':'out'}">${r.dir==='in'?'+':'−'}${Number(r.amount).toLocaleString(undefined,{maximumFractionDigits:2})}</span>
     </div>`).join('')}</div>
     <button class="full" id="impAdd" style="margin-top:10px" onclick="impCommit()">Add ${on.length} entries</button>`;
 }
 function impAll(v){ impRows.forEach(r=>r.on=v); impRender(); }
 function impCount(){ const b=document.getElementById('impAdd'); if(b) b.textContent='Add '+impRows.filter(r=>r.on).length+' entries'; }
+/* A fresh statement knows the real balance. Offer it, never set it silently. */
+function offerBalance(last){
+  const a=state.liquids.find(x=>x.id===quickAcctId()), el=document.getElementById('impPreview');
+  if(!last || !a || (a.cur||'LKR')!=='LKR' || Date.now()-Date.parse(last.date)>7*864e5 || Math.abs(a.amount-last.bal)<0.01) return;
+  const b=document.createElement('button'); b.className='full'; b.style.marginTop='10px';
+  b.textContent='Set '+a.name+' to '+fmt(last.bal,'LKR')+' (statement, '+last.date.slice(8)+' '+shortLabel(last.date.slice(0,7))+')';
+  b.onclick=()=>{ el.innerHTML=''; correctBalance(a.id, last.bal, 'statement'); };
+  el.appendChild(b);
+}
 function impCommit(){
   const pick=impRows.filter(r=>r.on); if(!pick.length) return;
+  const close=impRows.filter(r=>r.bal!==undefined).pop();
   let ne=0, ni=0;
   pick.forEach(r=>{
     const mk=r.date.slice(0,7), m=ensureMonth(mk), date=r.date+'T06:00:00.000Z';
@@ -1277,7 +1324,7 @@ function impCommit(){
   render(); save();
   if(inboxShown.length) clearInbox(inboxShown);   // added or left unticked: either way, done with them
   document.getElementById('impPreview').innerHTML=''; impRows=[]; inboxShown=[];
-  impMsg(`Added ${ne} expenses and ${ni} income entries. Your account balance was not changed.`);
+  impMsg(`Added ${ne} expenses and ${ni} income entries. Your account balance was not changed.`); offerBalance(close);
 }
 
 /* ============================================================
@@ -1293,10 +1340,11 @@ function impCommit(){
      on one ComBank account land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
-  otp:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation)\s+code/i,
+  otp:/\bO\.?T\.?P\b|\bOTP\d+|one[\s-]?time|pass ?code|\b[tm]?PIN\b|\b(?:verification|security|authentication|authori[sz]ation|activation|access|login|log-?in|confirmation|secure)\s*code|\bcode\s+(?:is|:)|\b(?:temporary|transaction)\s+password|password\s+is/i,
+  alert:/^\s*(?:dear\s+[\w ]{1,30},\s*)?(?:your\s+)?(?:(?:purchase|transaction)\s+at\s.{1,120}?\shas\s+been\s+(?:authori[sz]ed|cancel+ed)|crm\s+deposit|cash\s+withdrawal)/i,   // a real bank alert, whatever small print follows
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
   cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
-  // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #8378
+  // Purchase at <MERCHANT> for LKR 153,080.00 on 28/11/26 08:15 PM ... card ending #1234
   // Same shape for foreign charges: ... for USD 20.00 on 04/12/26 02:38 PM
   purchase:/purchase\s+at\s+(.+?)\s+for\s+(LKR|Rs\.?|[A-Z]{3})\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
   // 1,234.00 LKR at <MERCHANT> on 28/11/26
@@ -1323,10 +1371,10 @@ function qlMerchant(s){ return String(s||'').replace(/\s+/g,' ').replace(/\s*LK\
 function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
 function parseComBankSMS(text, today=todayISO()){
-  const raw=String(text||'').replace(/\s+/g,' ').trim();
+  const raw=String(text||'').slice(0,1500).replace(/\s+/g,' ').trim();
   if(!raw) return null;
-  if(QL.otp.test(raw) && !/purchase\s+at\s.+\shas\s+been\s+authori[sz]ed/i.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
-  const cm=raw.match(QL.card), card=cm?cm[1]:null;
+  if(QL.otp.test(raw) && !QL.alert.test(raw)) return { type:'skip', raw:'' };          // never keep OTP text
+  const shop=raw.match(QL.purchase), cm=(shop?raw.replace(shop[1],' '):raw).match(QL.card), card=cm?cm[1]:null;
   const ok=a=>a>0;
   let m;
   if((m=raw.match(QL.cancel))) return { type:'cancel', merchant:qlMerchant(m[1]), amount:null, date:null, time:null, card, raw };
@@ -1356,13 +1404,16 @@ function parseTypedLine(text){
   const raw=String(text||'').replace(/\s+/g,' ').trim();
   if(!raw || raw.length>60) return null;
   const m=raw.match(/^([a-z][a-z0-9'&.\- ]*?)\s+(?:rs\.?\s*|lkr\s*)?(\d[\d,]*(?:\.\d{1,2})?)(?:\s+([a-z][a-z &\-]*))?$/i);
-  if(!m || !(qlNum(m[2])>0)) return null;
+  if(!m || !(qlNum(m[2])>0) || /^(for|at|on|of|to)$/i.test(m[1])) return null;
   return { type:'expense', merchant:m[1].trim(), amount:qlNum(m[2]), date:todayISO(), time:null, card:null, cat:m[3]?m[3].trim():null, typed:true, raw };
 }
 /* "Purchase at X ... has been declined" is not spending. The shop's own name is ignored, so a
    place called "Refund Cafe" still counts. */
-const QL_VOID=/\b(declin\w*|revers\w*|refund\w*|cancel+ed|fail(?:ed|ure)?|unsuccessful|insufficient|rejected|not\s+(?:been\s+)?authori[sz]ed)\b/i;
-function qlVoid(raw, merchant){ return QL_VOID.test(raw.replace(merchant,' ')); }
+const QL_VOID=/\b(declin\w*|revers\w*|refund\w*|cancel+ed|fail(?:ed|ure)?|unsuccessful|insufficient|rejected|denied|blocked|could\s+not|not\s+(?:been\s+)?(?:authori[sz]ed|successful|approved|processed|completed))\b/i;
+function qlVoid(raw, merchant){   // words after "has been authorised" are small print, not the outcome
+  const t=raw.replace(merchant,' '), done=t.search(/\bhas\s+been\s+authori[sz]ed\b/i), bad=t.search(QL_VOID);
+  return bad>=0 && !(done>=0 && done<bad);
+}
 function qlParseOne(s){ return parseComBankSMS(s) || parseTypedLine(s); }
 /* Split a paste into messages. Blank lines always separate. Inside a block, a line joins
    the previous one (SMS often wrap) unless it clearly starts a new message. */
@@ -1374,7 +1425,7 @@ function qlSplit(text){
     // A line joins the message above only if that still reads as ONE message (a wrapped SMS,
     // or the rest of an OTP). Otherwise it starts a new one, so junk never swallows a good line.
     const joins=l=>{
-      if(QL_START.test(l)) return false;
+      if(QL_START.test(l) || cur.length>1000) return false;
       const prev=qlParseOne(cur);
       const alone=qlParseOne(l), both=qlParseOne(cur+' '+l);
       // Two typed lines are always two entries ("lunch 850 food" + "1500 dinner"), never one.
@@ -1410,16 +1461,29 @@ function sameFxCharge(a,b){
 }
 function sameShop(a,b){
   const x=cleanName(canonName(a)), y=cleanName(canonName(b)); if(!x||!y) return false;
-  return x===y || (Math.min(x.length,y.length)>=4 && (x.startsWith(y)||y.startsWith(x))) || (!!brandWord(x) && brandWord(x)===brandWord(y));
+  return x===y || (x+' ').startsWith(y+' ') || (y+' ').startsWith(x+' ') || (!!brandWord(x) && brandWord(x)===brandWord(y));
 }
 /* Same LKR amount, and one side has no clock time (typed by hand or from a statement): probably
    the same purchase if it is the same shop within 2 days, or any name on the same day. `used` lets each logged entry match once. */
+/* Stricter than sameShop: used when Funance acts by itself. Uber and Uber Eats stay apart. */
+function exactShop(a,b){
+  const p=canonName(a), q=canonName(b), x=cleanName(p), y=cleanName(q); if(!x||!y) return false;
+  return x===y || (p===a && q===b && ((x+' ').startsWith(y+' ')||(y+' ').startsWith(x+' ')));
+}
 function sameUntimed(row, used){
-  const day=d=>Date.parse(typeof d==='string'&&d.length===10?d:qlDay(new Date(d)));
-  const same=allExpenses().filter(e=>!used.has(e.id) && !e.fx && !(e.time&&row.time) && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2));
-  const hit=same.find(e=>cleanName(canonName(e.name))===cleanName(canonName(row.name)) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
-    || same.find(e=>day(e.date)===day(row.date));   // logged under your own name for it, like "Dinner"
-  if(hit) used.add(hit.id); return !!hit;
+  const day=d=>Date.parse(typeof d==='string'&&d.length===10?d:qlDay(new Date(d))), nm=x=>cleanName(canonName(x)), amt=x=>Number(x).toFixed(2);
+  const logged=allExpenses().map(e=>({ key:e.id, e })), inPaste=qlRows.filter(x=>x.kind==='expense'&&!x.dup).map(x=>({ key:'row'+x.i, e:x }));
+  const same=logged.concat(inPaste).filter(({key,e})=>!used.has(key) && !e.fx && !(e.time&&row.time) && amt(e.amount)===amt(row.amount));
+  const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && nm(e.name)===nm(row.name) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
+    || same.find(({e})=>!!e.time!==!!row.time && day(e.date)===day(row.date));   // your own name for it, like "Dinner"
+  if(hit){ used.add(hit.key); return hit.e; } return null;
+}
+/* A deposit text for money you already logged as income or a move into that account. */
+function loggedDeposit(row, used){
+  const aid=quickAcctId();
+  const hit=Object.values(state.months).flatMap(mo=>[...(mo.income||[]),...(mo.transfers||[])]).find(e=>!used.has(e.id) && !(e.time&&row.time) && (e.src==='move'?e.toId:e.acctId)===aid
+    && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(new Date(e.date)))-Date.parse(row.date))<=864e5);
+  if(hit) used.add(hit.id); return hit||null;
 }
 function allExpenses(){ return Object.values(state.months).flatMap(mo=>mo.expenses||[]); }
 function qlCatName(s){ const hit=state.categories.find(c=>c.toLowerCase()===s.toLowerCase());
@@ -1428,6 +1492,7 @@ function qlCatName(s){ const hit=state.categories.find(c=>c.toLowerCase()===s.to
 let qlRows=[];
 function qlMsg(m){ const el=document.getElementById('qlStatus'); if(el) el.textContent=m||''; }
 /* Which account new spending comes from. Never chosen: your first account. Chosen: that one. */
+function goBalance(){ showPage('money'); const el=document.querySelector('.acct-amt'); if(el){ el.scrollIntoView({block:'center'}); el.focus(); el.select(); } }
 function hasAcct(aid){ return state.liquids.some(a=>a.id===aid); }
 function quickAcctId(){ return state.quickAcct===undefined ? ((state.liquids[0]||{}).id||null) : state.quickAcct; }
 function defaultAcct(){
@@ -1443,7 +1508,7 @@ function qlFillAcct(){
 function qlSetAcct(v){ state.quickAcct=v||null; save(); qlFillAcct(); qlRender(); }
 function qlClear(){ document.getElementById('qlText').value=''; qlRows=[]; smsShown=[]; qlMsg(''); qlRender(); }
 /* A shared money-dump.md is plain text with light markdown. Drop headings, rules and
-   struck-out lines; strip bullets, checkboxes, quotes and bold. "#9319" is not a heading. */
+   struck-out lines; strip bullets, checkboxes, quotes and bold. "#1234" is not a heading. */
 function qlCleanMd(text){
   return String(text||'').replace(/\r/g,'').split('\n').map(l=>{
     let t=l.trim().replace(/^>\s?/,'').replace(/^(?:[-*+]|\d+[.)])\s+/,'').replace(/^\[[ xX]\]\s+/,'');
@@ -1455,7 +1520,7 @@ function qlCleanMd(text){
 function qlParse(sms){
   const pieces=sms ? sms.map(x=>x.text) : qlSplit(qlCleanMd(document.getElementById('qlText').value));
   smsShown=sms ? sms.map(x=>x.id) : [];
-  const seen=new Set(qlExistingKeys()), used=new Set();
+  const seen=new Set(qlExistingKeys().concat(state.cancelledKeys||[])), used=new Set();
   let otp=0; qlRows=[];
   pieces.forEach((p,n)=>{
     const r=sms ? parseComBankSMS(p, sms[n].day) : qlParseOne(p);
@@ -1473,7 +1538,13 @@ function qlParse(sms){
       row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
     } else if(r.type==='transfer'){ row.name=r.merchant; row.flow='transfer'; }
     else { row.name=r.merchant; row.pick=''; }
-    if(r.type!=='cancel'){ const k=qlKey(row); if(seen.has(k) || (row.fx && allExpenses().some(e=>!e.fx && sameFxCharge(row,e))) || (r.type==='expense' && !row.fx && sameUntimed(row,used))){ row.dup=true; row.on=false; } seen.add(k); }
+    if(r.type!=='cancel'){
+      const k=qlKey(row), like=seen.has(k)?row
+        : row.fx ? allExpenses().find(e=>!e.fx && sameFxCharge(row,e))
+        : r.type==='expense' ? sameUntimed(row,used) : loggedDeposit(row,used);
+      if(like){ row.dup=true; row.on=false; row.like=like===row?'':like.name+', '+qlDay(new Date(like.date)).slice(8)+' '+shortLabel(qlDay(new Date(like.date)).slice(0,7)); }
+      seen.add(k);
+    }
     qlRows.push(row);
   });
   qlAutoCancel();
@@ -1491,26 +1562,32 @@ function qlCancelOptions(r){
   const money=a=>'LKR '+Number(a).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
   const pasted=qlRows.filter(x=>x.kind==='expense' && !x.dup && sameShop(x.merchant,r.merchant) && cardOk(x.card))
     .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
-    .map(x=>({ v:'b:'+x.i, t:x.time?Date.parse(x.date+'T'+x.time):NaN, label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
+    .map(x=>({ v:'b:'+x.i, exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?Date.parse(x.date+'T'+x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${x.date.slice(8)} ${shortLabel(x.date.slice(0,7))} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
     if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
     const d=new Date(e.date); if(isNaN(d)) return;
-    logged.push({ v:'e:'+mk+':'+e.id, t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
+    logged.push({ v:'e:'+mk+':'+e.id, exact:exactShop(e.name,r.merchant)||e.name===qlTitle(r.merchant), day:qlDay(d), t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), short:money(e.amount)+' at '+(e.time||''), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
   }));
   return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,40);
 }
-/* A cancellation names the shop but not the amount. If exactly one charge from that shop came in
-   the 6 hours before it, that's the one; with none or several, you pick. */
+/* A cancellation names the shop but not the amount. Funance picks for you only when there is
+   one possible charge: same shop, up to 6 hours before, and no other from that shop within a
+   day that it could be. A repeat of the same cancellation is never matched. Otherwise you pick. */
 const CANCEL_WINDOW=6*36e5;
 function qlAutoCancel(){
-  const when=(d,t)=>t?Date.parse(d+'T'+t):NaN, taken=new Set();
+  const taken=new Set(), shop=x=>cleanName(canonName(x.merchant));
   qlRows.filter(r=>r.kind==='cancel').forEach(r=>{
     const prev=qlRows.slice(0,r.i).reverse().find(x=>x.time&&x.date);          // pasted texts carry no arrival time
-    const at=r.at?Date.parse(r.at):prev?when(prev.date,prev.time):NaN; if(isNaN(at)) return;
-    const near=t=>t<=at+6e4 && at-t<=CANCEL_WINDOW;
-    const hits=qlCancelOptions(r).filter(o=>!taken.has(o.v) && near(o.t) && !(o.v[0]==='b' && +o.v.slice(2)>r.i));
-    if(hits.length===1){ r.pick=hits[0].v; r.auto=true; taken.add(r.pick); }
+    const at=r.at?Date.parse(r.at):prev?Date.parse(prev.date+'T'+prev.time):NaN; if(isNaN(at)) return;
+    const soon=x=>Math.abs(at-Date.parse(x))<=6e5;
+    if(r.at && (qlRows.slice(0,r.i).some(x=>x.kind==='cancel' && x.at && shop(x)===shop(r) && soon(x.at)) || (state.cancels||[]).some(x=>x.s===shop(r) && soon(x.at)))) return;
+    const opts=qlCancelOptions(r).filter(o=>o.exact), before=o=>o.t<=at+6e4;
+    const later=o=>o.v[0]==='b' && +o.v.slice(2)>r.i;          // came in after the cancellation
+    const hits=opts.filter(o=>!taken.has(o.v) && !later(o) && before(o) && at-o.t<=CANCEL_WINDOW);
+    const doubt=opts.some(o=>!hits.includes(o) && (isNaN(o.t) ? o.day===qlDay(new Date(at)) : before(o) ? at-o.t<=864e5 : !r.at && o.v[0]==='b'));
+    if(hits.length===1 && !doubt){ r.pick=hits[0].v; r.auto=true; taken.add(r.pick); }
+    else if(hits.length) r.likely=hits.sort((a,b)=>b.t-a.t)[0].v;
   });
 }
 function qlTick(i,v){ qlRows[i].on=v; qlRender(); }
@@ -1531,38 +1608,39 @@ function qlRender(){
   const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
   const noAcct=!hasAcct(quickAcctId());
   el.innerHTML=qlRows.map(r=>{
-    if(r.kind==='bad') return `<div class="ql-card off"><span></span><span class="m">Couldn't parse<span class="ql-badge bad">skipped</span></span><span></span><div class="note">${esc(r.raw)}</div></div>`;
+    if(r.kind==='bad') return `<div class="ql-card off"><span></span><span class="m">${r.done?'Nothing to add':"Couldn't read this one"}<span class="ql-badge bad">skipped</span></span><span></span><div class="note">${esc(r.raw)}</div></div>`;
     const cls='ql-card'+(r.dup?' dup':'')+(r.on?'':' off');
-    const dup=r.dup?'<span class="ql-badge">duplicate?</span>':'';
+    const dup=r.dup?`<span class="ql-badge">${r.like?'same as '+esc(r.like)+'?':'already logged?'}</span>`:'';
     if(r.kind==='expense') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}${state.categories.includes(r.cat)?'':'<span class="ql-badge new">new tag</span>'}</span>${amt(r,'−')}
       <div class="meta">${esc(when(r))}</div>
       <select onchange="qlSetCat(${r.i},this.value)" aria-label="Category"${r.unsure?' class="unsure"':''}>${r.unsure?'<option value="" selected disabled>Not sure, pick a tag</option>':''}${catOpts(r.unsure?null:r.cat)}</select>
-      ${r.why||r.unsure?`<div class="meta why">${esc(r.unsure?'Funance remembers your pick':r.why)}</div>`:''}</div>`;
+      ${r.why||r.unsure?`<div class="meta why">${esc(r.unsure?'Funance remembers your pick':'Tagged: '+r.why)}</div>`:''}</div>`;
     if(r.kind==='transfer') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}</span>${amt(r,'+')}
       <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
-      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>Transfer: my own money, not income</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select></div>`;
+      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select></div>`;
     const opts=qlCancelOptions(r);
-    return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
+    return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick||!opts.length?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
       <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · ${r.auto?'matched for you, change it if wrong':'no amount in the SMS'}</div>
-      <select onchange="qlRows[${r.i}].pick=this.value;qlRows[${r.i}].auto=false;qlRender()" aria-label="Which entry was cancelled"><option value="">Which one was cancelled? Nothing is removed until you pick.</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select></div>`;
+      <select onchange="qlRows[${r.i}].pick=this.value;qlRows[${r.i}].auto=false;qlRender()" aria-label="Which entry was cancelled"><option value="">${opts.length?'Which one?':'No matching entry, nothing to remove'}</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${!r.pick&&r.likely?(o=>o?`<button class="ghost likely" onclick="qlRows[${r.i}].pick=${jsq(o.v)};qlRender()">Probably ${esc(o.short)}. Tap to confirm</button>`:'')(opts.find(o=>o.v===r.likely)):''}</div>`;
   }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`;
 }
-function qlRemoveExisting(mk,rid){
-  const mo=state.months[mk]; const e=mo&&(mo.expenses||[]).find(x=>x.id===rid); if(!e) return false;
-  undoAcct(e);
-  mo.expenses=mo.expenses.filter(x=>x.id!==rid); return true;
+function qlRemoveExisting(rid){
+  const f=findEntry('expenses',rid); if(!f) return false;
+  undoAcct(f.e); state.months[f.mk].expenses=state.months[f.mk].expenses.filter(x=>x!==f.e); return true;
 }
 function qlCommit(){
   const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'), count=qlAddCount(); if(!count && !smsShown.length) return;
   const acct=state.liquids.find(a=>a.id===quickAcctId())||null;
-  const skip=new Set(); let ne=0, ni=0, nt=0, nc=0;
+  const skip=new Set(), already=new Set(qlExistingKeys()); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
   pick.filter(r=>r.kind==='cancel' && r.pick).forEach(r=>{
-    const [k,a,b]=r.pick.split(':');
-    if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(a,b)) nc++;
+    const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(new Date(f.e.date))})(findEntry('expenses',b));
+    if(gone) state.cancelledKeys=(state.cancelledKeys||[]).concat(qlKey(gone)).slice(-200);            // if that text is sent again, it stays out
+    if(r.at) state.cancels=(state.cancels||[]).concat({ s:cleanName(canonName(r.merchant)), at:r.at }).slice(-50);
+    if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(b)) nc++;
   });
   pick.forEach(r=>{
-    if(r.kind==='cancel' || skip.has(r.i)) return;
+    if(r.kind==='cancel' || skip.has(r.i) || (!r.dup && already.has(qlKey(r)))) return;
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
     const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}) };
@@ -1577,7 +1655,7 @@ function qlCommit(){
       else { if(!m.transfers) m.transfers=[]; m.transfers.push(base); nt++; }   // moves money into the account, not income
     }
   });
-  qlRows=[]; document.getElementById('qlText').value='';
+  qlRows=[]; document.getElementById('qlText').value=''; qlRender();
   render(); save();
   if(smsShown.length){
     // Done with everything added or unticked. A cancellation still waiting for a pick, or a
@@ -1593,13 +1671,13 @@ function qlCommit(){
    MacroDroid posts each bank text to the "sms" edge function, which parks it for your user id.
    RLS lets you only read and delete your own. They go through the same Quick log cards, and
    nothing is added until you tap Add all. */
-let smsRows=[], smsShown=[], smsToClear=[];
+let smsRows=[], smsShown=[];
 async function checkSms(){
   const card=document.getElementById('smsCard');
   if(!sb||!sbUser){ smsRows=[]; if(card) card.hidden=true; return; }
   const { data, error } = await sb.from('funance_sms').select('id,text,received_at').order('received_at');
   if(error) return;                      // offline: keep whatever is on screen
-  smsRows=(data||[]).filter(x=>!smsShown.includes(x.id) && !smsToClear.includes(x.id));
+  smsRows=(data||[]).filter(x=>!smsShown.includes(x.id) && !toClear.funance_sms.includes(x.id));
   if(card){ card.hidden=!smsRows.length; document.getElementById('smsCount').textContent=smsRows.length+' bank text'+(smsRows.length===1?'':'s'); }
 }
 function reviewSms(){
@@ -1613,11 +1691,19 @@ async function discardSms(){
   if(!smsRows.length || !confirm('Delete these '+smsRows.length+' waiting texts without adding them?')) return;
   clearSms(smsRows.map(x=>x.id));
 }
-async function clearSms(ids){
-  smsShown=[]; if(!sb||!sbUser||!ids.length) return;
-  if(syncMeta().dirty){ smsToClear=smsToClear.concat(ids); checkSms(); return; }   // deleted once the entries are safely uploaded
-  await sb.from('funance_sms').delete().in('id', ids);
-  checkSms();
+function clearSms(ids){ smsShown=[]; return clearLater('funance_sms', ids); }
+/* Waiting items are deleted from the server only once the entries made from them are safely
+   uploaded. If you then choose the account's copy instead, they simply come back. */
+let toClear={ funance_sms:[], funance_inbox:[] };
+async function clearLater(table, ids){
+  if(!sb||!sbUser||!ids.length) return;
+  toClear[table]=toClear[table].concat(ids);
+  if(!syncBlocked && syncMeta().userId===sbUser.id && !syncMeta().dirty) await clearWaiting(); else { checkSms(); checkInbox(); }
+}
+async function clearWaiting(){
+  for(const table of Object.keys(toClear)){ const ids=toClear[table]; if(!ids.length) continue;
+    const { error } = await sb.from(table).delete().in('id', ids); if(!error) toClear[table]=toClear[table].filter(x=>!ids.includes(x)); }
+  checkSms(); checkInbox();
 }
 /* Connect a phone: make a random token here, store only its SHA-256, show the token once. */
 async function connectSms(){
@@ -1626,8 +1712,8 @@ async function connectSms(){
   const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
   const token=hex(crypto.getRandomValues(new Uint8Array(32)));
   const token_hash=hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
-  await sb.from('funance_devices').delete().eq('user_id', sbUser.id);
-  const { error } = await sb.from('funance_devices').insert({ user_id:sbUser.id, token_hash });
+  const old = await sb.from('funance_devices').delete().eq('user_id', sbUser.id);
+  const { error } = old.error ? old : await sb.from('funance_devices').insert({ user_id:sbUser.id, token_hash });
   if(error){ syncMsg('Could not connect: '+error.message); return; }
   document.getElementById('smsUrl').value=SB_URL+'/functions/v1/sms';
   document.getElementById('smsToken').value=token;
@@ -1714,19 +1800,21 @@ function drawMonthInsights(){
   if(!ex.length){ el.innerHTML='<div class="empty">Log a few expenses and your insights show up here.</div>'; return; }
   const day=isNow?new Date().getDate():null;
   const nowC=catSpendTo(vk,null), prevC=catSpendTo(keyFromIndex(viewIndex-1),day);
-  const avgC={}; let nAvg=0;
+  const avgC=dict(); let nAvg=0;
   for(let i=1;i<=3;i++){ const mo=state.months[keyFromIndex(viewIndex-i)]; if(!mo||!(mo.expenses||[]).length) continue;
     nAvg++; Object.entries(catSpendTo(keyFromIndex(viewIndex-i),null)).forEach(([c,v])=>{ avgC[c]=(avgC[c]||0)+v; }); }
   Object.keys(avgC).forEach(c=>{ avgC[c]/=nAvg; });
   const flex=c=>!FIXED_CATS.includes(c);
   const cats=[...new Set([...Object.keys(nowC),...Object.keys(prevC)])].filter(flex);
-  const deltas=cats.map(c=>({c,d:(nowC[c]||0)-(prevC[c]||0)})).filter(x=>Math.abs(x.d)>=500);
+  const hasPrev=((state.months[keyFromIndex(viewIndex-1)]||{}).expenses||[]).length>0;
+  const deltas=!hasPrev?[]:cats.map(c=>({c,d:(nowC[c]||0)-(prevC[c]||0)})).filter(x=>Math.abs(x.d)>=500);
   const less=deltas.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,3);
   const more=deltas.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,3);
   const dim=new Date(+vk.slice(0,4),+vk.slice(5,7),0).getDate(), scale=isNow?dim/Math.max(day,1):1;
   const trim=Object.keys(nowC).filter(flex).map(c=>{
-      const proj=nowC[c]*scale, avg=avgC[c]||0, bud=state.budgets[c];
-      return {c,proj,avg,bud,over:Math.max(avg?proj-avg:0, bud?proj-bud:0)}; })
+      const proj=nowC[c]*scale, avg=avgC[c]||0, bud=budgetOf(c);
+      const over=Math.max(avg?proj-avg:0, bud?proj-bud:0);
+      return {c,proj,avg,bud,over:isNow?Math.min(over,proj-nowC[c]):over}; })   // you can only save what isn't spent yet
     .filter(x=>x.over>1000).sort((a,b)=>b.over-a.over).slice(0,3);
   const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=15000).sort((a,b)=>b.amount-a.amount).slice(0,3);
   const fixed=ex.filter(isFixedExp).reduce((s,e)=>s+e.amount,0), all=ex.reduce((s,e)=>s+e.amount,0), flexAmt=all-fixed;
@@ -1751,7 +1839,7 @@ function drawMonthInsights(){
    ============================================================ */
 function drawFixedCosts(){
   const el=document.getElementById('fixedList'); if(!el) return;
-  const cur=state.viewCur, keys=[0,-1,-2,-3].map(keyFromIndex), items={};
+  const cur=state.viewCur, keys=[0,-1,-2,-3].map(keyFromIndex), items=dict();
   keys.forEach((k,ix)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{
     const key=cleanName(canonName(e.name))||e.name;
     const it=items[key]||(items[key]={name:canonName(e.name),cat:e.category,m:{},day:null});
@@ -1764,7 +1852,7 @@ function drawFixedCosts(){
       return {...it, typical, paid:it.m[keys[0]]||0};
     }).sort((a,b)=>b.typical-a.typical);
   const total=list.reduce((s,i)=>s+i.typical,0), paid=list.reduce((s,i)=>s+i.paid,0);
-  const toCome=list.reduce((s,i)=>s+Math.max(0,i.typical-i.paid),0);
+  const toCome=fixedToCome();
   document.getElementById('fixedSum').textContent=list.length?fmt(total,cur):'';
   document.getElementById('fixedSummary').innerHTML=list.length
     ?`Usually <b>${fmt(total,cur)}</b> a month · <b>${fmt(paid,cur)}</b> paid so far · <b>${fmt(toCome,cur)}</b> still to come`:'';
@@ -1788,8 +1876,9 @@ function expMatches(e){
 }
 
 /* ---- Budgets ---- */
+function budgetOf(c){ return Object.hasOwn(state.budgets,c) ? Number(state.budgets[c])||0 : 0; }
 function setBudget(cat){
-  const curB=state.budgets[cat];
+  const curB=budgetOf(cat);
   const v=prompt(`Monthly budget for ${cat} in LKR (leave empty to remove):`, curB?Math.round(curB):'');
   if(v===null) return;
   const n=parseFloat(String(v).replace(/,/g,''));
@@ -1813,10 +1902,22 @@ function nextPayday(from=new Date()){
   const t=new Date(from.getFullYear(),from.getMonth(),from.getDate()), here=at(t.getFullYear(),t.getMonth());
   return here>t ? here : at(t.getFullYear(),t.getMonth()+1);
 }
+/* Regular costs that fall before the next payday. Each is due on its usual day: this month if
+   it isn't paid yet, otherwise next month. */
+function dueBefore(next){
+  const t=new Date(), on=(c,add)=>new Date(t.getFullYear(),t.getMonth()+add,Math.min(c.day,new Date(t.getFullYear(),t.getMonth()+add+1,0).getDate()));
+  return regularCosts().reduce((s,c)=>s+(!c.paid&&on(c,0)<next?c.amount:0)+(on(c,1)<next?c.amount:0),0);
+}
+/* Payday came and went in the last week but no salary is logged. */
+function salaryLate(){
+  const inc=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(e=>new Date(e.date))); if(!inc.length) return false;
+  const t=new Date(), y=t.getFullYear(), m=t.getMonth(), last=[new Date(y,m,Math.min(paydayDay(),new Date(y,m+1,0).getDate())),new Date(y,m-1,Math.min(paydayDay(),new Date(y,m,0).getDate()))].find(d=>d<=t);
+  return t-last<7*864e5 && !inc.some(d=>d>last-5*864e5);
+}
 function untilPayday(){
   const a=state.liquids.find(x=>x.id===quickAcctId())||state.liquids[0]; if(!a) return null;
   const t=new Date(), next=nextPayday(t), days=Math.round((next-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
-  const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=fixedToCome();
+  const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=dueBefore(next);
   return { acct:a.name, days, next, cash, due, free:cash-due };
 }
 function setPayday(v){ const n=parseInt(v,10); if(n>=1&&n<=31){ state.payday=n; render(); save(); } else drawPayday(); }
@@ -1825,16 +1926,24 @@ function drawPayday(){
   const p=viewIndex===0?untilPayday():null; card.hidden=!p; if(!p) return;
   const cur=state.viewCur, step=toLkr(cur==='LKR'?500:5,cur), about=v=>fmt(Math.floor(v/step)*step,cur), left=p.days+(p.days===1?' day':' days');
   document.getElementById('paydayWhen').textContent=p.next.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+left;
-  document.getElementById('paydayBig').textContent=p.free<0 ? 'Short by '+fmt(-p.free,cur) : p.days>7 ? 'About '+about(p.free/p.days*7)+' a week' : 'About '+about(p.free)+' for '+left;
-  document.getElementById('paydaySub').innerHTML='<b>'+fmt(p.cash,cur)+'</b> in '+esc(p.acct)+(p.due?', minus <b>'+fmt(p.due,cur)+'</b> of regular costs still due.':'. No regular costs still due.');
+  document.getElementById('paydayBig').textContent=p.free<0 ? 'Short by '+fmt(-p.free,cur) : p.days>7 ? 'About '+about(p.free/p.days*7)+' a week to spend' : 'About '+about(p.free)+' to spend in '+left;
+  document.getElementById('paydaySub').innerHTML='<b>'+fmt(p.cash,cur)+'</b> in '+esc(p.acct)+(p.due?', minus <b>'+fmt(p.due,cur)+'</b> of regular costs due before then.':'. No regular costs due before then.')+(salaryLate()?'<br>Has your salary arrived? Log it to update this.':'');
   const d=document.getElementById('paydayDay'); if(document.activeElement!==d) d.value=paydayDay();
 }
-/* Recurring costs you paid last month and haven't (fully) paid yet this month. */
-function fixedToCome(){
-  const now={}, last={}, add=(o,k)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{ const n=cleanName(canonName(e.name))||e.name; o[n]=(o[n]||0)+e.amount; });
-  add(now,keyFromIndex(0)); add(last,keyFromIndex(-1));
-  return Object.keys(last).reduce((s,k)=>s+(now[k]>=last[k]*0.9?0:last[k]-(now[k]||0)),0);
+/* Costs that repeat every month, with their usual amount and day, and whether this month's is paid. */
+function regularCosts(){
+  const get=i=>((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(e=>isFixedExp(e) && e.type!=='One-off'), key=e=>cleanName(canonName(e.name))||e.name;
+  const now=get(0), last=get(-1), out=[];
+  [...new Set(last.concat(now).map(key))].forEach(k=>{
+    const a=now.filter(e=>key(e)===k), b=last.filter(e=>key(e)===k), e=(b.length?b:a).slice().sort((x,y)=>new Date(x.date)-new Date(y.date))[0];
+    const renamed=!a.length && now.some(x=>!last.some(y=>key(y)===key(x)) && x.category===e.category && Math.abs(x.amount-e.amount)<=e.amount*0.02);
+    if(!b.length && last.some(x=>!now.some(y=>key(y)===key(x)) && x.category===e.category && Math.abs(x.amount-e.amount)<=e.amount*0.02)) return;   // the renamed one, counted above
+    const paid=a.reduce((t,x)=>t+x.amount,0)>=e.amount*0.9 || b.length>1 || renamed;    // twice last month: paid early
+    out.push({ amount:e.amount, day:new Date(e.date).getDate(), paid });
+  });
+  return out;
 }
+function fixedToCome(){ return regularCosts().filter(c=>!c.paid).reduce((s,c)=>s+c.amount,0); }
 function monthPace(){
   const m=state.months[thisKey()]; if(!m) return null;
   const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
@@ -1849,7 +1958,7 @@ function monthPace(){
   return { projected, end: base-projected, base, day, dim };
 }
 function catSpendTo(key, day){
-  const out={}; ((state.months[key]||{}).expenses||[]).forEach(e=>{
+  const out=dict(); ((state.months[key]||{}).expenses||[]).forEach(e=>{
     if(day==null || new Date(e.date).getDate()<=day) out[e.category]=(out[e.category]||0)+e.amount; });
   return out;
 }
@@ -1871,18 +1980,20 @@ function addExpense(){
   const dStr=document.getElementById("expDate").value || todayISO();
   if(isNaN(amt)){ toast("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
   const before=JSON.stringify(state);
-  state.lastExpAcct=acctId||null;   // next time the form opens on this account
+  if(state.liquids.length && !explaining) state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
   const name=nameRaw||(isRough?"Rough estimate":"Spend");
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
   const mk=keyOf(d); ensureMonth(mk);
   const e={ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString() };
-  applyAcct(e, acctId, 'out'); state.months[mk].expenses.push(e);
+  applyAcct(e, acctId, 'out'); state.months[mk].expenses.push(e); noteExplained(cur, amt, acctId);
+  if(!state.categories.includes(cat)) state.categories.push(cat);
   if(nameRaw && catTouched && cat!==suggested) learnRule(nameRaw, cat, type);
-  catTouched=false; suggested=null; const th=document.getElementById('tagHint'); if(th) th.textContent='';
+  catTouched=false; suggested=null; document.getElementById('tagHint').textContent='';
   document.getElementById("expName").value=""; document.getElementById("expAmt").value="";
-  document.getElementById("expOtherCat").value=""; document.getElementById("expOtherCat").style.display="none";
+  document.getElementById("expOtherCat").value="";
+  setCat(state.categories[0]); document.getElementById("expType").value="One-off";
   render(); save();
   toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
 }
@@ -1901,7 +2012,7 @@ function addIncome(){
   const mk=keyOf(d); ensureMonth(mk);
   if(!state.months[mk].income) state.months[mk].income=[];
   const e={ id:id(), name, amount:lkr, type, date:d.toISOString() };
-  applyAcct(e, acctId, 'in'); state.months[mk].income.push(e);
+  applyAcct(e, acctId, 'in'); state.months[mk].income.push(e); noteExplained(cur, amt, acctId);
   document.getElementById("incAmt").value="";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
@@ -1919,7 +2030,44 @@ function addAccount(){
   render(); save();
 }
 function setAcctName(rid,val){ const a=state.liquids.find(i=>i.id===rid); if(a){ a.name=val.trim()||a.name; save(); } }
-function setAcctAmt(rid,val){ const a=state.liquids.find(i=>i.id===rid); if(a){ const n=parseFloat(val); if(!isNaN(n)){ a.amount=n; render(); save(); } } }
+function setAcctAmt(rid,val){ const n=parseFloat(val); if(isNaN(n)) render(); else correctBalance(rid,n,'you'); }
+/* ---- Balance changes ----
+   You type what the bank really says. Funance keeps a note of the date, both numbers and the
+   gap: money that moved without being logged. The note travels with your ledger. */
+function correctBalance(rid, to, by){
+  const a=state.liquids.find(i=>i.id===rid); if(!a) return;
+  const from=Number(a.amount)||0; to=+Number(to).toFixed(2); if(Math.abs(to-from)<0.005) return;
+  const before=JSON.stringify(state);
+  (state.balanceLog=state.balanceLog||[]).push({ id:id(), date:new Date().toISOString(), acctId:a.id, name:a.name, cur:a.cur||'LKR', from, to, by });
+  state.balanceLog=state.balanceLog.slice(-300);
+  a.amount=to; render(); save(); toast(a.name+' set to '+(a.cur||'LKR')+' '+to.toLocaleString()+'.', before);
+}
+function gapLeft(b){ return Math.max(0, Math.abs(b.to-b.from)-(b.explained||0)); }
+let explaining=null;
+/* Turn a gap into an entry. The balance is already right, so the entry touches no account. */
+function explainGap(bid){
+  const b=(state.balanceLog||[]).find(x=>x.id===bid); if(!b) return; const out=b.to<b.from;
+  showPage('spend'); explaining=bid;
+  const p=out?'exp':'inc', acct=document.getElementById(p+'Acct'), amt=document.getElementById(p+'Amt');
+  document.getElementById(p+'Cur').value=curList().includes(b.cur)?b.cur:'LKR'; amt.value=+gapLeft(b).toFixed(2); acct.value=''; acct.dataset.touched=1;
+  document.getElementById(p+'Date').value=qlDay(new Date(b.date));
+  const first=out?document.getElementById('expName'):amt; first.scrollIntoView({block:'center'}); first.focus();
+  toast('Say what this was. Your balance stays as it is.');
+}
+function noteExplained(cur, amt, acctId){   // called when an entry is added from a gap
+  const b=explaining&&(state.balanceLog||[]).find(x=>x.id===explaining); explaining=null; if(!b) return;
+  delete document.getElementById('expAcct').dataset.touched; delete document.getElementById('incAcct').dataset.touched;
+  if(!acctId) b.explained=+((b.explained||0)+fromLkr(toLkr(amt,cur),b.cur)).toFixed(2);
+}
+function drawBalanceLog(){
+  const card=document.getElementById('balCard'); if(!card) return; const log=(state.balanceLog||[]).slice().reverse(); card.hidden=!log.length;
+  const n=(v,c)=>(Number(v)||0).toLocaleString(undefined,{maximumFractionDigits:c==='LKR'?0:2});
+  document.getElementById('balList').innerHTML=log.slice(0,8).map(b=>{ const g=gapLeft(b), less=b.to<b.from;
+    return `<div class="bal-row"><div><span class="nm">${esc(b.name)}</span><span class="meta">${new Date(b.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}${b.by==='statement'?' · from a statement':''}</span></div>
+      <div class="amts">${esc(b.cur)} ${n(b.from,b.cur)} → <b>${n(b.to,b.cur)}</b></div>
+      <div class="gap">${g<1?'All explained':`${esc(b.cur)} ${n(g,b.cur)} ${less?'less':'more'} than Funance expected`}</div>
+      ${g<1?'':`<button class="ghost" onclick="explainGap(${jsq(b.id)})">${less?'What was it?':'Where from?'}</button>`}</div>`; }).join('');
+}
 function setAcctCur(rid,val){ const a=state.liquids.find(i=>i.id===rid); if(a){ a.cur=val; render(); save(); } }
 function addGoal(){
   const name=document.getElementById("goalName").value.trim();
@@ -1950,17 +2098,23 @@ function applyAcct(e, acctId, dir){
 /* ---- Edit an entry ---- */
 let editing=null;   // { field:'expenses'|'income', id }
 function findEntry(field,rid){ for(const mk of Object.keys(state.months)){ const e=(state.months[mk][field]||[]).find(x=>x.id===rid); if(e) return { mk, e }; } return null; }
-function openEdit(field,rid){ editing={ field, id:rid }; render(); const el=document.getElementById('edAmt'); if(el){ el.scrollIntoView({block:'center'}); el.focus(); } }
-function closeEdit(){ editing=null; render(); }
+function openEdit(field,rid){
+  if(editing && editDirty()) saveEdit();           // tapping another entry keeps what you typed
+  editing={ field, id:rid }; render(); const el=document.getElementById('edAmt'); if(el){ el.scrollIntoView({block:'center'}); el.focus(); } }
+function closeEdit(){ const was=editing&&editing.id; editing=null; render(); focusEntry(was); }
+function focusEntry(rid){ const el=rid&&document.querySelector(`.nm-tap[data-id="${CSS.escape(rid)}"]`); if(el) el.focus({preventScroll:true}); }
+function editDirty(){ return [...document.querySelectorAll('.edit-box input, .edit-box select')].some(el=>el.tagName==='SELECT'?![...el.options].some(o=>o.defaultSelected&&o.selected):el.value!==el.defaultValue); }
 function editBox(e, field){
   const opt=(v,t,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(t)}</option>`;
   const cats=state.categories.includes(e.category)?state.categories:[...state.categories,e.category];
   return `<div class="edit-box" onkeydown="if(event.key==='Escape')closeEdit()">
     <input class="wide" id="edName" value="${esc(e.name)}" aria-label="Name">
+    <div class="wide ed-lab"><span>Amount (LKR)</span><span>Date</span></div>
     <input id="edAmt" type="number" inputmode="decimal" value="${+Number(e.amount).toFixed(2)}" aria-label="Amount in LKR" onkeydown="if(event.key==='Enter')saveEdit()">
     <input id="edDate" type="date" value="${qlDay(new Date(e.date))}" aria-label="Date">
     ${field==='expenses'?`<select id="edCat" aria-label="Category">${cats.map(c=>opt(c,c,c===e.category)).join('')}</select>`:''}
-    <select id="edAcct" aria-label="Account"${field==='income'?' class="wide"':''}>${opt('','No account',!e.acctId)}${state.liquids.map(a=>opt(a.id,a.name,a.id===e.acctId)).join('')}</select>
+    <select id="edType" aria-label="Type">${(field==='expenses'?EXPENSE_TYPES:INCOME_TYPES).map(t=>opt(t,t,t===(e.type||'One-off'))).join('')}</select>
+    <select id="edAcct" aria-label="Account"${field==='expenses'?' class="wide"':''}>${opt('','No account',!e.acctId)}${state.liquids.map(a=>opt(a.id,a.name,a.id===e.acctId)).join('')}</select>
     <div class="acts"><button onclick="saveEdit()">Save</button><button class="ghost" onclick="closeEdit()">Cancel</button></div></div>`;
 }
 function saveEdit(){
@@ -1970,14 +2124,16 @@ function saveEdit(){
   const before=JSON.stringify(state), old=new Date(e.date), [y,m,d]=(v('edDate')||qlDay(old)).split('-').map(Number);
   // the account only moves if the amount or the account changed: a hand-corrected balance stays put
   if(amt!==+Number(e.amount).toFixed(2) || (v('edAcct')||null)!==(e.acctId||null)){
-    undoAcct(e); e.amount=amt; applyAcct(e, v('edAcct'), field==='income'?'in':'out'); }
+    const was={...e}, k=field==='income'?'acctAdd':'acctDeduct'; undoAcct(e); e.amount=amt; applyAcct(e, v('edAcct'), field==='income'?'in':'out');
+    const a=state.liquids.find(x=>x.id===e.acctId);   // same account: scale what was taken, so a newer exchange rate doesn't creep in
+    if(a && was.acctId===a.id && was.acctCur===e.acctCur && was.amount){ const nv=(was[k]||0)*amt/was.amount; a.amount=+(a.amount+(field==='income'?1:-1)*(nv-e[k])).toFixed(2); e[k]=nv; } }
   const when=new Date(y,m-1,d,old.getHours(),old.getMinutes()), mk=keyOf(when);
   e.date=when.toISOString();
   if(mk!==f.mk){ state.months[f.mk][field]=state.months[f.mk][field].filter(x=>x!==e); const to=ensureMonth(mk); to[field].push(e); }
-  const cat=field==='expenses'?v('edCat'):null, name=v('edName').trim();
-  if(cat && cat!==e.category) retag(e, cat);   // same shop everywhere, and remembered
+  const cat=field==='expenses'?v('edCat'):null, name=v('edName').trim(); e.type=v('edType')||e.type;
+  const n=cat && cat!==e.category ? retag(e, cat) : 0;   // same shop everywhere, and remembered
   if(name) e.name=name;
-  editing=null; render(); save(); toast(mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.', before);
+  editing=null; render(); save(); toast(n>1?`Saved. ${n} ${e.name} entries are now ${cat}.`:mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.', before); focusEntry(e.id);
 }
 
 /* removal — month-scoped or continuous */
@@ -1991,14 +2147,14 @@ function addMove(){
   const before=JSON.stringify(state), lkr=toLkr(amt,from.cur||"LKR"), inAmt=+fromLkr(lkr,to.cur||"LKR").toFixed(2);
   const d=new Date((document.getElementById("mvDate").value||todayISO())+"T12:00:00"), m=ensureMonth(keyOf(d));
   from.amount=+(from.amount-amt).toFixed(2); to.amount=+(to.amount+inAmt).toFixed(2);
-  (m.transfers=m.transfers||[]).push({ id:id(), name:from.name+" → "+to.name, amount:lkr, date:d.toISOString(), src:"move", fromId:from.id, toId:to.id, out:amt, in:inAmt });
+  (m.transfers=m.transfers||[]).push({ id:id(), name:from.name+" → "+to.name, amount:lkr, date:d.toISOString(), src:"move", fromId:from.id, toId:to.id, out:amt, in:inAmt, outCur:from.cur||"LKR", inCur:to.cur||"LKR" });
   document.getElementById("mvAmt").value="";
   render(); save(); toast("Moved "+fmt(lkr,from.cur||"LKR")+" to "+to.name+".", before);
 }
 function removeMove(mk,rid){
   const m=state.months[mk], t=m&&(m.transfers||[]).find(x=>x.id===rid); if(!t) return;
-  const before=JSON.stringify(state), add=(aid,v)=>{ const a=state.liquids.find(x=>x.id===aid); if(a&&v) a.amount=+(a.amount+v).toFixed(2); };
-  if(t.src==="move"){ add(t.fromId,t.out); add(t.toId,-t.in); } else undoAcct(t);
+  const before=JSON.stringify(state), back=(aid,v,cur)=>undoAcct({ acctId:aid, acctCur:cur, acctDeduct:v });
+  if(t.src==="move"){ back(t.fromId,t.out,t.outCur); back(t.toId,-t.in,t.inCur); } else undoAcct(t);
   m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); toast("Deleted.", before);
 }
 function drawMoves(){
@@ -2044,7 +2200,8 @@ function removeCurrency(code){
   render(); save();
 }
 function toggleRates(){ document.getElementById("ratesBox").classList.toggle("open"); }
-function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; render(); save();
+function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; editing=null; qlClear(); render(); save();
+  try{ localStorage.removeItem('ledger_v7_damaged'); }catch(e){} clearCachedToken();
   if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
   if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); })); }
 
@@ -2076,7 +2233,7 @@ function render(){
 
   // month nav
   document.getElementById("mLabel").textContent=labelOf(vk);
-  document.getElementById("mTag").textContent = viewIndex===0?"current":(viewIndex===-1?"last month":Math.abs(viewIndex)+" months ago");
+  document.getElementById("mTag").textContent = viewIndex===0?"current":(viewIndex===-1?"last month":viewIndex>0?(viewIndex===1?"next month":"in "+viewIndex+" months"):-viewIndex+" months ago");
   document.getElementById("nextBtn").disabled = viewIndex>=maxView();
 
   // currency dropdowns
@@ -2088,7 +2245,7 @@ function render(){
     ea.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ea.value=prev; }
   const ia=document.getElementById("incAcct");
-  if(ia){ const prev=ia.value;
+  if(ia){ const prev=ia.dataset.touched?ia.value:defaultAcct();
     ia.innerHTML='<option value="">No account</option>'+state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
     if(prev && state.liquids.some(a=>a.id===prev)) ia.value=prev; }
   qlFillAcct();
@@ -2115,7 +2272,7 @@ function render(){
 
   // categories
   document.getElementById("catChips").innerHTML = state.categories.map((c,i)=>`
-    <span class="cat-chip"><span class="dot" style="background:${CAT_COLORS[i%CAT_COLORS.length]}"></span><span class="cname-tap" role="button" onclick="setBudget(${jsq(c)})">${esc(c)}${state.budgets[c]?`<span class="bud-tag">${Math.round(state.budgets[c]/1000)}k/mo</span>`:''}</span>
+    <span class="cat-chip"><span class="dot" style="background:${CAT_COLORS[i%CAT_COLORS.length]}"></span><span class="cname-tap" role="button" onclick="setBudget(${jsq(c)})">${esc(c)}${budgetOf(c)?`<span class="bud-tag">${Math.round(budgetOf(c)/1000)}k/mo</span>`:''}</span>
       <span class="rm" onclick="removeCat(${jsq(c)})">✕</span></span>`).join("")||`<span class="empty">No categories.</span>`;
 
   // per-month lists
@@ -2124,7 +2281,7 @@ function render(){
   drawRules();
 
   // continuous
-  drawAccounts(); drawMoves(); drawGoals(); drawSort(); drawPayday();
+  drawAccounts(); drawBalanceLog(); drawMoves(); drawGoals(); drawSort(); drawPayday();
   document.getElementById("liquidsSum").textContent=fmt(sumLkr(state.liquids),cur);
 
   // HERO: total cash now — filtered by acctExclude
@@ -2136,7 +2293,7 @@ function render(){
   lb.textContent=fmt(cash,cur); lb.classList.toggle("negative",cash<0);
   document.getElementById("leftBreak").innerHTML = state.liquids.length
     ? state.liquids.map(a=>`<button class="acct-chip${excl.has(a.id)?" off":""}" onclick="toggleAcct(${jsq(a.id)})">${esc(a.name)}</button>`).join("")
-    : `add an account below to begin`;
+    : `<button class="start" onclick="showPage('money');document.getElementById('liqName').scrollIntoView({block:'center'});document.getElementById('liqName').focus()">Add your first account</button>`;
   fillSelect(document.getElementById("baselineCurPick"), curList(), state.baselineCur);
   const bi=document.getElementById("baselineInput");
   if(bi&&document.activeElement!==bi){
@@ -2152,7 +2309,7 @@ function render(){
     });
     const days=latest?Math.floor((Date.now()-latest)/(864e5)):999;
     const MOODS=[
-      { max:0,  cls:"thriving", msg:"All caught up! 🔥" },
+      { max:0,  cls:"thriving", msg:"All caught up!" },
       { max:2,  cls:"content",  msg:"Looking good! Anything to log today?" },
       { max:5,  cls:"sleepy",   msg:"Hey… got anything to account for today?" },
       { max:9,  cls:"sad",      msg:"I miss you… do you have anything to account for today?" },
@@ -2164,7 +2321,7 @@ function render(){
     if(pace && pace.end<0 && mi<3){ mi=Math.min(mi+1,3); hot=true; }
     const mood=MOODS[mi];
     const img=document.getElementById('mascotImg');
-    if(img){ const src=`funance_0${mi+1}_${mood.cls}.png`; if(!img.src.endsWith(src)) img.src=src; }
+    if(img){ const src=`cat_0${mi+1}_${mood.cls}.png`; if(!img.src.endsWith(src)) img.src=src; }
     const hc=document.getElementById("heroCard");
     if(hc){ hc.className=hc.className.replace(/\bmood-\w+/g,"").trim()+" mood-"+mood.cls; }
     const mm=document.getElementById("moodMsg"); if(mm) mm.textContent=hot?"We're running hot this month… easy does it?":mood.msg;
@@ -2227,7 +2384,7 @@ function drawIncome(m){
     const bits=[]; bits.push(day); if(acct) bits.push("→ "+esc(acct));
     const meta=`<span class="meta">${bits.join(" · ")}</span>`;
     if(editing && editing.id===e.id) return editBox(e,'income');
-    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${esc(e.name)} ${meta}</span>
+    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${esc(e.name)} ${meta}</span>
       <span class="amt in">+${fmt(e.amount,cur)}</span>
       <span class="x" onclick="removeMonth('income',${jsq(e.id)})">✕</span></div>`;
   }).join("");
@@ -2241,22 +2398,22 @@ function drawExpenses(m){
   document.getElementById("expenseSum").textContent = !all.length?"":(expQuery?`${exps.length} of ${all.length} · ${sumTxt}`:sumTxt);
   if(!all.length){ el.innerHTML=`<div class="empty">Nothing logged this month yet.</div>`; return; }
   if(!exps.length){ el.innerHTML=`<div class="empty">No matches for “${esc(expQuery)}”.</div>`; return; }
-  const catTotal={}; all.forEach(e=>{ catTotal[e.category]=(catTotal[e.category]||0)+e.amount; });
-  const groups={}; exps.forEach(e=>{ (groups[e.category]=groups[e.category]||[]).push(e); });
+  const catTotal=dict(); all.forEach(e=>{ catTotal[e.category]=(catTotal[e.category]||0)+e.amount; });
+  const groups=dict(); exps.forEach(e=>{ (groups[e.category]=groups[e.category]||[]).push(e); });
   const ordered=Object.keys(groups).sort((a,b)=>
     groups[b].reduce((s,e)=>s+e.amount,0)-groups[a].reduce((s,e)=>s+e.amount,0));
   el.innerHTML=ordered.map((cat,idx)=>{
     const items=groups[cat]; const tot=items.reduce((s,e)=>s+e.amount,0);
     const color=catColor(cat);
     const cid='c'+idx; const isOpen=openCats.has(cat)||!!expQuery;
-    const bud=state.budgets[cat], bt=catTotal[cat]||0, bp=bud?Math.min(100,bt/bud*100):0;
+    const bud=budgetOf(cat), bt=catTotal[cat]||0, bp=bud?Math.min(100,bt/bud*100):0;
     const budHtml=bud&&!expQuery?`<div class="bud"><div style="width:${bp}%;background:${bt>bud?'var(--bad)':bt>bud*0.85?'var(--gold)':'var(--accent)'}"></div></div><div class="bud-txt${bt>bud?' over':''}">${fmt(bt,cur)} of ${fmt(bud,cur)} budget${bt>bud?' · over by '+fmt(bt-bud,cur):' · '+fmt(bud-bt,cur)+' left'}</div>`:'';
     const count=items.length;
     const rows=items.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(e=>{
       const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
       const label=e.rough?`<span class="rough">~</span> ${esc(e.name)||'rough estimate'}`:esc(e.name);
       if(editing && editing.id===e.id) return editBox(e,'expenses');
-      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span></span>
+      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span></span>
         <span class="ci-amt">${fmt(e.amount,cur)}<span class="x" onclick="removeMonth('expenses',${jsq(e.id)})">✕</span></span></div>`;
     }).join("");
     return `<div class="cat-block">
@@ -2278,8 +2435,8 @@ function drawAccounts(){
   if(!state.liquids.length){ el.innerHTML=`<div class="empty">No accounts.</div>`; return; }
   el.innerHTML=state.liquids.map(a=>`
     <div class="acct-row">
-      <input class="acct-name" value="${esc(a.name)}" onchange="setAcctName(${jsq(a.id)}, this.value)">
-      <input class="acct-amt" type="number" value="${Number(a.amount)||0}" onchange="setAcctAmt(${jsq(a.id)}, this.value)">
+      <input class="acct-name" aria-label="Account name" value="${esc(a.name)}" onchange="setAcctName(${jsq(a.id)}, this.value)">
+      <input class="acct-amt" type="number" inputmode="decimal" aria-label="Balance" value="${Number(a.amount)||0}" onchange="setAcctAmt(${jsq(a.id)}, this.value)">
       <select onchange="setAcctCur(${jsq(a.id)}, this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${esc(c)}</option>`).join("")}</select>
       <span class="x" onclick="remove('liquids',${jsq(a.id)})">✕</span>
     </div>`).join("");
@@ -2338,7 +2495,7 @@ function drawTrend(){
 
 function drawPie(){
   const view=document.getElementById("chartView"); const cur=state.viewCur; const m=viewMonth();
-  const byCat={}; (m.expenses||[]).forEach(e=>{ byCat[e.category]=(byCat[e.category]||0)+e.amount; });
+  const byCat=dict(); (m.expenses||[]).forEach(e=>{ byCat[e.category]=(byCat[e.category]||0)+e.amount; });
   const entries=Object.entries(byCat).filter(([,v])=>v>0);
   if(!entries.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No spending this month yet.</div>`; return; }
   const total=entries.reduce((s,[,v])=>s+v,0); const cx=100,cy=100,r=80; let ang=-Math.PI/2,paths="",legend="";
@@ -2370,9 +2527,9 @@ function drawHeroBreak(){
   const earned=(m.income||[]).reduce((s,e)=>s+e.amount,0);
   const spent=(m.expenses||[]).reduce((s,e)=>s+e.amount,0);
   const net=earned-spent;
-  const byCat={};
+  const byCat=dict();
   (m.expenses||[]).forEach(e=>{ byCat[e.category]=(byCat[e.category]||0)+e.amount; });
-  const topCats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const allCats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]), topCats=allCats.slice(0,4), rest=allCats.slice(4).reduce((s,x)=>s+x[1],0);
   const isNow=viewIndex===0, pace=isNow?monthPace():null;
   const prev=catSpendTo(keyFromIndex(viewIndex-1), isNow?new Date().getDate():null);
   const delta=(c,v)=>{ const p=prev[c]; if(!p) return ''; const d=Math.round((v-p)/p*100); if(!d) return '';
@@ -2389,13 +2546,13 @@ function drawHeroBreak(){
     ${topCats.length?`<div class="hb-cats">`+topCats.map(([c,v])=>{
       const color=catColor(c);
       return `<div class="hb-cat-row"><span class="hb-cat-dot" style="background:${color}"></span><span>${esc(c)}${delta(c,v)}</span><span class="hb-val">${fmt(v,cur)}</span></div>`;
-    }).join("")+`</div>`:""}`;
+    }).join("")+(rest?`<div class="hb-cat-row"><span class="hb-cat-dot"></span><span>Everything else</span><span class="hb-val">${fmt(rest,cur)}</span></div>`:"")+`</div>`:""}`;
 }
 
 function drawHeroCur(){
   const el=document.getElementById('heroCurContent');
   if(!el) return;
-  const byCur={};
+  const byCur=dict();
   for(const a of state.liquids){
     const c=a.cur||'LKR';
     if(!byCur[c]) byCur[c]={total:0,accts:[]};
@@ -2422,6 +2579,11 @@ function checkBackup(d){
     if(!/^\d{4}-\d{2}$/.test(k)||!m||typeof m!=="object"){ delete d.months[k]; return; }
     ["expenses","income","transfers"].forEach(f=>{ if(m[f]!==undefined) m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>!isNaN(new Date(x.date))); }); });
   d.liquids=list(d.liquids,["amount"]); d.goals=list(d.goals,["target","saved"]);
+  ["rules","aliases","cancels","cancelledKeys"].forEach(k=>{ if(k in d) d[k]=(Array.isArray(d[k])?d[k]:[]).filter(Boolean); });
+  if("rules" in d) d.rules=d.rules.filter(x=>typeof x.kw==="string"&&typeof x.cat==="string");
+  if("aliases" in d) d.aliases=d.aliases.filter(x=>typeof x.has==="string"&&typeof x.name==="string");
+  if("balanceLog" in d) d.balanceLog=list(d.balanceLog,["from","to","explained"]);
+  if("rates" in d){ const n={}; Object.entries(d.rates||{}).forEach(([k,v])=>{ if(/^[A-Z]{2,5}$/.test(k)&&Number(v)>0) n[k]=Number(v); }); n.LKR=1; d.rates=n; }
   if("viewCur" in d) d.viewCur=cur(d.viewCur); if("baselineCur" in d) d.baselineCur=cur(d.baselineCur);
   return d;
 }
@@ -2452,7 +2614,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226125133';
+const BUILD = 'funance-20261226131052';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -2719,6 +2881,7 @@ function sbInit(){
     if((sbUser && sbUser.id) !== before){
       syncBlocked = false;
       const box=document.getElementById('syncChoice'); if(box) box.style.display='none';
+      if(before && !sbUser){ qlClear(); clearCachedToken(); checkInbox(); checkSms(); checkSmsDevice(); }   // signed out, by whatever route
     }
     renderSyncUI();
     // Don't call Supabase inside this callback (it can deadlock): defer it.
@@ -2757,8 +2920,8 @@ async function doPush(force){
   const { error } = await sb.from('ledgers').upsert({ user_id: sbUser.id, data: cloudPayload(), updated_at });
   if(error){ syncMsg('Sync failed: '+error.message); return; }
   setSyncMeta({ userId: sbUser.id, lastSyncedAt: updated_at, dirty: editNo!==sent });
-  if(smsToClear.length && editNo===sent){ const ids=smsToClear; smsToClear=[]; await sb.from('funance_sms').delete().in('id', ids); checkSms(); }
-  renderSyncUI();
+  if(editNo===sent) await clearWaiting();
+  renderSyncUI(); return true;
 }
 
 /* Called from save(): mark unsent edits (even while signed out or offline, so they
@@ -2774,15 +2937,19 @@ function queuePush(){
 
 /* Replace local data with the cloud copy, keeping this device's own settings. */
 function applyCloud(row){
-  hideToast(); smsToClear=[];
+  hideToast(); editing=null; toClear={ funance_sms:[], funance_inbox:[] };
   clearTimeout(pushTimer);
+  const mine=localStorage.getItem('ledger_v7'), keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
   pulling = true;
-  const keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
-  localStorage.setItem('ledger_v7', JSON.stringify({ ...row.data, ...keep }));
-  state = null; viewIndex = 0;
-  load();          // re-applies defaults, then renders
+  try{
+    localStorage.setItem('ledger_v7', JSON.stringify({ ...checkBackup(JSON.parse(JSON.stringify(row.data))), ...keep }));
+    state = null; viewIndex = 0;
+    load();          // re-applies defaults, then renders
+  }catch(e){         // a damaged cloud copy never replaces a good local one
+    if(mine) localStorage.setItem('ledger_v7', mine); state=null; load();
+    syncMsg('Your account copy could not be read, so this device kept its own.'); return;
+  }finally{ pulling = false; }
   renderDriveUI();
-  pulling = false;
   setSyncMeta({ userId: sbUser.id, lastSyncedAt: row.updated_at, dirty:false });
   renderSyncUI();
 }
@@ -2791,18 +2958,18 @@ function applyCloud(row){
 async function syncNow(){
   if(!sb || !sbUser || syncBlocked || !navigator.onLine) return;
   try{
-    const cloud = await fetchCloud();
+    const was=syncMeta().lastSyncedAt, cloud = await fetchCloud();
     const meta  = syncMeta();          // read AFTER the fetch: edits made meanwhile count
+    if(meta.lastSyncedAt!==was) return syncNow();   // an upload finished meanwhile, so that copy is already old
     const cloudHas = !!(cloud && cloud.data && Object.keys(cloud.data).length);
     if(meta.userId === sbUser.id){
       // This device has synced with this account before.
       if(meta.dirty) await pushNow();                     // unsent local edits (pushNow checks for conflicts)
-      else if(cloudHas && Math.abs(ts(cloud.updated_at) - ts(meta.lastSyncedAt)) > 1) applyCloud(cloud); // changed elsewhere
+      else if(cloudHas && Math.abs(ts(cloud.updated_at) - ts(meta.lastSyncedAt)) > 1 && !editing) applyCloud(cloud); // changed elsewhere
     } else if(meta.userId && hasLocalData()){
       askWhichCopy(cloud);         // this device holds ANOTHER account's data: never auto-upload it
     } else if(!cloudHas){
-      await pushNow(true);         // first device on this account: upload what's here
-      syncMsg('Your data is now backed up to your account.');
+      if(await pushNow(true)) syncMsg('Your data is now backed up to your account.');   // first device on this account
     } else if(!hasLocalData()){
       applyCloud(cloud);           // new device with nothing on it: pull
       syncMsg('Loaded your data from your account.');
@@ -2900,7 +3067,7 @@ document.addEventListener('visibilitychange', ()=>{
 });
 window.addEventListener('online', ()=>{ if(sbUser) syncNow(); });
 window.addEventListener('storage', e=>{
-  if(e.key==='ledger_v7' && e.newValue){ state=null; load(); renderDriveUI(); renderSyncUI(); }
+  if(e.key==='ledger_v7' && e.newValue){ hideToast(); editing=null; state=null; load(); renderDriveUI(); renderSyncUI(); }
 });
 
 load();

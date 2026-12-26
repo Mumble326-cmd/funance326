@@ -287,7 +287,7 @@ user action  <span class="c-punc">→</span>  mutate <span class="c-key">state</
     categories:   [<span class="c-str">"Food","Transport","Shopping","Bills","Fun","Other"</span>],
     months:       {},           <span class="c-com">// "2026-05": { income:[], expenses:[] }</span>
     liquids:      [],           <span class="c-com">// your accounts / cash holdings</span>
-    goals:        [],           <span class="c-com">// savings targets (Bangladesh trip)</span>
+    goals:        [],           <span class="c-com">// savings targets</span>
     acctExclude:  [],           <span class="c-com">// accounts hidden from hero total</span>
   };
 }</code></pre>
@@ -315,7 +315,7 @@ user action  <span class="c-punc">→</span>  mutate <span class="c-key">state</
       <div class="acc">
         <div class="acc-head" onclick="acc(this)"><div><span class="at">goals</span> <span class="ad">— savings targets</span></div><span class="chev">›</span></div>
         <div class="acc-body">
-          <p><code>{ id, name, target, saved, cur }</code>. This is where the Bangladesh trip lives — set a target, log progress, watch the gap close.</p>
+          <p><code>{ id, name, target, saved, cur }</code>. Set a target, log progress, watch the gap close.</p>
         </div>
       </div>
       <div class="acc">
@@ -373,7 +373,7 @@ user action  <span class="c-punc">→</span>  mutate <span class="c-key">state</
         <div class="ftile"><div class="ico">💵</div><div class="ft">Income logging</div><div class="fd">Amount, type, date, account. Credits the chosen account and flows into the total.</div></div>
         <div class="ftile"><div class="ico">🧾</div><div class="ft">Spending</div><div class="fd">Log expenses by category. Item view or grouped category view, with collapsible groups.</div></div>
         <div class="ftile"><div class="ico">🏦</div><div class="ft">Accounts</div><div class="fd">Multiple holdings, each with its own currency. Editable balances.</div></div>
-        <div class="ftile"><div class="ico">🎯</div><div class="ft">Savings targets</div><div class="fd">Set a goal + currency, track progress. Home of the Bangladesh trip.</div></div>
+        <div class="ftile"><div class="ico">🎯</div><div class="ft">Savings targets</div><div class="fd">Set a goal + currency, track progress. </div></div>
         <div class="ftile"><div class="ico">🌍</div><div class="ft">Multi-currency</div><div class="fd">View in any currency, edit rates, add/remove currencies, refresh rates.</div></div>
         <div class="ftile"><div class="ico">🃏</div><div class="ft">Hero card</div><div class="fd">Three slides — Balance / Month / Currencies — with dot navigation &amp; mascot.</div></div>
         <div class="ftile"><div class="ico">📊</div><div class="ft">Insights</div><div class="fd">Trend chart + category pie, drawn from the month's data.</div></div>

@@ -1,6 +1,6 @@
 /* Funance service worker — offline support.
    Cache version is bumped automatically by .githooks/pre-commit on every commit. */
-const CACHE = 'funance-20261226125133';
+const CACHE = 'funance-20261226131052';
 const SHARE = 'funance-share';   // holds one shared text until the page picks it up
 const ASSETS = [
   './',
@@ -9,13 +9,12 @@ const ASSETS = [
   './vendors.json',
   './icon-192.png',
   './icon-512.png',
-  './digi-funance-clean.png',
-  './funance_01_thriving.png',
-  './funance_02_content.png',
-  './funance_03_sleepy.png',
-  './funance_04_sad.png',
-  './funance_05_sick.png',
-  './funance_06_cold.png'
+  './cat_01_thriving.png',
+  './cat_02_content.png',
+  './cat_03_sleepy.png',
+  './cat_04_sad.png',
+  './cat_05_sick.png',
+  './cat_06_cold.png'
 ];
 
 self.addEventListener('install', e => {

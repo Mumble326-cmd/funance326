@@ -16,7 +16,8 @@ Public: other people use it too, so never break signed-out behaviour.
 ## How it's deployed
 - Hosted on **GitHub Pages** (static hosting, no server of our own).
 - Pushing to `main` rebuilds the live site in ~1 minute: https://mumble326-cmd.github.io/funance326/
-- Pushes must come from Abdullah's own terminal (Claude's sandbox can't push).
+- Work on a branch, run the checks, then fast-forward `main`.
+- This repo is PUBLIC: no real names, shops, card digits or amounts in code, comments or docs.
 
 ## Data model (do not break this)
 - Local copy: browser **localStorage** key **`ledger_v7`**. NEVER rename it, or every
@@ -66,6 +67,12 @@ Public: other people use it too, so never break signed-out behaviour.
 - `vendors.json` is PUBLIC: well-known shops only, never personal ones. To add a shop, put its
   name under a category. Personal answers live in `state.rules`, inside the private ledger.
 - `Shops to sort` (Spending) lists everything under Other that hasn't been answered for.
+
+## Balance changes and private names
+- `correctBalance()` is the only way a balance is typed over. It adds a note to
+  `state.balanceLog` (date, from, to, `explained`), which syncs with the ledger.
+- `explainGap()` turns the gap into an entry on no account, because the balance is already right.
+- `state.aliases` holds the owner's own renames for bank names. Never hard-code those.
 
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
