@@ -23,8 +23,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Funance">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="logo-tile-192.png">
+<link rel="icon" type="image/png" href="logo-tile-192.png">
 <!-- GIS is loaded on-demand (lazy) inside requestToken() — NOT here.
      Loading it eagerly lets Google auto-trigger FedCM/One Tap popups on startup. -->
 <!-- Supabase JS — email/password login + cloud sync. Loaded async; the app works
@@ -3112,7 +3112,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227123019';
+const BUILD = 'funance-20261227124714';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

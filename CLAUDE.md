@@ -97,6 +97,8 @@ Public: other people use it too, so never break signed-out behaviour.
 ## Logo and boot animation
 - Logo and app icon: an F made of tiles, with a yellow dot (`#ffcf3f`) as the last piece. The dot stands for
   money put away, and it is also the full stop in the wordmark.
+- Changing the app icon? Give the files NEW names and update `manifest.json`, `sw.js` and `index.html`.
+  Chrome only swaps an installed app's icon when its address changes.
 - `bootPlay()` runs once per launch (sessionStorage `funance_boot`). It skips reloads, shared texts and
   `prefers-reduced-motion`, any tap ends it, and a 5 second limit removes it whatever happens.
 - `BOOT_CAT` is a 4-frame strip made from the cat art: jump, swat, sit, blink.
