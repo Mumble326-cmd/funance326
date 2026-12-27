@@ -34,7 +34,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" async onload="window.sbInit&&sbInit()"></script>
 <title>Funance</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600&display=swap');
 
   :root {
     --bg:#0a0e0c; --panel:#13171a; --panel-2:#1a2024; --line:#28312f; --line-soft:#1f2724;
@@ -423,51 +423,76 @@
   .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
 
   /* The PDF. It is its own document (#report, built by buildReport), not the app screen:
-     printing hides the whole app and shows only the report. */
+     printing hides the whole app and shows only the report.
+     Colour always means the same thing: green = kept or on track, clay = over, grey-green = spent. */
   #report { display:none; }
-  @page { size:A4; margin:15mm 14mm 16mm;
-    @bottom-left { content:"Funance"; font:8pt 'Spline Sans Mono',monospace; color:#66736d; }
-    @bottom-right { content:counter(page) " / " counter(pages); font:8pt 'Spline Sans Mono',monospace; color:#66736d; } }
+  @page { size:A4; margin:13mm 14mm 15mm;
+    @bottom-left { content:"Funance"; font:8pt 'Spline Sans',sans-serif; color:#66736d; }
+    @bottom-right { content:counter(page) " / " counter(pages); font:8pt 'Spline Sans',sans-serif; color:#66736d; } }
   @media print {
     html, body { background:#fff !important; }
     body { color:#16211c; max-width:none; margin:0; padding:0; }
     body > *:not(#report) { display:none !important; }
-    #report { display:block; font:8.5pt/1.45 var(--mono); font-variant-numeric:tabular-nums;
-      -webkit-print-color-adjust:exact; print-color-adjust:exact; }   /* exact = keep the bars' colour */
-    #report h1 { font:600 25pt/1.1 var(--display); letter-spacing:-0.4pt; }
-    #report h2 { font:600 12.5pt/1.2 var(--display); margin:0 0 6pt; break-after:avoid; }
-    #report p { max-width:125mm; }
-    #report .soft { color:#5d6963; }
-    #report .over { color:#a93a28; }
-    #report .r-top { display:flex; justify-content:space-between; align-items:flex-end; padding-bottom:8pt; border-bottom:1.5pt solid #16211c; }
-    #report .r-top .soft { text-align:right; font-size:8pt; }
-    #report .r-lead { font:400 12.5pt/1.4 var(--display); margin:11pt 0 13pt; }
-    #report .r-figs { display:grid; grid-template-columns:repeat(3,1fr); margin-bottom:17pt; }
-    #report .r-figs > div + div { border-left:.6pt solid #c9d1cc; padding-left:12pt; }
-    #report .r-figs b { display:block; font:600 19pt/1.2 var(--display); }
-    #report .r-sec { margin-bottom:17pt; break-inside:avoid; }
-    #report .r-two { display:grid; grid-template-columns:1fr 1fr; gap:0 11mm; }
-    #report table { width:100%; border-collapse:collapse; }
-    #report th { font-weight:400; color:#5d6963; font-size:7.5pt; text-align:left; padding:0 0 3pt; }
-    #report td { padding:3.6pt 0; border-top:.5pt solid #dce2de; vertical-align:middle; }
-    #report th.n, #report td.n { text-align:right; white-space:nowrap; padding-left:9pt; }
-    #report tr { break-inside:avoid; }
-    #report tfoot td { border-top:1pt solid #16211c; font-weight:600; }
-    #report .r-bar { position:relative; height:7pt; background:#eaefec; }
-    #report .r-bar i { position:absolute; left:0; top:0; bottom:0; background:#0e7c46; }
-    #report .r-bar u { position:absolute; top:-2pt; bottom:-2pt; width:1.2pt; background:#16211c; }   /* budget mark */
-    #report .r-trend { display:flex; gap:9pt; align-items:flex-end; }
-    #report .r-trend > div { flex:1; text-align:center; font-size:7.5pt; }
-    #report .r-trend i { display:block; background:#a9cdb9; margin:2pt 0 3pt; }
-    #report .r-trend .on i { background:#0e7c46; }
-    #report .r-trend .on { font-weight:600; }
+    #report { display:block; font:9pt/1.45 'Spline Sans',system-ui,sans-serif; font-variant-numeric:tabular-nums;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact;   /* exact = keep the colours */
+      --deep:#0b4a30; --good:#0e7c46; --mint:#cfe8da; --spent:#7d9a8c; --clay:#c2573a; --clay-ink:#a5432a; --rule:#dfe6e2; --soft:#5a6761; }
+    #report h2 { font:600 15pt/1.2 var(--display); letter-spacing:-.2pt; margin:0 0 2pt; break-after:avoid; }
+    #report h2 + p { color:var(--soft); margin:0 0 9pt; }
+    #report .soft { color:var(--soft); } #report .over { color:var(--clay-ink); } #report .good { color:var(--good); }
+    #report .r-sec { margin-bottom:18pt; break-inside:avoid; }
+    #report .r-two { display:grid; grid-template-columns:1fr 1fr; gap:0 12mm; }
     #report .r-new { break-before:page; }
-    #report .r-days { columns:2; column-gap:11mm; }
-    #report .r-day { break-inside:avoid; margin-bottom:6pt; }
-    #report .r-day > div { display:flex; gap:6pt; padding:.7pt 0; font-size:8pt; line-height:1.35; }
-    #report .r-day > div:first-child { font-weight:600; border-bottom:.6pt solid #16211c; margin-bottom:1.5pt; }
-    #report .r-day span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
-    #report .r-day span:last-child { white-space:nowrap; }
+
+    /* Opening panel: how much was kept */
+    #report .r-hero { position:relative; background:var(--deep); color:#fff; border-radius:12pt; padding:17pt 19pt 16pt; margin-bottom:13pt; }
+    #report .r-hero .r-when { display:flex; justify-content:space-between; color:#bfdccd; }
+    #report .r-hero .r-when b { font-weight:600; color:#fff; }
+    #report .r-hero h1 { font:600 31pt/1.08 var(--display); letter-spacing:-.7pt; margin:15pt 72pt 6pt 0; text-wrap:balance; }
+    #report .r-hero p { font-size:10.5pt; color:#dcece4; max-width:118mm; }
+    #report .r-hero img { position:absolute; right:17pt; top:36pt; width:62pt; height:62pt; image-rendering:pixelated; }
+    #report .r-split { display:flex; gap:1.5pt; height:19pt; margin:15pt 0 9pt; border-radius:4pt; overflow:hidden; }
+    #report .r-keys { display:flex; flex-wrap:wrap; gap:7pt 20pt; }
+    #report .r-keys span { color:#bfdccd; font-size:8.5pt; } #report .r-keys b { display:block; font-size:11pt; font-weight:600; color:#fff; }
+    #report .r-keys i { display:inline-block; width:7pt; height:7pt; border-radius:2pt; margin-right:4pt; }
+
+    /* The one suggestion */
+    #report .r-try { display:grid; grid-template-columns:1fr auto; gap:5mm 11mm; align-items:center; background:#f3ead2; border-radius:12pt; padding:13pt 19pt; margin-bottom:20pt; break-inside:avoid; }
+    #report .r-try h2 { font-size:17pt; margin-bottom:3pt; } #report .r-try p { color:#4b4a3c; margin:0; font-size:9.5pt; }
+    #report .r-try .r-win { text-align:right; color:#4b4a3c; } #report .r-win b { display:block; font:600 24pt/1.1 var(--display); color:var(--good); white-space:nowrap; }
+
+    /* Bars against a target. All start at the same line, the easiest comparison for the eye. */
+    #report .r-cat { display:grid; grid-template-columns:27mm 1fr 19mm 37mm; gap:8pt; align-items:center; padding:4.6pt 0; }
+    #report .r-cat > :nth-child(3) { text-align:right; font-weight:600; } 
+    #report .r-line { position:relative; height:12pt; }
+    #report .r-line i { position:absolute; top:0; bottom:0; } #report .r-line .s { background:var(--spent); border-radius:2pt 0 0 2pt; }
+    #report .r-line .o { background:var(--clay); border-radius:0 2pt 2pt 0; } #report .r-line .room { background:var(--mint); border-radius:0 2pt 2pt 0; }
+    #report .r-line u { position:absolute; top:-3pt; bottom:-3pt; width:1.4pt; background:#16211c; }
+    #report .r-legend { display:flex; gap:14pt; color:var(--soft); font-size:8.5pt; margin-top:6pt; } #report .r-legend i { display:inline-block; width:8pt; height:8pt; border-radius:2pt; margin-right:4pt; }
+
+    /* Calendar */
+    #report .r-pat { display:grid; grid-template-columns:106mm 1fr; gap:11mm; align-items:start; }
+    #report .r-cal { display:grid; grid-template-columns:repeat(7,1fr); gap:2.5pt; } #report .r-cal .wd { color:var(--soft); font-size:8pt; text-align:center; }
+    #report .r-cal .d { height:32pt; border-radius:4pt; padding:3pt 5pt; font-size:7.5pt; line-height:1.3; } #report .r-cal .d b { display:block; text-align:right; font-size:9.5pt; font-weight:600; margin-top:1.5pt; }
+    #report .r-cal .h0 { border:1pt solid var(--good); color:var(--good); } #report .r-cal .h1 { background:#e6eeea; } #report .r-cal .h2 { background:#bfd2c8; } #report .r-cal .h3 { background:#7d9a8c; color:#fff; } #report .r-cal .h4 { background:#35584a; color:#fff; } #report .r-cal .later { background:#f7f9f8; color:#a3aea8; }
+    #report .r-fact { padding:0 0 9pt; } #report .r-fact + .r-fact { border-top:.6pt solid var(--rule); padding-top:9pt; } #report .r-fact b { display:block; font:600 14pt/1.2 var(--display); }
+
+    /* Kept each month: up from the line = kept, down = overspent */
+    #report .r-kept { display:flex; gap:9pt; } #report .r-kept > div { flex:1; text-align:center; font-size:8.5pt; }
+    #report .r-kept .up { display:flex; flex-direction:column; justify-content:flex-end; border-bottom:1pt solid #16211c; } #report .r-kept .up i { display:block; background:var(--good); border-radius:3pt 3pt 0 0; }
+    #report .r-kept .dn i { display:block; background:var(--clay); border-radius:0 0 3pt 3pt; } #report .r-kept .on { font-weight:600; }
+
+    #report table { width:100%; border-collapse:collapse; } #report tr { break-inside:avoid; }
+    #report th { font-weight:400; color:var(--soft); font-size:8.5pt; text-align:left; padding:0 0 3pt; }
+    #report td { padding:3.6pt 0; border-top:.6pt solid var(--rule); vertical-align:middle; }
+    #report th.n, #report td.n { text-align:right; white-space:nowrap; padding-left:9pt; }
+    #report tfoot td { border-top:1pt solid #16211c; font-weight:600; }
+    #report .r-goal { height:10pt; background:var(--mint); border-radius:5pt; overflow:hidden; margin:6pt 0; } #report .r-goal i { display:block; height:100%; background:var(--good); }
+
+    #report .r-days { columns:2; column-gap:12mm; margin-top:7pt; }
+    #report .r-day { break-inside:avoid; margin-bottom:5pt; }
+    #report .r-day > div { display:flex; gap:6pt; padding:.6pt 0; font-size:8.5pt; line-height:1.3; }
+    #report .r-day > div:first-child { font-weight:600; border-bottom:.6pt solid #9fb0a8; margin-bottom:1.5pt; }
+    #report .r-day span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; } #report .r-day span:last-child { white-space:nowrap; }
   }
 
   /* Phones: 16px fields (iPhones zoom in on anything smaller), room for the currency name */
@@ -2252,9 +2277,13 @@ function downloadSnapshot(){ const html="<!DOCTYPE html>\n"+document.documentEle
    ============================================================ */
 function printMonth(){ printReport(false); }
 function printAll(){ printReport(true); }
-function printReport(all){
+async function printReport(all){
   if(state.privacyMode && !confirm('Your figures are hidden on screen, but the PDF will show them. Continue?')) return;
   buildReport(all);
+  // The report's fonts and cat only download when needed. Wait for them, but never more than 2 seconds.
+  const img=document.querySelector('#report img');
+  const ready=[...['400 9pt "Spline Sans"','600 9pt "Spline Sans"','600 20pt Fraunces'].map(f=>document.fonts.load(f)), img&&img.decode()];
+  await Promise.race([Promise.allSettled(ready), new Promise(r=>setTimeout(r,2000))]);
   document.title='Funance '+(all?'all months':labelOf(viewKey()));   // becomes the file name
   window.print();
 }
@@ -2262,13 +2291,88 @@ function printReport(all){
 window.addEventListener('beforeprint',()=>{ if(document.title==='Funance' && state) buildReport(false); });
 window.addEventListener('afterprint',()=>setTimeout(()=>{ document.title='Funance'; },1000));
 
-function rNum(lkr){ const c=state.viewCur; return Math.abs(fromLkr(lkr,c)).toLocaleString('en-GB',{minimumFractionDigits:c==='LKR'?0:2,maximumFractionDigits:c==='LKR'?0:2}); }
-function rSigned(lkr){ return (lkr<0?'−':'')+rNum(lkr); }
-function rHead(title, sub){ return `<div class="r-top"><h1>${esc(title)}</h1><div class="soft">${sub}<br>All amounts in ${esc(state.viewCur)}</div></div>`; }
-function rFigs(inn, out){ const left=inn-out;
-  return `<div class="r-figs"><div><span class="soft">Money in</span><b>${inn?rNum(inn):'None logged'}</b></div>
-    <div><span class="soft">Money out</span><b>${rNum(out)}</b></div>
-    <div><span class="soft">${left<0&&inn?'Overspent by':'Left over'}</span><b class="${left<0&&inn?'over':''}">${inn?rNum(left):'n/a'}</b></div></div>`; }
+const R_BIG=15000, R_SMALL=1000;   // LKR: a one-off is R_BIG or more, a small buy is under R_SMALL
+// Never suggested as a habit to cut: needs, debts, and tags that don't describe a habit.
+const R_NEEDS=['Groceries','Health','Tax','Debt','Cash','Other','Travel','Bills','Savings',...FIXED_CATS];
+function rNum(lkr){ const c=state.viewCur, d=c==='LKR'?0:2; return Math.abs(fromLkr(lkr,c)).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function rShort(lkr){ const v=Math.abs(fromLkr(lkr,state.viewCur)); return v>=10000?Math.round(v/1000)+'k':v>=1000?(v/1000).toFixed(1)+'k':String(Math.round(v)); }
+function rMedian(a){ if(!a.length) return 0; const s=[...a].sort((x,y)=>x-y), h=s.length>>1; return s.length%2?s[h]:(s[h-1]+s[h])/2; }
+/* Sort a month's money into what it was for. Money put in Savings is kept, not spent. */
+function reportSplit(key, day){
+  const m=state.months[key]||{}, upTo=e=>day==null||new Date(e.date).getDate()<=day, ex=(m.expenses||[]).filter(upTo);
+  const o={ inn:sumAmt((m.income||[]).filter(upTo)), saved:0, regular:[], big:[], daily:[] };
+  ex.forEach(e=>{ if(e.category==='Savings') o.saved+=e.amount; else if(isFixedExp(e)) o.regular.push(e); else if(e.amount>=R_BIG) o.big.push(e); else o.daily.push(e); });
+  o.out=sumAmt(ex)-o.saved; o.left=o.inn-o.out-o.saved; o.kept=o.left+o.saved;
+  o.cat=dict(); o.daily.forEach(e=>{ o.cat[e.category]=(o.cat[e.category]||0)+e.amount; });
+  return o;
+}
+/* The opening panel. The bar is the whole of what came in, cut into where it went. */
+function rHero(when, sub, o, months, isNow){
+  const rate=o.inn?Math.round(o.kept/o.inn*100):0, short=o.inn&&o.kept<0;
+  const h1=!o.inn?`You spent ${rNum(o.out)}`:short?`${rNum(o.kept)} more went out than came in`:`You kept ${rate}% of what came in${isNow?' so far':''}`;
+  const p=!o.inn?'Log your income to see how much of it you keep.':
+    short?(o.saved?`You also put ${rNum(o.saved)} in savings, all from money you already had.`:`${months>1?'These months':'This month'} ran on money you already had.`):
+    o.saved&&o.left>=0?`${rNum(o.saved)} went to savings and ${rNum(o.left)} was left over.`:
+    o.saved?`You put ${rNum(o.saved)} in savings, then dipped into ${rNum(o.left)} you already had.`:
+    `That is ${rNum(o.kept)} left over. Move some to savings before it gets spent.`;
+  const parts=[['Regular costs',sumAmt(o.regular),'#6f9a86'],['Everyday',sumAmt(o.daily),'#a9c9b9'],['One-offs',sumAmt(o.big),'#d98f73'],['Saved',o.saved,'#f0c869'],['Left over',Math.max(0,o.left),'#fae6b4']].filter(x=>x[1]>0);
+  const cat=short||!o.inn&&o.out?(short?'04_sad':'02_content'):rate>=20?'01_thriving':'02_content';
+  return `<div class="r-hero"><div class="r-when"><b>${esc(when)}</b><span>${sub} · amounts in ${esc(state.viewCur)}</span></div>
+    <h1>${h1}</h1><img src="cat_${cat}.png" alt=""><p>${p}</p>
+    <div class="r-split">${parts.map(x=>`<div style="flex:${x[1]};background:${x[2]}"></div>`).join('')}</div>
+    <div class="r-keys">${o.inn?`<span>Came in<b>${rNum(o.inn)}</b></span>`:''}${parts.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]}<b>${rNum(x[1])}</b></span>`).join('')}</div></div>`;
+}
+/* One suggestion: the habit that costs the most, and what skipping one in four would keep. */
+function rTry(o, isNow){
+  const by=dict(); o.daily.forEach(e=>{ if(R_NEEDS.includes(e.category)||e.rough) return; const h=by[e.category]||(by[e.category]={c:e.category,n:0,t:0}); h.n++; h.t+=e.amount; });
+  const h=Object.values(by).filter(x=>x.n>=4).sort((a,b)=>b.t-a.t)[0]; if(!h) return '';
+  const skip=Math.max(1,Math.round(h.n/4)), win=skip*h.t/h.n, thing={Transport:'trip','Food delivery':'order',Food:'meal'}[h.c]||'buy';
+  return `<div class="r-try"><div><h2>One thing to try: ${skip} fewer ${esc(h.c)} ${thing}${skip===1?'':'s'}</h2>
+    <p>You paid for ${esc(h.c)} ${h.n} times${isNow?' so far':''}, about ${rNum(h.t/h.n)} each. Skip one in four next month and move the difference to savings on payday.</p></div>
+    <div class="r-win"><b>+${rNum(win)}</b>kept a month<br>${rNum(win*12)} over a year</div></div>`;
+}
+/* Each everyday category against its budget, or against your usual when it has none. */
+function rTargets(o, past, isNow){
+  const names=[...new Set([...Object.keys(o.cat),...past.flatMap(x=>Object.keys(x.cat))])];
+  const rows=names.map(c=>{ const b=budgetOf(c); return {c,v:o.cat[c]||0,b,t:b||rMedian(past.map(x=>x.cat[c]||0))}; }).filter(x=>x.v>0||x.t>0).sort((a,b)=>b.v-a.v).slice(0,9);
+  if(!rows.length) return '';
+  const hi=Math.max(...rows.map(x=>Math.max(x.v,x.t))), w=v=>v/hi*100+'%';
+  return `<div class="r-sec"><h2>Everyday spending against your usual</h2><p>${past.length?`The line is your budget, or your usual amount${isNow?' by this day of the month':''} if there is no budget.`:'Your usual amounts appear here after a month or two of logging.'}</p>`+
+    rows.map(x=>{ const d=x.v-x.t, flat=Math.abs(d)<Math.max(100,x.t*.05), over=d>0, what=x.b?'budget':'usual';
+      return `<div class="r-cat"><span>${esc(x.c)}</span><div class="r-line"><i class="s" style="left:0;width:${w(x.t?Math.min(x.v,x.t):x.v)}"></i>${x.t?(over?`<i class="o" style="left:${w(x.t)};width:${w(d)}"></i>`:`<i class="room" style="left:${w(x.v)};width:${w(-d)}"></i>`)+`<u style="left:${w(x.t)}"></u>`:''}</div>
+        <span>${rNum(x.v)}</span><span class="${!x.t||flat?'soft':over?'over':'good'}">${!x.t?(past.length?'new this month':''):flat?`on ${what}`:`${rNum(d)} ${over?'over':'under'} ${what}`}</span></div>`; }).join('')+
+    (past.length?`<div class="r-legend"><span><i style="background:var(--spent)"></i>Spent</span><span><i style="background:var(--clay)"></i>Over</span><span><i style="background:var(--mint)"></i>Room left</span></div>`:'')+'</div>';
+}
+/* Everyday spending as a calendar, so habits show up as columns and streaks. */
+function rPatterns(vk, o, last){
+  const y=+vk.slice(0,4), mo=+vk.slice(5)-1, dim=new Date(y,mo+1,0).getDate(), lead=(new Date(y,mo,1).getDay()+6)%7;
+  const day=Array(dim+1).fill(0); o.daily.forEach(e=>{ day[new Date(e.date).getDate()]+=e.amount; });
+  if(vk===thisKey()&&!day[last]) last--;   // today isn't over, so it can't be a no-spend day yet
+  const seen=day.slice(1,last+1), spent=seen.filter(v=>v>0).sort((a,b)=>a-b); if(!spent.length) return '';
+  const q=f=>spent[Math.min(spent.length-1,Math.floor(spent.length*f))], cut=[q(.25),q(.5),q(.75)];
+  const cells=day.slice(1).map((v,i)=>{ const n=i+1; return n>last?`<div class="d later">${n}</div>`:`<div class="d h${v?1+cut.filter(c=>v>c).length:0}">${n}${v?`<b>${rShort(v)}</b>`:''}</div>`; }).join('');
+  const none=seen.filter(v=>!v).length, facts=[[`${none} no-spend ${none===1?'day':'days'}`,none?'Outlined in green. Each one is a win worth repeating.':'Try for one next month. Pick the day now.']];
+  if(last>=14){ const wd=[0,1,2,3,4,5,6].map(i=>{ const v=seen.filter((_,j)=>(j+lead)%7===i); return {i,a:v.reduce((s,x)=>s+x,0)/v.length}; }).sort((a,b)=>b.a-a.a);
+    const nm=i=>['Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays','Sundays'][i];
+    facts.push([`${nm(wd[0].i)} cost the most`,`About ${rNum(wd[0].a)} each, against ${rNum(wd[6].a)} on ${nm(wd[6].i)}.`]); }
+  const small=o.daily.filter(e=>e.amount<R_SMALL&&!e.rough); if(small.length>=5) facts.push([`${small.length} small buys`,`Each under ${rNum(R_SMALL)}, together ${rNum(sumAmt(small))}.`]);
+  return `<div class="r-sec"><h2>When you spend</h2><p>Everyday spending by day. Darker means more. Regular costs and one-offs are left out.</p><div class="r-pat"><div class="r-cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="wd">${d}</div>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
+    <div>${facts.map(f=>`<div class="r-fact"><b>${f[0]}</b><span class="soft">${f[1]}</span></div>`).join('')}</div></div></div>`;
+}
+function rKept(keys, on, H){
+  const v=keys.map(k=>({k,x:reportSplit(k)})).filter(z=>z.x.inn>0); if(v.length<2) return '';
+  const up=Math.max(0,...v.map(z=>z.x.kept)), dn=Math.max(0,...v.map(z=>-z.x.kept)), s=H/Math.max(1,up+dn);
+  return `<div class="r-sec"><h2>What you kept each month</h2><p>Savings plus what was left over. Below the line, more went out than came in.</p><div class="r-kept">`+
+    v.map(z=>{ const a=z.x.kept, h=Math.max(1.5,Math.abs(a)*s), pos=a>=0;
+      return `<div class="${z.k===on?'on':''}"><div class="up" style="height:${up*s+15}pt">${pos?`${rShort(a)}<i style="height:${h}pt"></i>`:''}</div><div class="dn" style="height:${dn?dn*s+15:0}pt">${pos?'':`<i style="height:${h}pt"></i><span class="over">−${rShort(a)}</span>`}</div>${shortLabel(z.k)}${z.k===thisKey()?' so far':''}</div>`; }).join('')+'</div></div>';
+}
+/* One goal, the closest to done. */
+function rGoal(){
+  const g=(state.goals||[]).filter(x=>x.target>0&&(x.saved||0)<x.target).sort((a,b)=>b.saved/b.target-a.saved/a.target)[0]; if(!g) return '';
+  const p=Math.round((g.saved||0)/g.target*100);
+  return `<div class="r-sec"><h2>${esc(g.name)}: ${p}% there</h2><div class="r-goal"><i style="width:${p}%"></i></div><span class="soft">${rNum(g.saved||0)} saved, ${rNum(g.target-(g.saved||0))} to go.</span></div>`;
+}
+function rTable(title, cols, rows, foot){ return `<div class="r-sec"><h2>${title}</h2><table><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody>${foot||''}</table></div>`; }
 /* Every entry of a month, day by day. */
 function rDays(m){
   const days=dict(), add=(e,inn)=>{ const k=qlDay(new Date(e.date)); (days[k]=days[k]||[]).push({...e,inn}); };
@@ -2277,7 +2381,7 @@ function rDays(m){
     const out=sumAmt(days[k].filter(e=>!e.inn));
     const d=new Date(+k.slice(0,4),k.slice(5,7)-1,+k.slice(8)).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
     return `<div class="r-day"><div><span>${d}</span><span>${out?rNum(out):''}</span></div>`+
-      days[k].sort((a,b)=>b.inn-a.inn||b.amount-a.amount).map(e=>`<div><span>${e.rough?'~ ':''}${esc(e.name||'Rough estimate')} <span class="soft">${esc(e.inn?'money in':e.category)}</span></span><span>${e.inn?'+':''}${rNum(e.amount)}</span></div>`).join('')+'</div>';
+      days[k].sort((a,b)=>b.inn-a.inn||b.amount-a.amount).map(e=>`<div><span>${e.rough?'~ ':''}${esc(e.name||'Rough estimate')} <span class="soft">${esc(e.inn?'money in':e.category)}</span></span><span class="${e.inn?'good':''}">${e.inn?'+':''}${rNum(e.amount)}</span></div>`).join('')+'</div>';
   }).join('')+'</div>';
 }
 function buildReport(all){
@@ -2286,63 +2390,37 @@ function buildReport(all){
   el.innerHTML=all?reportAll():reportMonth();
 }
 function reportMonth(){
-  const vk=viewKey(), m=state.months[vk]||{}, ex=m.expenses||[], isNow=vk===thisKey(), today=new Date();
-  const out=sumAmt(ex), inn=sumAmt(m.income), name=labelOf(vk), monthName=name.split(' ')[0];
-  // A month still running is compared with the same day last month, not with the whole of it.
-  const pk=keyFromIndex(viewIndex-1), hasPrev=((state.months[pk]||{}).expenses||[]).length>0;
-  const now=catSpendTo(vk), prev=catSpendTo(pk,isNow?today.getDate():null);
-  const prevOut=Object.values(prev).reduce((a,b)=>a+b,0), diff=out-prevOut, prevName=labelOf(pk).split(' ')[0];
-  const head=rHead(name, isNow?'Up to '+today.toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'Full month');
-  if(!ex.length && !inn) return head+'<p class="r-lead">Nothing logged this month.</p>';
-
-  const cats=Object.keys(now).sort((a,b)=>now[b]-now[a]), top=cats[0];
-  const lead=!ex.length?'No spending logged this month.':
-    `${esc(top)} took the most, ${Math.round(now[top]/out*100)}% of what you spent.`+
-    (hasPrev?` In total you spent ${rNum(diff)} ${diff<0?'less':'more'} than ${isNow?'by this point in':'in'} ${prevName}.`:'');
-
-  const scale=Math.max(1,...cats.map(c=>Math.max(now[c],budgetOf(c)))), anyBud=cats.some(c=>budgetOf(c));
-  const catRows=cats.map(c=>{ const b=budgetOf(c), d=now[c]-(prev[c]||0);
-    return `<tr><td style="width:24%">${esc(c)}</td><td><div class="r-bar"><i style="width:${now[c]/scale*100}%"></i>${b?`<u style="left:${b/scale*100}%"></u>`:''}</div></td>
-      <td class="n">${rNum(now[c])}</td><td class="n soft">${Math.round(now[c]/out*100)}%</td>
-      ${hasPrev?`<td class="n">${Math.round(d)?(d>0?'+':'−')+rNum(d):'same'}</td>`:''}
-      ${anyBud?`<td class="n ${b&&now[c]>b?'over':'soft'}">${b?(now[c]>b?rNum(now[c]-b)+' over':rNum(b-now[c])+' left'):''}</td>`:''}</tr>`; }).join('');
-
-  const keys=[-5,-4,-3,-2,-1,0].map(i=>keyFromIndex(viewIndex+i)).filter(k=>((state.months[k]||{}).expenses||[]).length);
-  const tot=keys.map(k=>sumAmt(state.months[k].expenses)), hi=Math.max(1,...tot);
-  const trend=keys.length<2?'':`<div class="r-sec"><h2>Spending by month</h2><div class="r-trend">`+
-    keys.map((k,i)=>`<div class="${k===vk?'on':''}">${rNum(tot[i])}<i style="height:${Math.max(1,tot[i]/hi*62)}pt"></i>${shortLabel(k)}${k===thisKey()?' so far':''}</div>`).join('')+'</div></div>';
-
+  const vk=viewKey(), m=state.months[vk]||{}, isNow=vk===thisKey(), today=new Date(), o=reportSplit(vk), name=labelOf(vk);
+  const sub=isNow?'Up to '+today.toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'Full month';
+  if(!(m.expenses||[]).length&&!(m.income||[]).length) return `<div class="r-hero"><div class="r-when"><b>${name}</b><span>${sub}</span></div><h1>Nothing logged yet</h1><img src="cat_03_sleepy.png" alt=""><p>Log a few entries and your report builds itself.</p></div>`;
+  // A month still running is compared with the same day of earlier months, never with the whole of them.
+  const back=n=>keyFromIndex(viewIndex-n), has=k=>((state.months[k]||{}).expenses||[]).length>0;
+  const past=[1,2,3].map(back).filter(has).map(k=>reportSplit(k,isNow?today.getDate():null));
+  const last=isNow?today.getDate():new Date(+vk.slice(0,4),+vk.slice(5),0).getDate();
   // Same shop under different bank names counts as one place.
-  const places=dict(); ex.filter(e=>!isFixedExp(e)).forEach(e=>{ const n=canonName(e.name)||'Rough estimate', k=shopKey(n)||n;
-    const p=places[k]||(places[k]={n,c:0,t:0}); p.c++; p.t+=e.amount; });
-  const list=Object.values(places).sort((a,b)=>b.t-a.t).slice(0,8);
-  const fixed=ex.filter(isFixedExp).sort((a,b)=>b.amount-a.amount), fx=sumAmt(fixed), few=fixed.slice(0,8), rest=fixed.slice(8);
-  const tbl=(title,cols,rows,foot)=>`<div class="r-sec"><h2>${title}</h2><table><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody>${foot||''}</table></div>`;
-  const two=(list.length?tbl('Where you spent most','<th>Place</th><th class="n">Times</th><th class="n">Total</th>',
-      list.map(p=>`<tr><td>${esc(p.n)}</td><td class="n soft">${p.c}</td><td class="n">${rNum(p.t)}</td></tr>`).join('')):'')+
-    (fixed.length?tbl('Regular costs','<th>Cost</th><th class="n">Paid</th>',
-      few.map(e=>`<tr><td>${esc(canonName(e.name))}</td><td class="n">${rNum(e.amount)}</td></tr>`).join('')+(rest.length?`<tr><td class="soft">${rest.length} more</td><td class="n">${rNum(sumAmt(rest))}</td></tr>`:''),
-      `<tfoot><tr><td>${Math.round(fx/out*100)}% of spending</td><td class="n">${rNum(fx)}</td></tr></tfoot>`):'');
-
-  return head+`<p class="r-lead">${lead}</p>`+rFigs(inn,out)+
-    (cats.length?tbl('Where it went',`<th>Category</th><th style="width:32%">${anyBud?'Black line marks the budget':''}</th><th class="n">Spent</th><th class="n">Share</th>${hasPrev?`<th class="n">vs ${isNow?'same day, ':''}${shortLabel(pk)}</th>`:''}${anyBud?'<th class="n">Budget</th>':''}`,catRows):'')+
-    trend+`<div class="r-two">${two}</div>`+
-    `<div class="r-new"><h2>Every entry in ${monthName}</h2>${rDays(m)}</div>`;
+  const places=dict(); o.daily.forEach(e=>{ const n=canonName(e.name)||'Rough estimate', k=shopKey(n)||n, p=places[k]||(places[k]={n,c:0,t:0}); p.c++; p.t+=e.amount; });
+  const list=Object.values(places).sort((a,b)=>b.t-a.t).slice(0,7), reg=[...o.regular].sort((a,b)=>b.amount-a.amount), big=[...o.big].sort((a,b)=>b.amount-a.amount);
+  const lines=(a,n)=>a.slice(0,n).map(e=>`<tr><td>${esc(canonName(e.name))}</td><td class="n">${rNum(e.amount)}</td></tr>`).join('')+(a.length>n?`<tr><td class="soft">${a.length-n} more</td><td class="n">${rNum(sumAmt(a.slice(n)))}</td></tr>`:'');
+  const foot=a=>`<tfoot><tr><td>Total</td><td class="n">${rNum(sumAmt(a))}</td></tr></tfoot>`, th='<th></th><th class="n">Paid</th>';
+  return rHero(name,sub,o,1,isNow)+rTry(o,isNow)+rTargets(o,past,isNow)+rKept([5,4,3,2,1,0].map(back),vk,74)+
+    `<div class="r-new"></div>`+rPatterns(vk,o,last)+
+    `<div class="r-two"><div>${list.length?rTable('Where it adds up','<th>Place</th><th class="n">Times</th><th class="n">Each</th><th class="n">Total</th>',list.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">${p.c}</td><td class="n soft">${rNum(p.t/p.c)}</td><td class="n">${rNum(p.t)}</td></tr>`).join('')):''}${big.length?rTable('One-offs',th,lines(big,5),foot(big)):''}</div>
+      <div>${rGoal()}${reg.length?rTable('Regular costs',th,lines(reg,6),foot(reg)):''}</div></div>`+
+    `<div class="r-new"><h2>Every entry in ${name.split(' ')[0]}</h2>${rDays(m)}</div>`;
 }
 function reportAll(){
-  const has=k=>['expenses','income'].some(f=>(state.months[k][f]||[]).length);
-  const keys=Object.keys(state.months).filter(has).sort();
-  if(!keys.length) return rHead('All months','')+'<p class="r-lead">Nothing logged yet.</p>';
-  const row=keys.map(k=>({k,inn:sumAmt(state.months[k].income),out:sumAmt(state.months[k].expenses)}));
-  const inn=row.reduce((s,x)=>s+x.inn,0), out=row.reduce((s,x)=>s+x.out,0), hi=Math.max(1,...row.map(x=>x.out));
-  const cat=dict(); keys.forEach(k=>Object.entries(catSpendTo(k)).forEach(([c,v])=>{ cat[c]=(cat[c]||0)+v; }));
-  const cats=Object.keys(cat).sort((a,b)=>cat[b]-cat[a]), ch=Math.max(1,...Object.values(cat));
-  const bar=(v,m)=>`<div class="r-bar"><i style="width:${v/m*100}%"></i></div>`;
-  return rHead('All months',labelOf(keys[0])+(keys.length>1?' to '+labelOf(keys[keys.length-1]):''))+'<div style="height:13pt"></div>'+rFigs(inn,out)+
-    `<div class="r-sec" style="break-inside:auto"><h2>Month by month</h2><table><thead><tr><th>Month</th><th style="width:32%">Spending</th><th class="n">In</th><th class="n">Out</th><th class="n">Left over</th></tr></thead><tbody>`+
-    row.map(x=>`<tr><td style="width:24%">${labelOf(x.k)}</td><td>${bar(x.out,hi)}</td><td class="n">${x.inn?rNum(x.inn):''}</td><td class="n">${rNum(x.out)}</td><td class="n ${x.inn&&x.inn<x.out?'over':''}">${x.inn?rSigned(x.inn-x.out):''}</td></tr>`).join('')+'</tbody></table></div>'+
-    (cats.length?`<div class="r-sec" style="break-inside:auto"><h2>By category</h2><table><thead><tr><th>Category</th><th style="width:32%"></th><th class="n">Total</th><th class="n">Share</th><th class="n">Per month</th></tr></thead><tbody>`+
-    cats.map(c=>`<tr><td style="width:24%">${esc(c)}</td><td>${bar(cat[c],ch)}</td><td class="n">${rNum(cat[c])}</td><td class="n soft">${Math.round(cat[c]/out*100)}%</td><td class="n">${rNum(cat[c]/keys.length)}</td></tr>`).join('')+'</tbody></table></div>':'')+
+  const has=k=>['expenses','income'].some(f=>(state.months[k][f]||[]).length), keys=Object.keys(state.months).filter(has).sort();
+  if(!keys.length) return reportMonth();
+  const all=keys.map(k=>({k,...reportSplit(k)})), sum=f=>all.reduce((s,x)=>s+x[f],0);
+  const o={ inn:sum('inn'), out:sum('out'), saved:sum('saved'), left:sum('left'), kept:sum('kept'), regular:all.flatMap(x=>x.regular), big:all.flatMap(x=>x.big), daily:all.flatMap(x=>x.daily) };
+  const cat=dict(); all.forEach(x=>Object.keys(x.cat).forEach(c=>{ cat[c]=cat[c]||all.map(y=>y.cat[c]||0); }));
+  const rows=Object.entries(cat).map(([c,v])=>({c,t:v.reduce((a,b)=>a+b,0),u:rMedian(v)})).sort((a,b)=>b.t-a.t), hi=Math.max(1,...rows.map(x=>x.t));
+  return rHero('All months',labelOf(keys[0])+(keys.length>1?' to '+labelOf(keys[keys.length-1]):''),o,keys.length)+
+    rKept(keys.slice(-12),null,58)+
+    rTable('Month by month','<th>Month</th><th class="n">Came in</th><th class="n">Regular</th><th class="n">Everyday</th><th class="n">One-offs</th><th class="n">Saved</th><th class="n">Kept</th>',
+      all.map(x=>`<tr><td>${labelOf(x.k)}</td><td class="n">${rNum(x.inn)}</td><td class="n">${rNum(sumAmt(x.regular))}</td><td class="n">${rNum(sumAmt(x.daily))}</td><td class="n">${rNum(sumAmt(x.big))}</td><td class="n">${rNum(x.saved)}</td><td class="n ${x.inn?(x.kept<0?'over':'good'):''}">${x.inn?(x.kept<0?'−':'')+rNum(x.kept):''}</td></tr>`).join(''))+
+    (rows.length?rTable('Everyday spending by category','<th style="width:24%">Category</th><th style="width:40%"></th><th class="n">Total</th><th class="n">Usual month</th>',
+      rows.map(x=>`<tr><td>${esc(x.c)}</td><td><div class="r-line"><i class="s" style="left:0;width:${x.t/hi*100}%"></i></div></td><td class="n">${rNum(x.t)}</td><td class="n soft">${rNum(x.u)}</td></tr>`).join('')):'')+
     keys.slice().reverse().map(k=>`<div class="r-new"><h2>Every entry in ${labelOf(k)}</h2>${rDays(state.months[k])}</div>`).join('');
 }
 
@@ -2723,7 +2801,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227103120';
+const BUILD = 'funance-20261227114437';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -82,6 +82,9 @@ Public: other people use it too, so never break signed-out behaviour.
 ## PDF report
 - `buildReport()` writes a separate document into `#report`; the print styles hide the app and show
   only that. New cards on screen do NOT appear in the PDF unless added to `reportMonth()` or `reportAll()`.
+- `reportSplit()` sorts a month into regular costs, everyday, one-offs, and saved. The `Savings` category
+  counts as money KEPT. "Usual" is the median of the last 3 months, so one wild month can't skew it.
+- Page 1 makes ONE suggestion on purpose: people save more with a single goal than with several.
 - The browser's own "Save as PDF" makes the file. `document.title` becomes the file name.
 
 ## Versioning (automated)
