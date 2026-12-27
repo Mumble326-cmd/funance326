@@ -69,6 +69,11 @@ Public: other people use it too, so never break signed-out behaviour.
   name under a category. Personal answers live in `state.rules`, inside the private ledger.
 - `Shops to sort` (Spending) lists everything under Other that hasn't been answered for.
 
+## Notes on entries
+- `note` is optional free text on an expense, income or transfer (`cleanNote()`, 140 characters). Keep it out of
+  `name`: tagging and duplicate checks read the name. Search reads both. Notes are not in the PDF.
+- `noteInput()` draws the box on Quick log cards and import rows, so notes go in before "Add all".
+
 ## Balance changes and private names
 - `correctBalance()` is the only way a balance is typed over. It adds a note to
   `state.balanceLog` (date, from, to, `explained`), which syncs with the ledger.

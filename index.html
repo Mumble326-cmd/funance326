@@ -265,6 +265,8 @@
   .ql-card .meta { font-size:12px; color:var(--muted); letter-spacing:.3px; }
   .ql-card .note { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
   .ql-card select { padding:6px 8px; font-size:12px; }
+  .note-in { width:100%; padding:8px 10px; font-size:13px; } .ql-card .note-in, .imp-row .note-in { grid-column:2/-1; }
+  .my-note { display:block; font-size:12px; color:var(--ink); opacity:.8; font-style:italic; white-space:normal; overflow-wrap:anywhere; }
   .entry-row .nm.mv { white-space:normal; } .entry-row .nm.mv .meta { display:block; }
   .sort-row { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft); font-size:13px; }
   .sort-row .nm { overflow-wrap:anywhere; } .sort-row .meta { display:block; font-size:12px; color:var(--muted); } .sort-row select { padding:8px; font-size:12px; }
@@ -1400,7 +1402,7 @@ async function impFromFile(file){
 }
 /* Funance update file (made by Claude after a check-in):
    { "funance_update": 1, "rows": [ { "ref", "date":"YYYY-MM-DD", "dir":"out"|"in",
-     "name", "amount", "category"?, "type"? } ] }
+     "name", "amount", "category"?, "type"?, "note"? } ] }
    - Same preview as a statement, so you still check every row before adding.
    - "ref" is a unique id per row: a row whose ref is already in Funance starts unticked,
      so importing the same file twice never double-logs. */
@@ -1411,7 +1413,7 @@ async function impFromJson(file){
   const rows=j.rows.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&(r.dir==='out'||r.dir==='in')&&Number(r.amount)>0)
     .map(r=>({ date:r.date, dir:r.dir, amount:+Number(r.amount).toFixed(2), name:String(r.name||'Entry').slice(0,40),
                ref:r.ref?String(r.ref).slice(0,64):null, fileCat:r.category?String(r.category).slice(0,30):null,
-               fileType:r.type?String(r.type):null }));
+               fileType:r.type?String(r.type):null, note:cleanNote(r.note) }));
   if(rows.length<j.rows.length) impMsg((j.rows.length-rows.length)+' rows skipped (missing date, direction or amount).');
   impShow(rows, true);
 }
@@ -1422,7 +1424,7 @@ let inboxRows=[];
 async function checkInbox(){
   const card=document.getElementById('inboxCard');
   if(!sb||!sbUser){ if(card) card.hidden=true; return; }
-  const { data, error } = await sb.from('funance_inbox').select('id,ref,date,dir,name,amount,category,type').order('date');
+  const { data, error } = await sb.from('funance_inbox').select('id,ref,date,dir,name,amount,category,type,note').order('date');
   inboxRows = error ? [] : (data||[]).filter(x=>!toClear.funance_inbox.includes(x.id));
   if(card){ card.hidden=!inboxRows.length; document.getElementById('inboxCount').textContent=inboxRows.length+(inboxRows.length===1?' update':' updates'); }
 }
@@ -1430,7 +1432,7 @@ function reviewInbox(){
   if(!inboxRows.length) return;
   showPage('spend'); openImport();
   const rows=inboxRows.map(r=>({ date:String(r.date).slice(0,10), dir:r.dir, amount:+Number(r.amount).toFixed(2), name:String(r.name).slice(0,40),
-    ref:r.ref, fileCat:r.category||null, fileType:r.type||null }));
+    ref:r.ref, fileCat:r.category||null, fileType:r.type||null, note:cleanNote(r.note) }));
   inboxShown=inboxRows.map(r=>r.id);
   impShow(rows, true);
 }
@@ -1481,6 +1483,7 @@ function impRender(){
       ${r.dir==='out'?`<select onchange="impRows[${r.i}].cat=this.value" aria-label="Category">${catOpts(r.cat)}</select>`
                     :`<select onchange="impRows[${r.i}].type=this.value" aria-label="Income type">${incOpts(r.type)}</select>`}
       <span class="a ${r.dir==='in'?'in':'out'}">${r.dir==='in'?'+':'−'}${Number(r.amount).toLocaleString(undefined,{maximumFractionDigits:2})}</span>
+      ${noteInput('impRows',r)}
     </div>`).join('')}</div>
     <button class="full" id="impAdd" style="margin-top:10px" onclick="impCommit()">Add ${on.length} entries</button>`;
 }
@@ -1501,7 +1504,7 @@ function impCommit(){
   let ne=0, ni=0;
   pick.forEach(r=>{
     const mk=r.date.slice(0,7), m=ensureMonth(mk), date=r.date+'T06:00:00.000Z';
-    const src=r.ref?'update':'combank', extra=r.ref?{ref:r.ref}:{};
+    const src=r.ref?'update':'combank', extra={ ...(r.ref?{ref:r.ref}:{}), ...withNote(r.note) };
     if(r.dir==='out'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // a new category from an update file
       m.expenses.push({ id:id(), name:r.name, amount:r.amount, category:r.cat, type:r.type, rough:false, date, acctId:null, acctDeduct:0, src, ...extra }); ne++; }
@@ -1810,10 +1813,12 @@ function qlRender(){
     if(r.kind==='expense') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}${state.categories.includes(r.cat)?'':'<span class="ql-badge new">new tag</span>'}</span>${amt(r,'−')}
       <div class="meta">${esc(when(r))}</div>
       <select onchange="qlSetCat(${r.i},this.value)" aria-label="Category"${r.unsure?' class="unsure"':''}>${r.unsure?'<option value="" selected disabled>Not sure, pick a tag</option>':''}${catOpts(r.unsure?null:r.cat)}</select>
-      ${r.why||r.unsure?`<div class="meta why">${esc(r.unsure?'Funance remembers your pick':'Tagged: '+r.why)}</div>`:''}</div>`;
+      ${r.why||r.unsure?`<div class="meta why">${esc(r.unsure?'Funance remembers your pick':'Tagged: '+r.why)}</div>`:''}
+      ${noteInput('qlRows',r)}</div>`;
     if(r.kind==='transfer') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}</span>${amt(r,'+')}
       <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
-      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select></div>`;
+      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select>
+      ${noteInput('qlRows',r)}</div>`;
     const opts=qlCancelOptions(r);
     return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick||!opts.length?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
       <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · ${r.auto?'matched for you, change it if wrong':'no amount in the SMS'}</div>
@@ -1839,7 +1844,7 @@ function qlCommit(){
     if(r.kind==='cancel' || skip.has(r.i) || (!r.dup && already.has(qlKey(r)))) return;
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
-    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}) };
+    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}), ...withNote(r.note) };
     applyAcct(base, acct?acct.id:null, r.kind==='expense'?'out':'in');
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
@@ -2071,7 +2076,7 @@ function expMatches(e){
   const q=expQuery.toLowerCase(); if(!q) return true;
   const num=q.match(/^([<>])\s*([\d,.]+)$/);
   if(num){ const n=parseFloat(num[2].replace(/,/g,'')); return num[1]==='>'?e.amount>n:e.amount<n; }
-  return (e.name+' '+e.category).toLowerCase().includes(q);
+  return (e.name+' '+e.category+' '+(e.note||'')).toLowerCase().includes(q);
 }
 
 /* ---- Budgets ---- */
@@ -2300,6 +2305,16 @@ function applyAcct(e, acctId, dir){
   if(a) a.amount=+(a.amount+(dir==='in'?v:-v)).toFixed(2);
 }
 
+/* ---- Your own notes ----
+   An entry can carry `note`: free text saying what it was for. The bank's name stays in `name`, because
+   auto-tagging and duplicate checks read that. An entry without a note has no `note` key at all. */
+const NOTE_MAX=140;
+function cleanNote(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim().slice(0,NOTE_MAX); }
+function withNote(s){ const n=cleanNote(s); return n?{note:n}:{}; }
+function noteLine(e){ return e.note?`<span class="my-note">${esc(e.note)}</span>`:''; }
+/* The note box on a card waiting to be added. Every keystroke is kept on the row, so redrawing loses nothing. */
+function noteInput(list,r){ return `<input class="note-in" maxlength="${NOTE_MAX}" value="${esc(r.note||'')}" placeholder="Add a note (optional)" aria-label="Note for ${esc(r.name)}" oninput="${list}[${r.i}].note=this.value">`; }
+
 /* ---- Edit an entry ---- */
 let editing=null;   // { field:'expenses'|'income', id }
 function findEntry(field,rid){ for(const mk of Object.keys(state.months)){ const e=(state.months[mk][field]||[]).find(x=>x.id===rid); if(e) return { mk, e }; } return null; }
@@ -2320,6 +2335,7 @@ function editBox(e, field){
     ${field==='expenses'?`<select id="edCat" aria-label="Category">${cats.map(c=>opt(c,c,c===e.category)).join('')}</select>`:''}
     <select id="edType" aria-label="Type">${(field==='expenses'?EXPENSE_TYPES:INCOME_TYPES).map(t=>opt(t,t,t===(e.type||'One-off'))).join('')}</select>
     <select id="edAcct" aria-label="Account"${field==='expenses'?' class="wide"':''}>${opt('','No account',!e.acctId)}${state.liquids.map(a=>opt(a.id,a.name,a.id===e.acctId)).join('')}</select>
+    <input class="wide" id="edNote" maxlength="${NOTE_MAX}" value="${esc(e.note||'')}" placeholder="Note: what was this for?" aria-label="Note" onkeydown="if(event.key==='Enter')saveEdit()">
     <div class="acts"><button onclick="saveEdit()">Save</button><button class="ghost" onclick="closeEdit()">Cancel</button></div></div>`;
 }
 function saveEdit(){
@@ -2338,6 +2354,7 @@ function saveEdit(){
   const cat=field==='expenses'?v('edCat'):null, name=v('edName').trim(); e.type=v('edType')||e.type;
   const n=cat && cat!==e.category ? retag(e, cat) : 0;   // same shop everywhere, and remembered
   if(name) e.name=name;
+  const note=cleanNote(v('edNote')); if(note) e.note=note; else delete e.note;
   editing=null; render(); save(); toast(n>1?`Saved. ${n} ${e.name} entries are now ${cat}.`:mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.', before); focusEntry(e.id);
 }
 
@@ -2369,7 +2386,7 @@ function drawMoves(){
     const from=document.getElementById("mvFrom").value;
     el.value=hasAcct(was)?was:(def||(state.liquids.find(a=>a.id!==from)||{}).id||""); });
   freshDate("mvDate");
-  document.getElementById("moveList").innerHTML=all.slice(0,5).map(t=>`<div class="entry-row"><span class="nm mv">${esc(t.name)}<span class="meta">${new Date(t.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}</span></span>
+  document.getElementById("moveList").innerHTML=all.slice(0,5).map(t=>`<div class="entry-row"><span class="nm mv">${esc(t.name)}${noteLine(t)}<span class="meta">${new Date(t.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}</span></span>
       <span class="amt">${fmt(t.amount,state.viewCur)}</span><span class="x" onclick="removeMove(${jsq(t.mk)},${jsq(t.id)})">✕</span></div>`).join("");
 }
 
@@ -2890,7 +2907,7 @@ function drawIncome(m){
     const bits=[]; bits.push(day); if(acct) bits.push("→ "+esc(acct));
     const meta=`<span class="meta">${bits.join(" · ")}</span>`;
     if(editing && editing.id===e.id) return editBox(e,'income');
-    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${esc(e.name)} ${meta}</span>
+    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${esc(e.name)} ${meta}${noteLine(e)}</span>
       <span class="amt in">+${fmt(e.amount,cur)}</span>
       <span class="x" onclick="removeMonth('income',${jsq(e.id)})">✕</span></div>`;
   }).join("");
@@ -2919,7 +2936,7 @@ function drawExpenses(m){
       const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
       const label=e.rough?`<span class="rough">~</span> ${esc(e.name)||'rough estimate'}`:esc(e.name);
       if(editing && editing.id===e.id) return editBox(e,'expenses');
-      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span></span>
+      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span>${noteLine(e)}</span>
         <span class="ci-amt">${fmt(e.amount,cur)}<span class="x" onclick="removeMonth('expenses',${jsq(e.id)})">✕</span></span></div>`;
     }).join("");
     return `<div class="cat-block">
@@ -3072,7 +3089,7 @@ function drawHeroCur(){
 function checkBackup(d){
   if(!d||typeof d!=="object"||!d.months||typeof d.months!=="object"||Array.isArray(d.months)) throw new Error("Not a valid Funance backup");
   const cur=c=>/^[A-Z]{2,5}$/.test(c)?c:"LKR";
-  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x) x[k]=Number(x[k])||0; }); if("cur" in x) x.cur=cur(x.cur); return x; });
+  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x) x[k]=Number(x[k])||0; }); if("cur" in x) x.cur=cur(x.cur); if("note" in x){ const n=typeof x.note==="string"?cleanNote(x.note):""; if(n) x.note=n; else delete x.note; } return x; });
   Object.keys(d.months).forEach(k=>{ const m=d.months[k];
     if(!/^\d{4}-\d{2}$/.test(k)||!m||typeof m!=="object"){ delete d.months[k]; return; }
     ["expenses","income","transfers"].forEach(f=>{ if(m[f]!==undefined) m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>!isNaN(new Date(x.date))); }); });
@@ -3112,7 +3129,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227124714';
+const BUILD = 'funance-20261227202748';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
