@@ -56,7 +56,9 @@
   }
   header { margin-bottom:18px; display:flex; align-items:baseline; justify-content:space-between; }
   .wordmark { font-family:var(--display); font-size:26px; font-weight:700; letter-spacing:-0.6px; }
-  .wordmark .dot { color:var(--accent); }
+  .wordmark .dot { color:#ffcf3f; }
+  #boot { position:fixed; inset:0; z-index:2000; background:#0c1512; overflow:hidden; }
+  #boot canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
   .savestate { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; transition:color .3s; }
   .savestate.flash { color:var(--accent); }
 
@@ -547,6 +549,62 @@
 </style>
 </head>
 <body>
+<script id="boot-js">
+/* ============================================================
+   Boot animation. The cat hops across the letters and swats the yellow dot into place: the dot
+   is your money, and the name isn't finished until it is put away. bootFrame() draws one moment,
+   so t (milliseconds) is the only thing that changes. It plays once per launch, any tap skips
+   it, and it always removes itself, so it can never block the app.
+   ============================================================ */
+const BOOT={ END:1650, HOP:150, LEAP:600, SLAM:1090, GOLD:'#ffcf3f' };
+// 4 frames of 48x48 pixels, made from the cat art: jump, swat, sit, blink
+const BOOT_CAT='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAAAwCAYAAABHTnUeAAAIRElEQVR42u2df2jUZhjHvynRP6ZMrTjmVoc/ULpZ6oRO5YSuMhj+uFUROqdntxuFroy187Y5NwYtFgZdlZ22Iq6sWOx1bhaZc1W3IujGLHYtc9SWyTqvsh3OTdoroyrUQvZH++aSXJLLjzd3ud77wNFwl+T9PE+eJ8/740kKMGHChAkTJkyYMNETn8cjpHMbjJ/x2zrxvWav4LSBHo7cdKQNxs/41YQ320hTWTaAyQbauro4mlHb0tHqeBZj/IzfVgDElAAAj2BXCZ/HIyTD8Iyf8atJll1F7KS0VBif8TN+2xlAK6WZlVQan/EzfssB8MhjrwMA7v97HOXNIzKgcP0OLH3/K81jo5EwAhU1AAC/txQtHa3gr/wKAJhY/2xSjM74Gb+pAPB5PEKs3xaT8uYRtHS0YvzrtwFA/Buu34EVtRcxMTYcd8y8nKVo6WhFNBIWlQh9+K7jU2OMn/GrCWdFARK1oboi3B/sk+0bGbwDAFhRe3EyKlWUkEYzADGipSnN7y2lOkvA+Bk/lS5QefMIQnVFkylMA17WwOz5mkrMy1mKaCSM4LH9spTmpDB+xm95FkgPnoZUVZbA7y1NifEZf2by82bgm8qyNcHVotesLFmZh6pKOHIRGD/jt5UBtFJLZPAOFXhlJNMWxs/4bWUAMkI3ErFkAJNoEJNMYfyM31YAGI1SNxqf8TN+ywFAlpvD9TtUf9916oG43XvjiiH4dQXF4vaFM4f00hi1WpHpym/Hecg0YibzG84AZHVOqsiuUw/Qe7MfAFCwLA8Fuetxtfes7nnWFRTLjtm0bY+mE9GU6cgfF8C1xhzHSABnCj9vVREAwKliqkYaGuhP2oWYDvzrCorRe+OK6DRGA/hq71nx7ikN4Ezkt10MV7AsLynHOCXpzm+ln6zXdcg0ft1p0O6TQaGqssRQgzkHt5puXHqMVvR2nwwK3SeDlktm27q6uHTlT2R/5d0y0d1TrcuQ6O453fk5u3XX6wqKkXNwKyLvfaOrgNQIm7btEY+5cOaQKnxDYzvVWpTpyk/jrpnJ/LyRKG5obEc0Esa8nKXge67F0tdzq2NO01sWd+y9z08DAMY3rlaP4jMbMDTQjzXZi8Tffh75K679tTsDti9EuvIr7W9GtPjNjFto8yvtT4Pfjv2zzCgfjYRxd+EcXfial99ANBJGNBJGfWcn6js7xd8OvfOJqvEJtBIeANbuDHB2ukDKIEgnfjX78z3XxI+WEB2k/Ep2pfOvyV4kfpzkd5v9OTNpjFTdJRIC+vGWLQCAj86dAwDs+XSfobtOQ2M7msqyUd48QjUNZwo/0YHwSreN8tPidrv9s8wMJknddSKRGlv63dBAvyF4UjFYXThO7T0vmcSv1EHqOKlwfjfbn7MSyVWVJViyMs9wJG8t22Lo3CRyIVk+vzXK4UTfDEsXRal8W1cXl078du1vdn3CKed3s//Ycipp1R1RyMpiRENju7hdXTgu++3W6CSiGScijKHL58Xvdhdthta7aLpPBgU38RvVj7b9nXZ+N/oPb2c6y+8tFZWwuorY0NguOurE2DD83lJRCQJvRaTOPzE2HCvH9ZaqvpTJbfyJuhNTmwIN+yfD8d3qP5xZeH72fLEx8oT+1ao8zM5diLEbf+ML4WkAwA/fBmXHP/9SQNzexf0m7v/H9vq4VUG/txSv5j+UHb94roDaH2caulg+j0eQGkVNyEMTbV1d3LIvywU38Zt1Kjv2v/lKU1Kd323+w1uFlwqB2P3mZpQfXQhf/XHsPVob2+HP0zhQF8RnxRsxO3chbjy1b1L5hhpge3x7wWP7EaioEZVYPFegvsQuzQghF/IbvS6ybp5JfjwDBDz9uhWTauMoGs7vFv/hrTpVNBKOS1uhy+dxwJ+PvR+smvxizmvA9cmCM9+WR4Gz3yHw4iXDjmrHcaQPSOstIklTspv4rayuxvFPOY8ev17ZsM/jEciMCgD8fr4Tdl5n6Eb/ybK6oDQ00C/rf8WJBP729SHVZe1QXRH4/mbZ92qGMdufJhfI7y0V2yLnNiwp5KcmU86vxb9g9BLWPHnX0KloPsTuJv/hrdRiJBqw3L4+hCdQHAculQWjsUj+5fuzurMAVpxHvEtV1AjS1CjVQysruIHfjkzynzbMr/cuH+L4dp/bdav/8Fbmksm0U0tHKybGhsW+HQDsbenDAX8+fJDDt537D4EjlxCNhDGr5zCwPF9xvva4h5lpOA4JBJ/HI0gXYqTBsCDXvfyJuj807K/XDaL1wLpb/Yc34USCVt9Z2Q8LHLmE4Fsb4r5T64LcH+xDVWUJGhrbZfO5ylE8xalDWTAEj+1PC34zA36z/HjkhbgAqy4cp+b8bvYfLlklrlL4WT2HoXxnTHXhOHKWPy6760gjmOZCkhUd3MZP2/5QvLGZrKJKB5M0V7Xd4j9ZTtVoKwcmWmlVa5sYnnxS9b+k3MpP2/6huiI0lWWLdTRS57k1yjnSnXOD/2Q5pYTWrMvQQD9GV/nEFyKNrvIl7HM6sYDE+OX8ZLB7f7APkcE7qk7jRBZOtf15W/26ihoheGy/6qvolKWv8ZWAM1FdOC4WMElTrjLtOi3pyE/T/qG6oqk5fmjOo9MOYrf4D0d7NVK6xE2UCFTUQGufRHUbTtx19Irm0omfhv1J9eRPPf9oLiA5mcFS7T8c7foO5UIHGfHr7aOmxIm+GY5XKDL+GH+qbkCptj8PytNwWn06I/uQgqVkleYyfjl7sgPYDfbnaD/qRhY8pHOyyj6d1j7JdhzG3y6roSfOk0w9Um1/zqkpRSWIkX1SJZnOT35LlT7pbn8mTNJW/gcqGS1Ebl/JrAAAAABJRU5ErkJggg==';
+function bootFrame(g,W,H,t,cat,dpr,fade=1){
+  const {HOP,LEAP,SLAM}=BOOT, word='Funance', clamp=v=>Math.max(0,Math.min(1,v)), mix=(a,b,p)=>a+(b-a)*p;
+  const fs=Math.min(W*.185,H*.2), by=H*.53; g.clearRect(-W,-H,W*3,H*3); g.imageSmoothingEnabled=false;
+  g.font=`700 ${fs}px Fraunces,Georgia,serif`; g.textBaseline='alphabetic'; g.textAlign='left';
+  const w=g.measureText(word).width, r=fs*.092, gap=fs*.05, x0=(W-w-gap-2*r)/2;
+  const L=[...word].map((c,i)=>{ const a=g.measureText(word.slice(0,i)).width, b=g.measureText(word.slice(0,i+1)).width; return {c,x:x0+a,m:x0+(a+b)/2,top:by-g.measureText(c).actualBoundingBoxAscent}; });
+  const u=Math.max(1,Math.round(fs*.0235*dpr))/dpr;   // one cat pixel, always a whole number of screen pixels
+  const dx=x0+w+gap+r, dy=by-r, stops=[0,2,4,6], k=t-SLAM;
+  // letters dip when he lands on them, then jump in a wave when the dot hits
+  const off=i=>{ let o=0; stops.forEach((s,j)=>{ const q=t-(j+1)*HOP; if(s===i&&q>0&&q<260) o+=Math.sin(q/260*Math.PI)*fs*.07; });
+    const q=k-(6-i)*22; if(q>0&&q<300) o-=Math.sin(q/300*Math.PI)*fs*.13*(1-(6-i)*.09); const e=k-400; if(i===6&&e>0&&e<220) o+=Math.sin(e/220*Math.PI)*fs*.05; return o; };
+  L.forEach((l,i)=>{ g.globalAlpha=clamp((t+140-i*20)/160); g.fillStyle='#f3f7f4'; g.fillText(l.c,l.x,by+off(i)); }); g.globalAlpha=1;
+  const at=i=>i<0?[-fs*.8,by-fs*.5]:[L[stops[i]].m,L[stops[i]].top+off(stops[i])+fs*.03], end=[dx-21*u,dy+8*u];
+  let x,y,n=0,sx=1,sy=1,rot=0,flip=-1,d=null;
+  if(t<LEAP){ const i=Math.floor(t/HOP), p=(t%HOP)/HOP, a=at(i-1), b=at(i); x=mix(a[0],b[0],p); y=mix(a[1],b[1],p)-Math.sin(p*Math.PI)*fs*.42; if(p>.84||(p<.1&&i)){ sy=.86; sx=1.1; } }
+  else if(t<SLAM){ const p=(t-LEAP)/(SLAM-LEAP), a=at(3), top=a[1]-fs*1.05; x=mix(a[0],end[0],Math.sin(p*Math.PI/2)); if(p<.7) y=mix(a[1],top,1-Math.pow(1-p/.7,3)); else { const q=(p-.7)/.3; y=mix(top,end[1],q*q); n=1; rot=.3*Math.sin(q*Math.PI/2); }
+    if(p<.07){ sy=.78; sx=1.15; }
+    // the dot leaves his head at the top of the jump, then his paw drives it down
+    if(p>.45){ const q=clamp((p-.45)/.25), hx=x, hy=y-39*u-r; d=p<.7?[mix(hx,x+24*u,q),hy-Math.sin(q*Math.PI/2)*fs*.12]:[mix(x+24*u,dx,(p-.7)/.3),mix(top-39*u-r-fs*.12,dy,Math.pow((p-.7)/.3,2))]; } }
+  else { const p=clamp(k/400), b=at(3); x=mix(end[0],b[0],p); y=mix(end[1],b[1],p)-Math.sin(p*Math.PI)*fs*.5; rot=.3*(1-clamp(k/140)); n=p<1?0:2; if(p>=1) flip=1; const q=k-400; if(q>0&&q<120){ sy=.88; sx=1.07; } }
+  if(k>0&&k<420){ const p=k/420; for(let i=0;i<8;i++){ const a=-Math.PI*(i+.5)/8, s=fs*.75*(1-Math.pow(1-p,3)), z=u*3.4*(1-p); g.fillStyle=i%2?BOOT.GOLD:'#2fd07f'; g.fillRect(dx+Math.cos(a)*s-z/2,dy+Math.sin(a)*s*.7-z/2,z,z); } }
+  if(cat&&fade>0){ g.save(); g.globalAlpha=fade; g.translate(Math.round(x*dpr)/dpr,Math.round(y*dpr)/dpr); g.rotate(rot); g.scale(flip*sx,sy); g.drawImage(cat,n*48,0,48,48,-25*u,-47*u,48*u,48*u); g.restore(); }
+  const q=clamp(k/260), e=k>0?Math.exp(-q*4)*Math.cos(q*14)*.45*(q<1):0, p=k>=0?[dx,by-r*(1-e)]:d||[x,y-39*u*sy-r];
+  g.fillStyle=BOOT.GOLD; g.beginPath(); g.ellipse(p[0],p[1],r*(1+e),r*(1-e),0,0,7); g.fill();
+  return { fs, x0, by };
+}
+function bootPlay(force){
+  try{ if(!force&&(sessionStorage.getItem('funance_boot')||/[?&]share=1/.test(location.search)||matchMedia('(prefers-reduced-motion:reduce)').matches)) return; sessionStorage.setItem('funance_boot','1'); }catch(e){ if(!force) return; }
+  const el=document.createElement('div'); el.id='boot'; el.setAttribute('aria-hidden','true'); const cv=document.createElement('canvas'); el.append(cv); document.body.append(el);
+  let raf=0, start=0, out=0; const gone=()=>{ cancelAnimationFrame(raf); el.remove(); }, stop=setTimeout(gone,5000);   // whatever happens, it leaves
+  el.onclick=()=>{ clearTimeout(stop); gone(); };
+  const W=innerWidth, H=innerHeight, dpr=Math.min(3,devicePixelRatio||1), g=cv.getContext('2d'); cv.width=W*dpr; cv.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
+  const cat=new Image(); cat.src=BOOT_CAT;
+  Promise.race([Promise.allSettled([cat.decode(),document.fonts.load('700 40px Fraunces')]),new Promise(r=>setTimeout(r,700))]).then(()=>{
+    const frame=n=>{ if(!el.isConnected) return; start=start||n; const t=n-start;
+      if(t<BOOT.END+350){ bootFrame(g,W,H,Math.min(t,BOOT.END),cat,dpr); raf=requestAnimationFrame(frame); return; }
+      // The name shrinks into its real place in the header while the app fades in behind it
+      const p=Math.min(1,(t-BOOT.END-350)/420), e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2, m=bootFrame(g,W,H,BOOT.END,cat,dpr,1-p*2.4), h=document.querySelector('.wordmark'), b=h&&h.getBoundingClientRect();
+      el.style.backgroundColor=`rgba(12,21,18,${1-e})`;
+      if(b&&b.width){ const s=1+(parseFloat(getComputedStyle(h).fontSize)/m.fs-1)*e, mt=g.measureText('F'), fa=mt.fontBoundingBoxAscent, fd=mt.fontBoundingBoxDescent, base=b.top+b.height/2+(fa-fd)/2*parseFloat(getComputedStyle(h).fontSize)/m.fs; cv.style.transformOrigin='0 0'; cv.style.transform=`translate(${(b.left-m.x0*s)*e+(m.x0-m.x0*s)*(1-e)}px,${(base-m.by*s)*e+(m.by-m.by*s)*(1-e)}px) scale(${s})`; if(h) h.style.opacity=p<1?0:''; } else cv.style.opacity=1-e;
+      if(p<1) raf=requestAnimationFrame(frame); else { clearTimeout(stop); gone(); } };
+    raf=requestAnimationFrame(frame);
+  }).catch(()=>{ clearTimeout(stop); gone(); });
+}
+bootPlay();
+</script>
 
   <header>
     <div class="wordmark">Funance<span class="dot">.</span></div>
@@ -2992,7 +3050,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227120038';
+const BUILD = 'funance-20261227122325';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
