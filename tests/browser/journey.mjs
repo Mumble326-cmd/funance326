@@ -1,5 +1,5 @@
 // One made-up month, lived end to end, checked against sums done by hand.
-//   node --test tests/browser/journey.mjs             before merging: checks waiting on others are marked "todo"
+//   node --test tests/browser/journey.mjs
 //
 // It is Sunday 20 December 2026. Test Current starts at 100,000 and Test Savings at 0. 1 USD = 300.
 // Bank texts                        Counts as spending   Test Current
