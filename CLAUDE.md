@@ -122,6 +122,12 @@ Public: other people use it too, so never break signed-out behaviour.
 - A rebase does NOT run the hook, so commit again afterwards to refresh the stamp.
 - New SW → `controllerchange` → one auto-reload into the new code.
 
+## Tests
+- `node --test` runs them (Node 22+, nothing to install). GitHub also runs them on every push.
+- `tests/load-app.mjs` pulls the real script out of `index.html`, so tests check the shipped code.
+- Changing money maths, SMS parsing or duplicate checks? Add or update a test in the same commit.
+- Made-up shops, cards and amounts only.
+
 ## How I work
 Explain as you go. I'm learning fundamentals, not copy-pasting. Show the diff and let me
 review before committing. Keep it tight; I'll ask if I want more depth.

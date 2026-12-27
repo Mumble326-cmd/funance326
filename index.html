@@ -794,7 +794,7 @@ bootPlay();
         <select id="expType" aria-label="Type"></select>
       </div>
       <div class="tag-hint" id="tagHint"></div>
-      <input type="text" id="expOtherCat" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
+      <input type="text" id="expOtherCat" aria-label="Category name" class="other-reveal" placeholder="Category name (e.g. Healthcare)">
       <div class="line l-2">
         <input type="date" id="expDate" aria-label="Date">
         <select id="expAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
@@ -828,7 +828,7 @@ bootPlay();
         <select id="incType" aria-label="Income type" onchange="toggleOtherInc(this.value)"></select>
         <input type="date" id="incDate" aria-label="Date received">
       </div>
-      <input type="text" id="incOther" class="other-reveal" placeholder="Describe income (e.g. Sold camera gear)">
+      <input type="text" id="incOther" aria-label="Describe the income" class="other-reveal" placeholder="Describe income (e.g. Sold camera gear)">
       <div class="line" style="grid-template-columns:1fr">
         <select id="incAcct" onchange="this.dataset.touched=1" aria-label="Account"></select>
       </div>
@@ -861,7 +861,7 @@ bootPlay();
     <div class="hint">Tap a number to match your bank. Funance keeps a note of the change.</div>
     <div id="liquidsList"></div>
     <div class="add-form">
-      <input type="text" id="liqName" placeholder="New account (Amex, Cash)">
+      <input type="text" id="liqName" aria-label="New account name" placeholder="New account (Amex, Cash)">
       <input type="number" id="liqAmt" aria-label="Starting balance" inputmode="decimal" placeholder="Amount">
       <select id="liqCur" aria-label="Currency"></select>
       <button onclick="addAccount()">Add account</button>
@@ -900,7 +900,7 @@ bootPlay();
     <div class="hint">Progress toward each goal.</div>
     <div id="goalList"></div>
     <div class="add-form">
-      <input type="text" id="goalName" placeholder="Goal (Holiday)">
+      <input type="text" id="goalName" aria-label="Goal name" placeholder="Goal (Holiday)">
       <input type="number" id="goalAmt" aria-label="Target amount" inputmode="decimal" placeholder="Target">
       <select id="goalCur" aria-label="Currency"></select>
       <button onclick="addGoal()">Create goal</button>
@@ -913,7 +913,7 @@ bootPlay();
     <div class="hint">Tap a category name to set a monthly budget.</div>
     <div class="cat-chips" id="catChips"></div>
     <div class="add-form" style="grid-template-columns:1fr">
-      <input type="text" id="catName" placeholder="New category (Coffee, Film)">
+      <input type="text" id="catName" aria-label="New category name" placeholder="New category (Coffee, Film)">
       <button onclick="addCat()">Add category</button>
     </div>
     <details class="rules"><summary>Auto-tag rules you've taught Funance <span id="rulesCount"></span></summary>
@@ -936,8 +936,8 @@ bootPlay();
     <div id="syncStatus" style="font-size:13px;margin-bottom:4px;">Not signed in</div>
     <div id="syncLast" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></div>
     <div id="authForm" class="add-form" style="grid-template-columns:1fr">
-      <input type="email" id="authEmail" placeholder="Email" autocomplete="email">
-      <input type="password" id="authPass" placeholder="Password (8+ characters)" autocomplete="current-password">
+      <input type="email" id="authEmail" aria-label="Email" placeholder="Email" autocomplete="email">
+      <input type="password" id="authPass" aria-label="Password" placeholder="Password (8+ characters)" autocomplete="current-password">
       <button onclick="signIn()">Sign in</button>
       <button class="ghost" onclick="signUp()">Create account</button>
     </div>
@@ -2802,9 +2802,9 @@ function render(){
   document.getElementById("ratesBox").innerHTML =
     curList().filter(c=>c!=="LKR").map(c=>`
       <div class="rate-item"><span>1 ${esc(c)} =</span>
-        <input type="number" value="${(state.rates[c]||0).toFixed(2)}" onchange="setRate(${jsq(c)}, this.value)">
+        <input type="number" value="${(state.rates[c]||0).toFixed(2)}" aria-label="Rupees for 1 ${esc(c)}" onchange="setRate(${jsq(c)}, this.value)">
         <span class="x" onclick="removeCurrency(${jsq(c)})">✕</span></div>`).join("")
-    +`<div class="rate-add"><input id="newCurCode" placeholder="AED" maxlength="4"><input id="newCurRate" type="number" placeholder="LKR per 1"><button onclick="addCurrency()">Add</button></div>`
+    +`<div class="rate-add"><input id="newCurCode" aria-label="New currency code" placeholder="AED" maxlength="4"><input id="newCurRate" aria-label="Rupees for 1 of the new currency" type="number" placeholder="LKR per 1"><button onclick="addCurrency()">Add</button></div>`
     +`<div class="rate-status">LKR is the base. Rate = LKR per 1 unit. Add any currency you like.</div>`;
 
   // categories
@@ -2960,7 +2960,7 @@ function drawAccounts(){
     <div class="acct-row">
       <input class="acct-name" aria-label="Account name" value="${esc(a.name)}" onchange="setAcctName(${jsq(a.id)}, this.value)">
       <input class="acct-amt" type="number" inputmode="decimal" aria-label="Balance" value="${Number(a.amount)||0}" onchange="setAcctAmt(${jsq(a.id)}, this.value)">
-      <select onchange="setAcctCur(${jsq(a.id)}, this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${esc(c)}</option>`).join("")}</select>
+      <select aria-label="Currency of ${esc(a.name)}" onchange="setAcctCur(${jsq(a.id)}, this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${esc(c)}</option>`).join("")}</select>
       <span class="x" onclick="remove('liquids',${jsq(a.id)})">✕</span>
     </div>`).join("");
 }
@@ -2976,7 +2976,7 @@ function drawGoals(){
       <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>
       <div class="pct">${pct.toFixed(0)}% there</div>
       <div class="goal-edit"><label>Saved</label>
-        <input type="number" value="${+fromLkr(saved,cur).toFixed(cur==="LKR"?0:2)}" onchange="setGoalSaved(${jsq(g.id)}, this.value)"></div></div>`;
+        <input type="number" value="${+fromLkr(saved,cur).toFixed(cur==="LKR"?0:2)}" aria-label="Saved for ${esc(g.name)}" onchange="setGoalSaved(${jsq(g.id)}, this.value)"></div></div>`;
   }).join("");
 }
 
@@ -3129,7 +3129,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227202748';
+const BUILD = 'funance-20261227233722';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
