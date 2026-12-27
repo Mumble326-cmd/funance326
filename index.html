@@ -983,6 +983,7 @@ bootPlay();
     </div>
     <div id="syncMsg" role="status" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
     <div id="syncChoice" style="display:none;margin-top:8px">
+      <div id="syncAsk" role="alert" style="font-size:13px;margin-bottom:8px"></div>
       <button id="syncUseCloud">Use my account's data</button>
       <button class="ghost" id="syncUseLocal">Upload this device's data</button>
     </div>
@@ -1018,8 +1019,14 @@ bootPlay();
     <button class="ghost" onclick="printAll()">↓ PDF of all months</button>
     <button class="ghost" onclick="downloadJSON()">↓ JSON backup</button>
     <button class="ghost" onclick="importJSON()">↑ Restore backup</button>
+    <button class="ghost" id="recoverBtn" onclick="showCopies()">↺ Recover an earlier copy</button>
     <button class="ghost" onclick="downloadSnapshot()">↓ HTML snapshot</button>
     <button class="reset" onclick="resetAll()">Reset everything</button>
+  </div>
+  <div class="card no-print" id="copiesCard" hidden>
+    <h2><span>Earlier copies</span></h2>
+    <div class="hint">Funance keeps a copy on this phone before your data is replaced: the last 3, for 30 days. Signing out removes them.</div>
+    <div id="copiesList"></div>
   </div>
 
   </section>
@@ -1114,30 +1121,47 @@ function hideToast(){ undoCopy=undoAdd=null; window.undoUntil=0; clearTimeout(to
 function toast(msg, before, add){
   hideToast(); undoCopy=before||null; undoAdd=add||null;
   const ms=add?10000:before?7000:3500; if(add) window.undoUntil=Date.now()+ms;
+  if(Date.now()-notStored<1000) msg=FULL_MSG;   // the save just before this failed, so never claim it worked
   document.getElementById("toastMsg").textContent=msg;
   document.getElementById("toastUndo").hidden=!before;
   document.getElementById("toast").hidden=false;
   toastTimer=setTimeout(hideToast, ms);
 }
 function oops(msg){ sfx("no"); toast(msg); }
-function undoDelete(){ if(!undoCopy) return; sfx("undo"); const add=undoAdd; state=JSON.parse(undoCopy); if(add) qlBringBack(add); render(); save(); }
+function undoDelete(){ if(!undoCopy) return; sfx("undo"); const add=undoAdd; state=JSON.parse(undoCopy); cancelClears(); if(add) qlBringBack(add); render(); save(); }
 
-let saveTimer=null;
+/* save() answers true when the phone stored the ledger and false when it could not (storage full).
+   After a false the newest changes exist only on screen, so nothing may be uploaded, deleted
+   from the server or announced as done until a later save works. */
+let saveTimer=null, notStored=0;   // notStored: when saving last failed, 0 = all fine
+const FULL_MSG="Not saved: this phone has no room left. Free some space, then try again.";
 function save(){
   histCache=null;
   hideToast();
-  try{ localStorage.setItem("ledger_v7", JSON.stringify(state));
-    queuePush(); // no-op unless signed in
-    const el=document.getElementById("saveState"); el.textContent="saved"; el.classList.add("flash");
-    clearTimeout(saveTimer); saveTimer=setTimeout(()=>el.classList.remove("flash"),600);
-  }catch(e){ document.getElementById("saveState").textContent="save failed"; }
+  const el=document.getElementById("saveState");
+  try{
+    markUnsent();   // first: if this can't be written, a later pull could replace the edit
+    localStorage.setItem("ledger_v7", JSON.stringify(state));
+  }catch(e){ notStored=Date.now(); toast(FULL_MSG); syncChanged(); return false; }
+  notStored=0;
+  queuePush(); // no-op unless signed in
+  el.classList.add("flash");   // the word itself comes from drawSyncStatus()
+  clearTimeout(saveTimer); saveTimer=setTimeout(()=>el.classList.remove("flash"),600);
+  syncChanged();
+  return true;
+}
+/* Set an unreadable ledger aside. On a full phone there is no room for a second copy, so move it. */
+function keepDamaged(raw){
+  try{ localStorage.setItem("ledger_v7_damaged", raw); return true; }catch(e){}
+  try{ localStorage.removeItem("ledger_v7_damaged"); localStorage.removeItem("ledger_v7"); localStorage.setItem("ledger_v7_damaged", raw); return true; }
+  catch(e){ try{ localStorage.setItem("ledger_v7", raw); }catch(e2){} return false; }
 }
 function load(){
-  let damaged=false;
+  let damaged=false, kept=false;
   try{ const r=localStorage.getItem("ledger_v7");
-    if(r) try{ state=JSON.parse(r); }catch(e){ damaged=true; localStorage.setItem("ledger_v7_damaged", r); localStorage.removeItem("funance_sync"); }
+    if(r) try{ state=JSON.parse(r); }catch(e){ damaged=true; kept=keepDamaged(r); localStorage.removeItem("funance_sync"); }
   }catch(e){}
-  if(damaged) setTimeout(()=>toast("Your saved data could not be read. A copy was kept; restore a backup or sign in."),500);
+  if(damaged) setTimeout(()=>toast(kept?"Your saved data could not be read. A copy was kept; restore a backup or sign in.":"Your saved data could not be read, and there was no room to keep a copy. Restore a backup or sign in before adding anything."),500);
   if(!state) state=seed();
   histCache=null;
   applyDefaults();
@@ -2007,6 +2031,9 @@ async function checkSms(){
   if(error) return;                      // offline: keep whatever is on screen
   smsRows=(data||[]).filter(x=>!smsShown.includes(x.id) && !toClear.funance_sms.includes(x.id));
   if(card){ card.hidden=!smsRows.length; document.getElementById('smsCount').textContent=smsRows.length+' bank text'+(smsRows.length===1?'':'s'); }
+  // Only cancellations left means their purchases were added and still count.
+  window.unmatchedCancels=smsRows.length && smsRows.every(x=>(parseComBankSMS(x.text)||{}).type==='cancel') ? smsRows.length : 0;
+  syncChanged();
 }
 function reviewSms(){
   if(!smsRows.length) return;
@@ -2022,16 +2049,30 @@ async function discardSms(){
 function clearSms(ids){ smsShown=[]; return clearLater('funance_sms', ids); }
 /* Waiting items are deleted from the server only once the entries made from them are safely
    uploaded. If you then choose the account's copy instead, they simply come back. */
-let toClear={ funance_sms:[], funance_inbox:[] };
+let toClear={ funance_sms:[], funance_inbox:[] }, clearTimer=null;   // also kept in funance_sync, so closing the app doesn't forget them
+function keepClears(){ setSyncMeta({ clear:toClear }); }
+/* Undo, or a different ledger: the entries are gone again, so their texts must stay on the server. */
+function cancelClears(){
+  if(!toClear.funance_sms.length && !toClear.funance_inbox.length) return;
+  toClear={ funance_sms:[], funance_inbox:[] }; keepClears(); checkSms(); checkInbox();
+}
 async function clearLater(table, ids){
   if(!sb||!sbUser||!ids.length) return;
-  toClear[table]=toClear[table].concat(ids);
-  if(!syncBlocked && syncMeta().userId===sbUser.id && !syncMeta().dirty) await clearWaiting(); else { checkSms(); checkInbox(); }
-}
-async function clearWaiting(){
-  for(const table of Object.keys(toClear)){ const ids=toClear[table]; if(!ids.length) continue;
-    const { error } = await sb.from(table).delete().in('id', ids); if(!error) toClear[table]=toClear[table].filter(x=>!ids.includes(x)); }
+  toClear[table]=toClear[table].concat(ids); keepClears();
   checkSms(); checkInbox();
+  await clearWaiting();
+}
+/* Safe to call at any time: it deletes only when the entries are on the phone AND in the account,
+   and never before window.undoUntil (ms), the moment an Undo of "Add all" stops being possible. */
+async function clearWaiting(){
+  clearTimeout(clearTimer);
+  const safe=()=>sb && sbUser && !notStored && !syncBlocked && syncMeta().userId===sbUser.id && !syncMeta().dirty;
+  if(!safe() || !(toClear.funance_sms.length+toClear.funance_inbox.length)) return;   // the next upload calls this again
+  const wait=(window.undoUntil||0)-Date.now();
+  if(wait>0){ clearTimer=setTimeout(clearWaiting, wait+50); return; }
+  for(const table of Object.keys(toClear)){ const ids=toClear[table]; if(!ids.length || !safe()) continue;
+    try{ const { error } = await limit(sb.from(table).delete().in('id', ids)); if(!error) toClear[table]=toClear[table].filter(x=>!ids.includes(x)); }catch(e){} }   // failed: tried again after the next sync
+  keepClears(); checkSms(); checkInbox();
 }
 /* Connect a phone: make a random token here, store only its SHA-256, show the token once. */
 async function connectSms(){
@@ -2589,10 +2630,16 @@ function removeCurrency(code){
   render(); save();
 }
 function toggleRates(){ document.getElementById("ratesBox").classList.toggle("open"); }
-function resetAll(){ if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Download a JSON backup first if unsure.")) return; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; editing=null; qlClear(); render(); save(); applyPrivacy(); renderDriveUI();
+async function resetAll(){
+  if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Funance keeps a copy on this phone for 30 days (see Recover an earlier copy), or until you sign out.")) return;
+  if(!await keepCopyFirst('reset')) return;
+  const old=state; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; editing=null; qlClear(); render();
+  if(!save()){ state=old; histCache=null; render(); return; }
+  cancelClears(); applyPrivacy(); renderDriveUI();
   try{ localStorage.removeItem('ledger_v7_damaged'); }catch(e){} clearCachedToken();
   if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
-  if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); })); }
+  if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); }));
+}
 
 function downloadJSON(){ const a=document.createElement("a");
   a.href="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(state,null,2));
@@ -3293,14 +3340,23 @@ function drawHeroCur(){
   }).join('');
 }
 
-/* A backup is somebody's file: accept only the shape we expect, with real numbers in it. */
-function checkBackup(d){
+/* "1,234.50" is a number to a person but not to JavaScript. Only clear thousands commas are removed. */
+function readNumber(v){
+  if(typeof v==="string" && /^\s*-?\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?\s*$/.test(v)) v=v.replace(/,/g,"");
+  return v==null||v==="" ? NaN : Number(v);
+}
+/* A backup is somebody's file: accept only the shape we expect, with real numbers in it.
+   `found` (optional) counts what could not be used, so the import can say so first. */
+function checkBackup(d, found={}){
+  found.dropped=0; found.zeroed=0;
   if(!d||typeof d!=="object"||!d.months||typeof d.months!=="object"||Array.isArray(d.months)) throw new Error("Not a valid Funance backup");
   const cur=c=>/^[A-Z]{2,5}$/.test(c)?c:"LKR";
-  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x) x[k]=Number(x[k])||0; }); if("cur" in x) x.cur=cur(x.cur); if("note" in x){ const n=typeof x.note==="string"?cleanNote(x.note):""; if(n) x.note=n; else delete x.note; } return x; });
+  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x){ const n=readNumber(x[k]); if(!isFinite(n) && k==="amount") found.zeroed++; x[k]=isFinite(n)?n:0; } }); if("cur" in x) x.cur=cur(x.cur); if("note" in x){ const n=typeof x.note==="string"?cleanNote(x.note):""; if(n) x.note=n; else delete x.note; } return x; });
   Object.keys(d.months).forEach(k=>{ const m=d.months[k];
-    if(!/^\d{4}-\d{2}$/.test(k)||!m||typeof m!=="object"){ delete d.months[k]; return; }
-    ["expenses","income","transfers"].forEach(f=>{ if(m[f]!==undefined) m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>!isNaN(new Date(x.date))); }); });
+    if(!/^\d{4}-\d{2}$/.test(k)||!m||typeof m!=="object"){ if(m) ["expenses","income","transfers"].forEach(f=>{ if(Array.isArray(m[f])) found.dropped+=m[f].length; }); delete d.months[k]; return; }
+    ["expenses","income","transfers"].forEach(f=>{ if(m[f]===undefined) return; const all=Array.isArray(m[f])?m[f].length:0;
+      if(Array.isArray(m[f])) m[f].forEach(x=>{ if(x&&typeof x==="object"&&!("amount" in x)) x.amount=null; });   // no amount at all would turn every total into NaN
+      m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>x.date && !isNaN(new Date(x.date))); found.dropped+=all-m[f].length; }); });
   d.liquids=list(d.liquids,["amount"]); d.goals=list(d.goals,["target","saved"]);
   ["rules","aliases","cancels","cancelledKeys"].forEach(k=>{ if(k in d) d[k]=(Array.isArray(d[k])?d[k]:[]).filter(Boolean); });
   if("rules" in d) d.rules=d.rules.filter(x=>typeof x.kw==="string"&&typeof x.cat==="string");
@@ -3315,18 +3371,94 @@ function useBackup(data, extra){
   const old=state;
   try{ state={ ...checkBackup(data), ...(extra||{}) }; histCache=null; applyDefaults(); ensureMonth(thisKey()); viewIndex=0; render(); }
   catch(err){ state=old; histCache=null; render(); throw err; }
-  save(); applyPrivacy();
+  if(!save()){ state=old; histCache=null; render(); throw new Error("this phone has no room left, so nothing was changed"); }
+  cancelClears(); applyPrivacy();
+}
+/* How much is in a ledger, for people: "120 entries, 2 accounts". */
+function ledgerSize(d){
+  let n=0; Object.values((d&&d.months)||{}).forEach(m=>['expenses','income','transfers'].forEach(f=>{ if(m&&Array.isArray(m[f])) n+=m[f].length; }));
+  const a=((d&&d.liquids)||[]).length; return { entries:n, accounts:a, goals:((d&&d.goals)||[]).length };
+}
+function sizeText(d){ const z=ledgerSize(d); return z.entries+(z.entries===1?' entry':' entries')+', '+z.accounts+(z.accounts===1?' account':' accounts'); }
+function askReplace(data, name, found={}){
+  const z=ledgerSize(data), empty=!z.entries && !z.accounts && !z.goals;
+  return confirm([ empty ? 'WARNING: '+name+' is EMPTY. Using it wipes everything on this device.' : name+' has '+sizeText(data)+'.',
+    'This device has '+sizeText(state)+'.',
+    found.dropped ? found.dropped+' of its rows have no usable date and will be left out.' : '',
+    found.zeroed ? found.zeroed+' amounts could not be read and will become 0.' : '',
+    'Replace ALL your current data with it?' ].filter(Boolean).join('\n\n'));
+}
+
+/* ---- Earlier copies ----
+   Before anything replaces the whole ledger, the old one is kept in IndexedDB: a bigger store than
+   localStorage, so these copies can never fill the space the ledger itself needs.
+   Each copy carries the account it belongs to and is only ever offered to that account. */
+const COPIES_KEEP=3, COPIES_MS=30*864e5;
+const COPY_WHY={ reset:'before Reset everything', import:'before a restore', drive:'before a Drive restore', cloud:'before your account copy was used', upload:'your account copy, before this device replaced it', recover:'before recovering a copy' };
+function copyStore(mode, work){
+  return new Promise((ok,no)=>{
+    const open=indexedDB.open('funance',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('copies',{ keyPath:'id', autoIncrement:true });
+    open.onerror=()=>no(open.error);
+    open.onsuccess=()=>{ const db=open.result, t=db.transaction('copies',mode), req=work(t.objectStore('copies'));
+      t.oncomplete=()=>{ db.close(); ok(req&&req.result); }; t.onerror=t.onabort=()=>{ db.close(); no(t.error||new Error('could not keep a copy')); }; };
+  });
+}
+/* Whose ledger is on this device: the account it last synced with, else whoever is signed in. */
+function ledgerOwner(){ return syncMeta().userId || (sbUser&&sbUser.id) || ''; }
+/* Resolves true once the copy is safely stored (or there was nothing to keep), false if it could not be. */
+async function snapshotLedger(reason, data=state, owner=ledgerOwner()){
+  const z=ledgerSize(data); if(!z.entries && !z.accounts && !z.goals) return true;   // an empty copy must not push out a real one
+  const text=JSON.stringify(data);
+  try{
+    const all=(await limit(copyStore('readonly',st=>st.getAll()),5000)).filter(c=>c.owner===owner).sort((a,b)=>b.at-a.at);
+    if(all[0] && all[0].data===text) return true;
+    await limit(copyStore('readwrite',st=>{ st.add({ at:Date.now(), reason, owner, size:sizeText(data), data:text }); all.slice(COPIES_KEEP-1).forEach(c=>st.delete(c.id)); }),5000);
+    return true;
+  }catch(e){ return false; }
+}
+async function keepCopyFirst(reason, data, owner){
+  return await snapshotLedger(reason, data, owner) || confirm('Funance could not keep a copy of the data that is about to be replaced. Carry on without one?');
+}
+async function dropCopies(which){   // old ones on start-up, and an account's own when it signs out
+  try{ const gone=(await copyStore('readonly',st=>st.getAll())).filter(which); if(gone.length) await copyStore('readwrite',st=>{ gone.forEach(c=>st.delete(c.id)); }); }catch(e){}
+}
+async function myCopies(){
+  const me=sbUser?sbUser.id:(syncMeta().userId||'');
+  try{ return (await copyStore('readonly',st=>st.getAll())).filter(c=>c.owner===me && Date.now()-c.at<COPIES_MS).sort((a,b)=>b.at-a.at); }catch(e){ return []; }
+}
+async function showCopies(){
+  const list=await myCopies(), when=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  let bad=null; try{ bad=localStorage.getItem('ledger_v7_damaged'); }catch(e){}
+  document.getElementById('copiesList').innerHTML=(list.map(c=>`<div class="set-row"><span>${esc(when(c.at))}<br><span class="meta">${esc(c.size)}, ${esc(COPY_WHY[c.reason]||'')}</span></span><button class="ghost" style="width:auto" onclick="recoverCopy(${Number(c.id)})">Use this copy</button></div>`).join('')
+    || (bad?'':'<div class="hint">No earlier copies on this device.</div>'))
+    + (bad?'<button class="ghost" onclick="downloadDamaged()">↓ Download the copy that could not be read</button>':'');
+  const card=document.getElementById('copiesCard'); card.hidden=false; if(card.scrollIntoView) card.scrollIntoView({block:'nearest'});
+}
+async function recoverCopy(cid){
+  const c=(await myCopies()).find(x=>x.id===cid); if(!c) return;
+  try{
+    const data=JSON.parse(c.data), found={}; checkBackup(data, found);
+    if(!askReplace(data,'This copy',found) || !await keepCopyFirst('recover')) return;
+    const keep={}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
+    useBackup(data, keep); document.getElementById('copiesCard').hidden=true; toast('Your earlier copy is back.');
+  }catch(err){ alert('Could not use that copy: '+err.message); }
+}
+function downloadDamaged(){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([localStorage.getItem('ledger_v7_damaged')||''],{type:'text/plain'}));
+  a.download='funance-damaged.txt'; a.click(); URL.revokeObjectURL(a.href);
 }
 function importJSON(){
   const inp=document.createElement("input"); inp.type="file"; inp.accept=".json,application/json";
   inp.onchange=e=>{
     const file=e.target.files[0]; if(!file) return;
     const reader=new FileReader();
-    reader.onload=ev=>{
+    reader.onload=async ev=>{
       try{
-        const data=JSON.parse(ev.target.result);
+        const data=JSON.parse(ev.target.result), found={};
         if(!data||typeof data!=="object"||!data.months) throw new Error("Not a valid Funance backup");
-        if(!confirm("Replace ALL your current data with this backup?")) return;
+        checkBackup(data, found);
+        if(!askReplace(data,"This backup",found) || !await keepCopyFirst('import')) return;
         useBackup(data);
       }catch(err){ alert("Import failed: "+err.message); }
     };
@@ -3448,11 +3580,21 @@ async function driveFindBackup(token){
   return (data.files && data.files.length) ? data.files[0] : null;
 }
 
-async function driveUpload(token){
+async function driveUpload(token, auto){
   const json = JSON.stringify(state, null, 2);
   let fileId = state.driveFileId;
   // No local id? Search before creating, so a reinstall doesn't make a duplicate.
-  if(!fileId){ const existing = await driveFindBackup(token); if(existing) fileId = existing.id; }
+  // Drive holds ONE backup file, so an empty or brand new phone must never replace it unasked.
+  if(!fileId || !hasLocalData()){
+    const existing = await driveFindBackup(token);
+    if(existing){
+      const when = existing.modifiedTime ? new Date(existing.modifiedTime).toLocaleString() : 'an unknown date';
+      if(auto || !confirm((hasLocalData() ? 'Drive already has a backup from '+when+' that this phone has not loaded. This phone has '+sizeText(state)+'.'
+          : 'This phone is EMPTY, but Drive has a backup from '+when+'.')+'\n\nReplace the Drive backup with what is on this phone? To get the backup instead, tap Cancel, then Load latest backup.'))
+        throw new Error('cancelled, your Drive backup was not touched');
+      fileId = existing.id;
+    } else if(auto && !hasLocalData()) return;
+  }
 
   let res;
   if(fileId){
@@ -3486,8 +3628,9 @@ async function driveDownloadAndRestore(token){
   if(!res.ok) throw new Error('Drive download '+res.status);
   const data = await res.json();
   if(!data || typeof data!=='object' || !data.months){ driveMsg('Backup file is not valid Funance data'); return; }
+  const found={}; checkBackup(data, found);
   const when = f.modifiedTime ? new Date(f.modifiedTime).toLocaleString() : 'an unknown date';
-  if(!confirm(`Restore from backup dated ${when}? This will replace your current data.`)) { driveMsg(''); return; }
+  if(!askReplace(data, 'The Drive backup from '+when, found) || !await keepCopyFirst('drive')){ driveMsg(''); return; }
 
   useBackup(data, { driveConnected:true, driveFileId:f.id });   // adopt the file we just restored from
   driveMsg('Restored from '+when);
@@ -3504,9 +3647,11 @@ function renderDriveUI(){
                    : 'Connected'+hint;
   const btn = document.getElementById('driveConnectBtn');
   btn.textContent = state.driveConnected ? 'Reconnect Google Drive' : 'Connect Google Drive';
+  // Google's sign-in lasts an hour, so the weekly backup often can't run by itself: say when it is late.
+  const late = state.driveConnected && Date.now()-(state.lastBackupTimestamp||0) >= WEEK_MS;
   document.getElementById('driveLast').textContent =
-    state.lastBackupTimestamp ? 'Last backup: '+new Date(state.lastBackupTimestamp).toLocaleString()
-                              : 'Last backup: never';
+    (state.lastBackupTimestamp ? 'Last backup: '+new Date(state.lastBackupTimestamp).toLocaleString()
+                               : 'Last backup: never') + (late ? '. Weekly backup is overdue: tap Back up now.' : '');
 }
 
 async function driveConnect(){
@@ -3561,8 +3706,8 @@ async function maybeWeeklyBackup(){
   // Hard guard: only proceed with a VALID cached token. Without this, an expired
   // token here would fall through to requestToken() → GIS → a popup at boot.
   if(!getCachedToken()) return;
-  try{ const t = await requestToken(); await driveUpload(t); renderDriveUI(); }
-  catch(e){ renderDriveUI(); }
+  try{ const t = await requestToken(); await driveUpload(t, true); renderDriveUI(); }
+  catch(e){ driveMsg('Weekly backup did not run: '+e.message); renderDriveUI(); }
 }
 
 /* ============================================================
@@ -3581,14 +3726,41 @@ const DEVICE_ONLY = ['driveConnected','driveFileId','lastBackupTimestamp']; // p
 let sb = null, sbUser = null, pushTimer = null, pulling = false, syncBlocked = false;
 
 function syncMeta(){ try{ return JSON.parse(localStorage.getItem(SYNC_META))||{}; }catch(e){ return {}; } }
-function setSyncMeta(p){ try{ localStorage.setItem(SYNC_META, JSON.stringify({ ...syncMeta(), ...p })); }catch(e){} }
+function setSyncMeta(p){ try{ localStorage.setItem(SYNC_META, JSON.stringify({ ...syncMeta(), ...p })); return true; }catch(e){ return false; } }
 function syncMsg(m){ const el=document.getElementById('syncMsg'); if(el) el.textContent = m||''; }
 function cloudPayload(){ const c={ ...state }; DEVICE_ONLY.forEach(k=>delete c[k]); return c; }
 function hasLocalData(){
-  return Object.values(state.months||{}).some(m=>(m.expenses||[]).length || (m.income||[]).length)
+  return Object.values(state.months||{}).some(m=>(m.expenses||[]).length || (m.income||[]).length || (m.transfers||[]).length)
       || (state.liquids||[]).length>0 || (state.goals||[]).length>0 || (state.rules||[]).length>0;
 }
 function ts(x){ const t=Date.parse(x||''); return isNaN(t)?0:t; }
+/* The same moment comes back from the database written differently (Z or +00:00, 3 or 6 decimals), and
+   Date.parse drops everything past milliseconds. Compare the milliseconds, then the 3 digits after them. */
+function sameStamp(a,b){ const k=x=>ts(x)+'|'+(((/\.(\d+)/.exec(x||'')||[])[1]||'')+'000000').slice(3,6); return k(a)===k(b); }
+/* Give up waiting after 15 seconds. One request that never answers must not block every later upload. */
+let SYNC_MS=15000;
+function limit(p, ms=SYNC_MS){ let t; return Promise.race([Promise.resolve(p), new Promise((_,no)=>{ t=setTimeout(()=>no(new Error('no answer, will try again')), ms); })]).finally(()=>clearTimeout(t)); }
+
+/* One answer to "is my data backed up?", used by the header and Home.
+   since = when the oldest edit that has not reached the account was made. */
+let syncFail='', authKnown=false;
+function syncState(){
+  const m=syncMeta(), had=!!m.userId, since=m.dirty ? (m.since||ts(m.lastSyncedAt)||null) : null, is=(state,detail)=>({ state, since, detail:detail||'' });
+  if(notStored) return { state:'storage', since:notStored, detail:FULL_MSG };
+  if(!sbUser && !had) return is('signedout');                 // never had an account on this device: nothing is wrong
+  if(!sbUser && authKnown) return is('signedout','You are signed out, so new entries stay on this device only.');
+  if(syncBlocked) return is('choose','Your account and this device differ. Choose which copy to keep.');
+  if(!navigator.onLine) return is('offline','Saved on this device. It will upload when you are online.');
+  if(syncFail) return is('failed',syncFail);
+  return m.dirty || !had || !sbUser ? is('waiting') : is('synced');
+}
+function syncChanged(){ if(typeof drawSyncStatus==='function') drawSyncStatus(); }
+function syncFailed(e){
+  syncFail = e.code==='23514' ? 'Your account did not accept this copy: it is too large or damaged. Everything is still on this device. Download a JSON backup to be safe.' : 'Sync failed: '+(e.message||'unknown reason');
+  syncMsg(syncFail); syncChanged();
+  if(e.code==='23514' || !sbUser) return;     // the same copy would be refused again
+  clearTimeout(pushTimer); pushTimer=setTimeout(()=>{ if(syncMeta().dirty) pushNow(); }, 60000);
+}
 
 /* Create the client once the library has loaded. Returns false if it hasn't (offline). */
 function sbInit(){
@@ -3598,9 +3770,10 @@ function sbInit(){
   sb.auth.onAuthStateChange(onAuth = (event, session)=>{
     if(window.authHold){ awaitNewPassword(event, session); return; }   // opened from a reset email: password first, sync after
     const before = sbUser && sbUser.id;
-    sbUser = session ? session.user : null;
+    sbUser = session ? session.user : null; authKnown=true;
     if((sbUser && sbUser.id) !== before){
-      syncBlocked = false;
+      syncBlocked = false; syncFail='';
+      if(before) setSyncMeta({ pending:null });   // another account must never inherit these
       const box=document.getElementById('syncChoice'); if(box) box.style.display='none';
       if(before && !sbUser){ qlClear(); clearCachedToken(); checkInbox(); checkSms(); checkSmsDevice(); }   // signed out, by whatever route
     }
@@ -3612,45 +3785,60 @@ function sbInit(){
 }
 
 async function fetchCloud(){
-  const { data, error } = await sb.from('ledgers').select('data, updated_at').eq('user_id', sbUser.id).maybeSingle();
+  const { data, error } = await limit(sb.from('ledgers').select('data, updated_at').eq('user_id', sbUser.id).maybeSingle());
   if(error) throw error;
   return data; // null when this account has no row yet
 }
 
 /* Push local state up. Refuses (and asks) if the cloud copy changed since this
    device last synced, so a stale device can never silently overwrite newer data.
-   force=true is only used after the user explicitly chose "upload this device". */
+   force=true is only used after the user explicitly chose "upload this device";
+   base = the updated_at of the copy they were shown, so a newer one is asked about again.
+
+   Two things keep this honest on a bad connection:
+   - pending: the time stamp of every upload that has not been confirmed. If the reply gets lost, the
+     copy in the account carries one of these stamps, so we know it is our own and not another device's.
+   - the write only goes through if updated_at is still what we just read. An upload that arrives late,
+     or one that races another device, changes nothing instead of overwriting. */
 let pushChain=Promise.resolve(), editNo=0;
-function pushNow(force){ return pushChain=pushChain.catch(()=>{}).then(()=>doPush(force)); }
-async function doPush(force){
-  if(!sb || !sbUser || (syncBlocked && !force)) return;
+function pushNow(force, base){ return pushChain=pushChain.catch(()=>{}).then(()=>doPush(force, base)); }
+function ownUpload(c){ const p=syncMeta().pending; return !!(c && sbUser && p && p.user===sbUser.id && p.at.some(x=>sameStamp(x,c.updated_at))); }
+async function doPush(force, base, tries=3){
+  if(!sb || !sbUser || notStored || (syncBlocked && !force)) return;
   clearTimeout(pushTimer);
-  const meta = syncMeta();
-  if(!force){
-    try{
-      const cloud = await fetchCloud();
-      const cloudHas = !!(cloud && cloud.data && Object.keys(cloud.data).length);
-      if(cloudHas && meta.userId !== sbUser.id){ askWhichCopy(cloud); return; }
-      if(cloudHas && meta.lastSyncedAt && Math.abs(ts(cloud.updated_at) - ts(meta.lastSyncedAt)) > 1){
-        askWhichCopy(cloud, 'Your account was updated on another device since this one last synced. Which copy should we keep?');
-        return;
-      }
-    }catch(e){ syncMsg('Sync failed: '+e.message); return; }
-  }
-  const updated_at = new Date().toISOString(), sent = editNo;
-  const { error } = await sb.from('ledgers').upsert({ user_id: sbUser.id, data: cloudPayload(), updated_at });
-  if(error){ syncMsg('Sync failed: '+error.message); return; }
-  setSyncMeta({ userId: sbUser.id, lastSyncedAt: updated_at, dirty: editNo!==sent });
-  if(editNo===sent) await clearWaiting();
-  renderSyncUI(); return true;
+  const me=sbUser.id;
+  try{
+    const cloud=await fetchCloud(), meta=syncMeta();
+    if(!sbUser || sbUser.id!==me || notStored) return;
+    const cloudHas=!!(cloud && cloud.data && Object.keys(cloud.data).length);
+    if(cloudHas && !ownUpload(cloud)){
+      if(force){ if(!sameStamp(cloud.updated_at, base)){ askWhichCopy(cloud, 'Your account changed again while you were choosing.'); return; } }
+      else if(meta.userId!==me){ askWhichCopy(cloud); return; }
+      else if(meta.lastSyncedAt && !sameStamp(cloud.updated_at, meta.lastSyncedAt)){ askWhichCopy(cloud, 'Your account was updated on another device since this one last synced.'); return; }
+    }
+    const updated_at=new Date().toISOString(), sent=editNo, sentAt=Date.now(), p=meta.pending;
+    if(!setSyncMeta({ pending:{ user:me, at:(p&&p.user===me?p.at:[]).concat(updated_at).slice(-20) } })) throw new Error('this phone has no room left');
+    const row={ user_id:me, data:cloudPayload(), updated_at }, t=sb.from('ledgers');
+    // cloud.updated_at goes back exactly as it came: rounding it to a Date would lose digits and never match
+    const { data, error }=await limit(cloud ? t.update(row).eq('user_id', me).eq('updated_at', cloud.updated_at).select('updated_at') : t.insert(row).select('updated_at'));
+    if(error && error.code!=='23505') throw error;      // 23505: another device made the row first
+    if(!sbUser || sbUser.id!==me) return;
+    if(error || !(data&&data.length)){ if(tries>1) return doPush(force, base, tries-1); throw new Error('your account is busy'); }
+    setSyncMeta({ userId:me, lastSyncedAt:updated_at, dirty:editNo!==sent, since:editNo!==sent?sentAt:null, pending:null });
+    if(syncFail){ syncFail=''; syncMsg(''); }
+    renderSyncUI(); clearWaiting(); return true;
+  }catch(e){ if(sbUser && sbUser.id===me) syncFailed(e); }
 }
 
-/* Called from save(): mark unsent edits (even while signed out or offline, so they
-   are never lost), then push 2s after the last change if we can. */
+/* Note that there are unsent edits (even while signed out or offline, so they are never lost). */
+function markUnsent(){
+  const m=syncMeta(); if(pulling || !m.userId || (m.dirty && m.since)) return;
+  if(!setSyncMeta({ dirty:true, since:m.since||Date.now() })) throw new Error('storage full');
+}
+/* Called from save(): push 2s after the last change if we can. */
 function queuePush(){
   if(pulling) return;
   editNo++;
-  if(syncMeta().userId) setSyncMeta({ dirty:true });
   if(!sbUser || syncBlocked) return;
   clearTimeout(pushTimer);
   pushTimer = setTimeout(()=>pushNow(), 2000);
@@ -3658,7 +3846,7 @@ function queuePush(){
 
 /* Replace local data with the cloud copy, keeping this device's own settings. */
 function applyCloud(row){
-  hideToast(); editing=null; toClear={ funance_sms:[], funance_inbox:[] };
+  hideToast(); editing=null; cancelClears();
   clearTimeout(pushTimer);
   const mine=localStorage.getItem('ledger_v7'), keep = {}; DEVICE_ONLY.forEach(k=>keep[k]=state[k]);
   pulling = true;
@@ -3668,37 +3856,43 @@ function applyCloud(row){
     load();          // re-applies defaults, then renders
   }catch(e){         // a damaged cloud copy never replaces a good local one
     if(mine) localStorage.setItem('ledger_v7', mine); state=null; load();
-    syncMsg('Your account copy could not be read, so this device kept its own.'); return;
+    syncMsg('Your account copy could not be read or stored, so this device kept its own.'); return false;
   }finally{ pulling = false; }
   renderDriveUI();
-  setSyncMeta({ userId: sbUser.id, lastSyncedAt: row.updated_at, dirty:false });
-  renderSyncUI();
+  setSyncMeta({ userId: sbUser.id, lastSyncedAt: row.updated_at, dirty:false, since:null, pending:null }); syncFail=''; notStored=0;
+  renderSyncUI(); return true;
 }
 
 /* Runs on sign-in, on app open, and whenever the app comes back to the foreground. */
 async function syncNow(){
-  if(!sb || !sbUser || syncBlocked || !navigator.onLine) return;
+  if(!sb || !sbUser || syncBlocked || notStored || !navigator.onLine) return;
   try{
     const was=syncMeta().lastSyncedAt, cloud = await fetchCloud();
     const meta  = syncMeta();          // read AFTER the fetch: edits made meanwhile count
     if(meta.lastSyncedAt!==was) return syncNow();   // an upload finished meanwhile, so that copy is already old
     const cloudHas = !!(cloud && cloud.data && Object.keys(cloud.data).length);
-    if(meta.userId === sbUser.id){
+    if(syncFail && !meta.dirty){ syncFail=''; syncMsg(''); }
+    if(ownUpload(cloud)) await pushNow();                 // our own upload got there, only its reply was lost
+    else if(meta.userId === sbUser.id){
       // This device has synced with this account before.
       if(meta.dirty) await pushNow();                     // unsent local edits (pushNow checks for conflicts)
-      else if(cloudHas && Math.abs(ts(cloud.updated_at) - ts(meta.lastSyncedAt)) > 1 && !editing) applyCloud(cloud); // changed elsewhere
+      else if(cloudHas && !sameStamp(cloud.updated_at, meta.lastSyncedAt) && !editing){   // changed elsewhere
+        const edits=editNo;
+        // Normally nothing is lost here, the account already had this copy. If most of it is suddenly gone, keep one.
+        if(ledgerSize(state).entries > 2*ledgerSize(cloud.data).entries) await snapshotLedger('cloud');
+        if(edits===editNo && !syncBlocked) applyCloud(cloud);   // edited meanwhile? The next sync asks.
+      }
     } else if(meta.userId && hasLocalData()){
       askWhichCopy(cloud);         // this device holds ANOTHER account's data: never auto-upload it
     } else if(!cloudHas){
-      if(await pushNow(true)) syncMsg('Your data is now backed up to your account.');   // first device on this account
+      if(await pushNow(true, cloud&&cloud.updated_at)) syncMsg('Your data is now backed up to your account.');   // first device on this account
     } else if(!hasLocalData()){
-      applyCloud(cloud);           // new device with nothing on it: pull
-      syncMsg('Loaded your data from your account.');
+      if(applyCloud(cloud)) syncMsg('Loaded your data from your account.');   // new device with nothing on it: pull
     } else {
       askWhichCopy(cloud);         // both have data: never overwrite silently
     }
-  }catch(e){ syncMsg('Sync failed: '+e.message); }
-  renderSyncUI();
+  }catch(e){ if(sbUser) syncFailed(e); }
+  clearWaiting(); renderSyncUI();
   checkInbox(); checkSms(); checkSmsDevice();
 }
 
@@ -3710,19 +3904,31 @@ function askWhichCopy(cloud, msg){
   box.style.display = '';
   const useCloud = document.getElementById('syncUseCloud');
   useCloud.textContent = has ? "Use my account's data" : 'Start this account empty';
-  syncMsg(msg || (has ? 'This device and your account both have data. Which copy should we keep?'
-                      : 'This device has data from a different account. Upload it here, or start this account empty?'));
-  useCloud.onclick = async ()=>{
-    box.style.display='none'; syncBlocked=false;
-    if(has){ applyCloud(cloud); syncMsg('Loaded your account data.'); }
+  // Both counts, so you can see which copy is the fuller one before choosing.
+  syncMsg(''); document.getElementById('syncAsk').textContent=(msg || (has ? 'This device and your account both have data.' : 'This device has data from a different account.'))
+    +(has ? ' This device: '+sizeText(state)+'. Your account: '+sizeText(cloud.data)+', last changed '+new Date(cloud.updated_at).toLocaleString()+'. Which copy should we keep? The other one stays on this device for 30 days.'
+          : ' It has '+sizeText(state)+'. Upload it here, or start this account empty?');
+  syncChanged();
+  const me=sbUser.id;
+  // Keep the losing copy first. Sync stays paused until that is done.
+  const chosen=async (keep, then)=>{
+    useCloud.disabled=useLocal.disabled=true;
+    try{ if(!await keep() || !sbUser || sbUser.id!==me) return; box.style.display='none'; syncBlocked=false; await then(); }
+    finally{ useCloud.disabled=useLocal.disabled=false; renderSyncUI(); }
+  };
+  const base=cloud&&cloud.updated_at, useLocal=document.getElementById('syncUseLocal');
+  useCloud.onclick = ()=>chosen(()=>keepCopyFirst('cloud'), async ()=>{
+    if(has){ if(applyCloud(cloud)){ await syncNow(); if(!syncBlocked) syncMsg('Loaded your account data.'); } }   // syncNow: it may have changed since we asked
     else{
-      localStorage.setItem('ledger_v7', JSON.stringify(seed())); state=null; viewIndex=0; load(); renderDriveUI();
-      await pushNow(true); syncMsg('Started fresh for this account.');
+      const old=state; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; render();
+      if(!save()){ state=old; histCache=null; render(); return; }
+      cancelClears(); applyPrivacy(); renderDriveUI();
+      if(await pushNow(true, base)) syncMsg('Started fresh for this account.');
     }
-  };
-  document.getElementById('syncUseLocal').onclick = async ()=>{
-    box.style.display='none'; syncBlocked=false; await pushNow(true); syncMsg("Uploaded this device's data.");
-  };
+  });
+  useLocal.onclick = ()=>chosen(()=>has?keepCopyFirst('upload', cloud.data, me):true, async ()=>{
+    if(await pushNow(true, base)) syncMsg("Uploaded this device's data.");
+  });
 }
 
 function authCreds(){
@@ -3751,9 +3957,12 @@ async function signUp(){
 }
 async function signOut(){
   if(!sb) return;
-  for(let i=0;i<3 && syncMeta().dirty;i++) await pushNow();
+  const me=sbUser&&sbUser.id;
+  for(let i=0;i<3 && syncMeta().dirty;i++) if(!await pushNow()) break;
   const { error } = (await sb.auth.signOut())||{};
   if(error){ syncMsg('Could not sign out: '+error.message); return; }
+  if(me) await dropCopies(c=>c.owner===me);   // only when YOU sign out: a dropped session must not cost you your copies
+  document.getElementById('copiesCard').hidden=true;
   qlClear(); clearCachedToken();
   inboxRows=[]; checkInbox(); checkSms(); checkSmsDevice();
   syncMsg('Signed out. Your data stays on this device.');
@@ -3865,6 +4074,7 @@ function renderSyncUI(){
     form.style.display = ''; out.style.display = 'none';
   }
   drawPassword();
+  syncChanged();
 }
 
 /* ---- Is it backed up? ----
@@ -3879,18 +4089,20 @@ function drawSyncStatus(){
   const s=typeof syncState==='function'?syncState():null; if(!word||!card||!s) return;
   const age=s.since?Date.now()-s.since:0, off=s.state==='offline', busy=s.state==='waiting'||s.state==='failed';
   const late=(busy&&age>=DAY_MS)||(off&&age>=3*DAY_MS);
-  const [text,warn]=s.state==='storage'?['not saved',1]:s.state==='choose'?['choose a copy',1]:s.state==='synced'?['synced',0]
+  const out=s.state==='signedout' && !!s.detail, lateOut=out && age>=DAY_MS;   // had an account here, so edits are piling up unsent
+  const [text,warn]=out?['signed out',1]:s.state==='storage'?['not saved',1]:s.state==='choose'?['choose a copy',1]:s.state==='synced'?['synced',0]
     :late?['not synced',1]:busy?(age>=STUCK_MS||(s.state==='failed'&&!s.since)?['not synced',1]:['syncing…',0]):['saved on phone',0];
   if(word.textContent!==text) word.textContent=text;
   word.classList.toggle('warn',!!warn); word.setAttribute('aria-label',text+'. Open account and sync');
   // Most serious first. Only one is ever shown.
   const a=s.state==='storage'?['This phone could not save your last change.','Its storage may be full. Free some space, then try again.','Try again',saveAgain]
     :s.state==='choose'?['Two copies of your data. Pick one.','Nothing is backed up until you do.','Choose',openSync]
-    :late?['Not backed up since '+sinceWords(s.since)+'.',off?'Everything is safe on this phone. It will sync when you are back online.':'Everything is safe on this phone.',off?'':'Try again',syncAgain]:null;
+    :late?['Not backed up since '+sinceWords(s.since)+'.',off?'Everything is safe on this phone. It will sync when you are back online.':'Everything is safe on this phone.',off?'':'Try again',syncAgain]
+    :lateOut?['Not backed up since '+sinceWords(s.since)+'.','You are signed out, so new entries stay on this phone only.','Sign in',openSync]:null;
   card.hidden=!a; alertDo=a&&a[3];
   if(a) [['alertText',a[0]],['alertMore',a[1]],['alertBtn',a[2]]].forEach(([k,v])=>{ const el=document.getElementById(k); if(el.textContent!==v) el.textContent=v; el.hidden=!v; });
   // Look again at the moment the answer would change, so nothing has to keep checking.
-  clearTimeout(statusTimer); const next=!s.since?0:busy?[STUCK_MS,DAY_MS].find(x=>x>age):off&&age<3*DAY_MS?3*DAY_MS:0;
+  clearTimeout(statusTimer); const next=!s.since?0:out?(age<DAY_MS?DAY_MS:0):busy?[STUCK_MS,DAY_MS].find(x=>x>age):off&&age<3*DAY_MS?3*DAY_MS:0;
   if(next) statusTimer=setTimeout(drawSyncStatus,next-age+50);
 }
 function sinceWords(t){ const d=new Date(t); return Date.now()-t<6*DAY_MS?d.toLocaleDateString('en-GB',{weekday:'long'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}); }
@@ -3911,8 +4123,15 @@ function drawCancelNote(){
 
 function whenSbReady(tries=100){
   if(sbInit()) return;
-  if(tries<=0) return;
+  if(tries<=0){ if(syncMeta().userId && navigator.onLine){ syncFail='Sync could not start. Check your connection, then reopen Funance.'; syncMsg(syncFail); syncChanged(); } return; }
   setTimeout(()=>whenSbReady(tries-1), 300);
+}
+/* The sync library loads once, with the page. Opened without signal, it never arrived: ask again. */
+function reloadSb(){
+  if(sb || window.supabase) return;
+  const old=document.querySelector('script[src*="supabase-js"]'); if(!old) return;
+  const s=document.createElement('script'); ['src','integrity','crossorigin'].forEach(k=>{ if(old.hasAttribute(k)) s.setAttribute(k, old.getAttribute(k)); });
+  s.onload=()=>{ if(sbInit()){ syncFail=''; syncMsg(''); } }; old.replaceWith(s);
 }
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='visible' && state && !document.activeElement?.matches('input,select,textarea')) render();   // a new day may have started
@@ -3920,12 +4139,15 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'visible') syncNow();
   else if(syncMeta().dirty) pushNow();   // leaving the app: flush pending edits
 });
-window.addEventListener('online', ()=>{ if(sbUser) syncNow(); });
+window.addEventListener('online', ()=>{ syncChanged(); if(sbUser) syncNow(); else reloadSb(); });
+window.addEventListener('offline', syncChanged);
 window.addEventListener('storage', e=>{
   if(e.key==='ledger_v7' && e.newValue){ hideToast(); editing=null; state=null; load(); renderDriveUI(); renderSyncUI(); }
 });
 
 load();
+Object.assign(toClear, syncMeta().clear);
+dropCopies(c=>Date.now()-c.at>=COPIES_MS);
 const vendorsReady=loadVendors();
 const fromEmail=readResetLink();
 showPage(fromEmail ? 'money' : (location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
