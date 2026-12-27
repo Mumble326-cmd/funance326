@@ -2,6 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- Content Security Policy: the only outside addresses this page may use. The browser
+     blocks everything else. connect-src matters most: it limits where data can be sent.
+     'unsafe-inline' is needed because this app keeps its JS in the page (onclick="...").
+     Adding a new outside service? Add its address here too, or it will be blocked. -->
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'self';
+  script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js https://accounts.google.com/gsi/client;
+  worker-src 'self' blob:;
+  connect-src 'self' https://nbafqhkcskotojxtnomo.supabase.co https://open.er-api.com https://www.googleapis.com https://accounts.google.com/gsi/ https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/;
+  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style;
+  font-src 'self' data: https://fonts.gstatic.com;
+  img-src 'self' data: blob:;
+  frame-src https://accounts.google.com;
+  object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1db86a">
@@ -14,8 +28,10 @@
 <!-- GIS is loaded on-demand (lazy) inside requestToken() — NOT here.
      Loading it eagerly lets Google auto-trigger FedCM/One Tap popups on startup. -->
 <!-- Supabase JS — email/password login + cloud sync. Loaded async; the app works
-     fully without it (signed out / offline), all sync code guards on sbInit(). -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" async onload="window.sbInit&&sbInit()"></script>
+     fully without it (signed out / offline), all sync code guards on sbInit().
+     integrity = the file's fingerprint (SRI). If the file ever changes, it won't run.
+     To upgrade: change the version here and in the policy above, then replace the fingerprint. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" async onload="window.sbInit&&sbInit()"></script>
 <title>Funance</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&display=swap');
@@ -1143,15 +1159,23 @@ function parseComBank(lines){
    - Lines are rebuilt from text positions, then parsed by parseComBank().
    - Rows already in Funance (same amount, same day or same shop within 2 days) start unticked.
    ============================================================ */
-const PDFJS_VER='4.10.38';
+const PDFJS_VER='4.10.38';   // also in the Content-Security-Policy at the top of the page
+// Fingerprints of the two pdf.js files. Replace both when PDFJS_VER changes.
+const PDFJS_SRI={
+  'pdf.min.mjs':'sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7',
+  'pdf.worker.min.mjs':'sha384-ToeVvShCxKc6CEvhHeMt0Q8A06pSPDbAlngO9nokrDmh914gk/pYd0N7D0a4Lz2o'
+};
 let impRows=[], inboxShown=[];
 async function loadPdfJs(){
   if(window._pdfjs) return window._pdfjs;
   const base=`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/`;
-  const lib=await import(base+'pdf.min.mjs');
-  // Browsers refuse cross-origin worker URLs, so wrap the worker in a same-origin blob.
-  const blob=new Blob([`import "${base}pdf.worker.min.mjs";`],{type:'text/javascript'});
-  lib.GlobalWorkerOptions.workerPort=new Worker(URL.createObjectURL(blob),{type:'module'});
+  // import() can't check a fingerprint, but fetch() can: it fails if the file was altered.
+  // The checked text then runs from a blob, a local address that points at that exact text.
+  const checked=async f=>{ const res=await fetch(base+f,{integrity:PDFJS_SRI[f]}); if(!res.ok) throw new Error('Could not load the PDF reader');
+    return URL.createObjectURL(new Blob([await res.text()],{type:'text/javascript'})); };
+  const [main,worker]=await Promise.all(['pdf.min.mjs','pdf.worker.min.mjs'].map(checked));
+  const lib=await import(main);
+  lib.GlobalWorkerOptions.workerPort=new Worker(worker,{type:'module'});
   return window._pdfjs=lib;
 }
 function openImport(){ const p=document.getElementById('impPanel'); p.hidden=false; if(p.scrollIntoView) p.scrollIntoView({behavior:'smooth',block:'start'}); }
@@ -2566,7 +2590,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261226134433';
+const BUILD = 'funance-20261227095930';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
