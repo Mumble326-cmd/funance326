@@ -3,6 +3,8 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
+process.env.TZ = 'Asia/Colombo';   // the same clock everywhere, so a test can't pass here and fail on GitHub
+
 export const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 const stub = () => new Proxy(function () {}, {

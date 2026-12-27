@@ -170,7 +170,7 @@
   body.privacy-on .pct,
   body.privacy-on #baselineInput { filter:blur(6px); user-select:none; }
   body.privacy-on :is(.ins-split-txt, .ins li, .ins b, #chartView svg text, .bud-txt, .ql-card .a, .sort-row .meta,
-    .fx-row .amt, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .goal-edit input, .bud-tag, .imp-row .a, .payday .big-line, .payday .sub b) { filter:blur(6px); }
+    .fx-row .amt, .fx-row .sub b, .rate-note, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .goal-edit input, .bud-tag, .imp-row .a, .payday .big-line, .payday .sub b) { filter:blur(6px); }
 
   .other-reveal { display:none; }
   .hero .cur-pick { background:rgba(0,0,0,.22); color:#fff; border:1px solid rgba(255,255,255,0.25);
@@ -427,6 +427,9 @@
   .fx-row .sub { display:block; font-size:12px; color:var(--muted); }
   .fx-row .amt { font-variant-numeric:tabular-nums; }
   .fx-pill { font-size:12px; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+  button.fx-tick { font:inherit; font-size:12px; border:1px solid currentColor; min-height:36px; padding:2px 12px; cursor:pointer; }
+  .rate-note { font-size:12px; color:var(--gold); margin-top:6px; }
+  .hero .rate-note { color:#fff; }   /* gold is too faint on the green card */
   .fx-pill.paid { background:rgba(47,208,127,0.14); color:var(--accent); }
   .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
 
@@ -714,6 +717,7 @@ bootPlay();
             <select class="cur-pick" id="viewCur" aria-label="Show amounts in" onchange="setCur(this.value)"></select>
           </div></div>
         <div class="big" id="leftBig">—</div>
+        <div class="rate-note" id="rateNote" hidden></div>
         <div class="breakdown" id="leftBreak"></div>
         <div class="mascot-row">
           <div class="last-upd" id="lastUpd"></div>
@@ -852,7 +856,7 @@ bootPlay();
   <!-- Fixed costs -->
   <div class="card">
     <h2><span>Fixed costs <span class="scope-tag">this month</span></span><span class="card-sum" id="fixedSum"></span></h2>
-    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) over the last 3 months.</div>
+    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) from last month. Paid one but didn't log it? Tap Mark paid. It changes no totals or balances.</div>
     <div class="fx-sum" id="fixedSummary"></div>
     <div id="fixedList"></div>
   </div>
@@ -860,6 +864,7 @@ bootPlay();
   <!-- Accounts (continuous) -->
   <div class="card">
     <h2><span>Accounts <span class="scope-tag">all months</span></span><span class="card-sum" id="liquidsSum"></span></h2>
+    <div class="rate-note" id="liquidsNote" hidden></div>
     <div class="hint">Tap a number to match your bank. Funance keeps a note of the change.</div>
     <div id="liquidsList"></div>
     <div class="add-form">
@@ -1021,6 +1026,13 @@ function labelOf(key){ const [y,m]=key.split("-"); return new Date(y,m-1,1).toLo
 function shortLabel(key){ const [y,m]=key.split("-"); return new Date(y,m-1,1).toLocaleDateString("en-GB",{month:"short"}); }
 // a day is "YYYY-MM-DD", on this phone's own clock (toISOString() uses UTC, which can be a day off)
 function qlDay(d){ return keyOf(d)+"-"+String(d.getDate()).padStart(2,"0"); }
+/* The day an entry belongs to. New entries carry `day` ("2026-12-05"), so a phone in another time zone
+   can't move them to the day before or after. Older entries have only `date`, an exact moment. */
+function dateOf(e){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(e.day||'')) return new Date(e.date);
+  const [y,m,d]=e.day.split('-').map(Number), t=/^\d{2}:\d{2}$/.test(e.time||'')?e.time.split(':').map(Number):[12,0];
+  return new Date(y,m-1,d,t[0],t[1]);
+}
 function todayISO(){ return qlDay(new Date()); }
 function dayLabel(iso){ return iso.slice(8)+' '+shortLabel(iso.slice(0,7)); }   // "2026-12-05" -> "05 Dec"
 function onDay(y,m,day){ return new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate())); }   // the 31st of a short month is its last day
@@ -1039,15 +1051,23 @@ function ensureMonth(key){
 function viewKey(){ return keyFromIndex(viewIndex); }
 function viewMonth(){ return ensureMonth(viewKey()); }
 
-function toLkr(amt,cur){ return amt*(state.rates[cur]||1); }
-function fromLkr(lkr,cur){ return lkr/(state.rates[cur]||1); }
-function fmt(lkr,cur){ const v=fromLkr(lkr,cur); cur=String(cur).replace(/[^\w]/g,'');
+/* A currency without a rate gives NaN ("not a number"), never a guess: 100 francs are not 100 rupees.
+   So check hasRate() before saving a result, or call needRate(), which also tells the person. */
+function hasRate(cur){ return cur==='LKR' || Number(state.rates[cur])>0; }
+function rateOf(cur){ return cur==='LKR'?1:hasRate(cur)?Number(state.rates[cur]):NaN; }
+function needRate(cur){ if(hasRate(cur)) return true; oops('No '+cur+' rate yet. Add it in Money > Currency.'); return false; }
+function toLkr(amt,cur){ return amt*rateOf(cur); }
+function fromLkr(lkr,cur){ return lkr/rateOf(cur); }
+function fmt(lkr,cur){ if(!hasRate(cur)) cur='LKR'; const v=fromLkr(lkr,cur); cur=String(cur).replace(/[^\w]/g,'');
   return cur+" "+v.toLocaleString(undefined,{maximumFractionDigits:cur==="LKR"?0:2}); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 // Safe JS string literal for use inside an HTML attribute handler, e.g. onclick="f(${jsq(x)})"
 function jsq(s){ return esc(JSON.stringify(String(s))); }
 function sumAmt(list){ return (list||[]).reduce((s,e)=>s+e.amount,0); }   // entries: always LKR already
-function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }   // accounts: each in its own currency
+function sumLkr(arr){ return (arr||[]).filter(i=>hasRate(i.cur||"LKR")).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }   // accounts: each in its own currency
+/* Names the accounts sumLkr() had to leave out, so a total never looks complete when it isn't. */
+function noRateNote(arr){ const out=(arr||[]).filter(i=>!hasRate(i.cur||"LKR"));
+  return out.length ? "Not counted: "+out.map(i=>i.name+", "+i.cur+" "+(Number(i.amount)||0).toLocaleString()).join("; ")+". Add the missing rate in Money > Currency." : ""; }
 
 /* Toast + undo. A delete keeps a copy of the state from just before it. Any later save
    (or a cloud pull) drops that copy, so Undo can never wipe out newer changes.
@@ -1096,13 +1116,13 @@ function applyDefaults(){
   state.rates={ ...DEFAULT_RATES, ...(state.rates||{}) };
   if(!state.categories) state.categories=["Food","Transport","Shopping","Bills","Fun","Other"];
   if(!state.currencies) state.currencies=[...DEFAULT_CURRENCIES];
-  // ensure every currency has a rate (LKR=1 base)
-  state.currencies.forEach(c=>{ if(state.rates[c]==null) state.rates[c]=1; });
   if(!state.months) state.months={};
   if(!state.liquids) state.liquids=[];
+  state.liquids.forEach(a=>{ const c=a.cur||"LKR"; if(!state.currencies.includes(c)) state.currencies.push(c); });   // an account's currency is always in the list
+  if(!hasRate(state.viewCur)) state.viewCur='LKR';
   if(!state.goals) state.goals=[];
   if(state.incomeBaseline===undefined) state.incomeBaseline=0;
-  if(!state.baselineCur) state.baselineCur="LKR";
+  if(!state.baselineCur || !hasRate(state.baselineCur)) state.baselineCur="LKR";
   if(state.privacyMode===undefined) state.privacyMode=false;
   if(!state.acctExclude) state.acctExclude=[];
   if(state.driveConnected===undefined) state.driveConnected=false;
@@ -1123,7 +1143,7 @@ function maxView(){
 function stepMonth(dir){ sfx('hop',dir>0?3:1); viewIndex=Math.min(viewIndex+dir, maxView()); render(); }
 
 function setBaseline(val){ const v=parseFloat(val); state.incomeBaseline=(isNaN(v)||v<0)?0:toLkr(v,state.baselineCur); save(); render(); }
-function setBaselineCur(val){ state.baselineCur=val; save(); render(); }
+function setBaselineCur(val){ if(!needRate(val)){ render(); return; } state.baselineCur=val; save(); render(); }
 function applyPrivacy(){
   const on=!!state.privacyMode;
   document.body.classList.toggle('privacy-on',on);
@@ -1572,7 +1592,8 @@ const QL={
 const QL_START=/^(?:purchase\s+at|crm\s+deposit|your\s+transaction|cash\s+withdrawal)\b/i;
 function qlNum(s){ return parseFloat(String(s).replace(/,/g,'')); }
 function qlDate(s){ const [d,m,y]=String(s).split('/').map(Number); if(!(m>=1&&m<=12&&d>=1&&d<=31)) return null;
-  return (y<100?2000+y:y)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+  const yy=y<100?2000+y:y; if(d>new Date(yy,m,0).getDate()) return null;   // no 31 February
+  return yy+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
 function qlTime(s){ const m=String(s||'').match(/(\d{1,2}):(\d{2})\s*([AP]M)?/i); if(!m) return null;
   let h=+m[1]; const ap=(m[3]||'').toUpperCase(); if(ap==='PM'&&h<12) h+=12; if(ap==='AM'&&h===12) h=0;
   return (h>23||+m[2]>59) ? null : String(h).padStart(2,'0')+':'+m[2]; }
@@ -1610,7 +1631,7 @@ function parseComBankSMS(text, today=todayISO()){
   }
   if((m=raw.match(QL.alt)) && qlDate(m[3]) && ok(qlNum(m[1])))
     return qlVoid(raw,m[2]) ? { type:'void', raw } : { type:'expense', merchant:qlMerchant(m[2]), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]), card, raw };
-  if((m=raw.match(QL.atm)) && ok(qlNum(m[1])))
+  if((m=raw.match(QL.atm)) && ok(qlNum(m[1])) && (!m[3] || qlDate(m[3])))
     return qlVoid(raw,m[2]) ? { type:'void', raw } : { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||today, time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.crm)) && ok(qlNum(m[2])))
     return { type:'transfer', merchant:'Cash deposit (CRM)', amount:qlNum(m[2]), date:today, time:qlTime(m[1]), card:null, raw };
@@ -2102,35 +2123,29 @@ function drawMonthInsights(){
 }
 
 /* ============================================================
-   Fixed costs: recurring items seen over the last 3 months, with
-   whether each has been paid yet this month.
+   Fixed costs: last month's recurring items, with whether each has
+   been paid yet this month. regularCosts() works them out.
    ============================================================ */
 function drawFixedCosts(){
   const el=document.getElementById('fixedList'); if(!el) return;
-  const cur=state.viewCur, keys=[0,-1,-2,-3].map(keyFromIndex), items=dict();
-  keys.forEach((k,ix)=>((state.months[k]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{
-    const key=shopKey(e.name)||e.name;
-    const it=items[key]||(items[key]={name:canonName(e.name),cat:e.category,m:{},day:null});
-    it.m[k]=(it.m[k]||0)+e.amount;
-    if(ix>0 && it.day==null) it.day=new Date(e.date).getDate();
-  }));
-  const list=Object.values(items).map(it=>{
-      const past=keys.slice(1).map(k=>it.m[k]).filter(Boolean);
-      const typical=past.length?past[0]:it.m[keys[0]];
-      return {...it, typical, paid:it.m[keys[0]]||0};
-    }).sort((a,b)=>b.typical-a.typical);
-  const total=list.reduce((s,i)=>s+i.typical,0), paid=list.reduce((s,i)=>s+i.paid,0);
-  const toCome=fixedToCome();
+  const cur=state.viewCur, list=regularCosts().sort((a,b)=>b.amount-a.amount), sum=f=>list.reduce((s,c)=>s+f(c),0), total=sum(c=>c.amount);
   document.getElementById('fixedSum').textContent=list.length?fmt(total,cur):'';
   document.getElementById('fixedSummary').innerHTML=list.length
-    ?`Usually <b>${fmt(total,cur)}</b> a month · <b>${fmt(paid,cur)}</b> paid so far · <b>${fmt(toCome,cur)}</b> still to come`:'';
+    ?`Usually <b>${fmt(total,cur)}</b> a month · <b>${fmt(sum(c=>c.logged),cur)}</b> logged so far · <b>${fmt(sum(c=>c.paid?0:c.left),cur)}</b> still to come`:'';
   if(!list.length){ el.innerHTML='<div class="empty">Tag rent, savings, phone and subscriptions as Recurring or Subscription and they appear here.</div>'; return; }
-  el.innerHTML=list.map(i=>{
-    const done=i.paid>=i.typical*0.9;
-    return `<div class="fx-row"><span>${esc(i.name)}<span class="sub">${esc(i.cat)}${i.day?' · usually around the '+i.day+(['th','st','nd','rd'][(i.day%10<4&&Math.floor(i.day/10)!==1)?i.day%10:0]||'th'):''}</span></span>
-      <span class="amt">${fmt(i.typical,cur)}</span>
-      <span class="fx-pill ${done?'paid':'due'}">${done?'✓ paid':(i.paid?'part paid':'due')}</span></div>`;
-  }).join('');
+  const th=d=>d+(['th','st','nd','rd'][(d%10<4&&Math.floor(d/10)!==1)?d%10:0]);
+  el.innerHTML=list.map(c=>`<div class="fx-row"><span>${esc(c.name)}<span class="sub">${esc(c.cat)} · usually around the ${th(c.day)}${c.ticked&&!c.done?' · ticked, not logged':c.logged&&!c.done?' · <b>'+fmt(c.left,cur)+'</b> left':''}</span></span>
+      <span class="amt">${fmt(c.amount,cur)}</span>
+      ${c.done?'<span class="fx-pill paid">✓ paid</span>':`<button class="fx-pill fx-tick ${c.ticked?'paid':'due'}" aria-pressed="${c.ticked}" aria-label="${esc(c.name)} is paid" onclick="togglePaid(${jsq(c.k)})">${c.ticked?'✓ paid':'Mark paid'}</button>`}</div>`).join('');
+}
+/* The paid tick: "this month's is paid", even if you never logged it. It is a note beside the ledger,
+   state.paidTicks = { "2026-12": ["test landlord"] }, so it can't change a total or a balance. */
+function ticksFor(mk){ const t=state.paidTicks, l=t && typeof t==='object' && Object.hasOwn(t,mk) ? t[mk] : null; return Array.isArray(l)?l:[]; }
+function togglePaid(k){
+  const mk=thisKey(), was=ticksFor(mk), now=was.includes(k)?was.filter(x=>x!==k):[...was,k];
+  if(!state.paidTicks || typeof state.paidTicks!=='object' || Array.isArray(state.paidTicks)) state.paidTicks={};
+  if(now.length) state.paidTicks[mk]=now; else delete state.paidTicks[mk];
+  sfx(now.length>was.length?'coin':'undo'); render(); save();
 }
 
 /* ---- Search ---- */
@@ -2162,29 +2177,30 @@ function isFixedExp(e){ return e.type==='Recurring'||e.type==='Subscription'||FI
    left. Rounded on purpose: it's a guide, not a target to spend up to. */
 function paydayDay(){
   if(state.payday>=1 && state.payday<=31) return state.payday;
-  const sal=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary')).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
-  return sal ? new Date(sal.date).getDate() : 1;
+  const sal=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary')).sort((a,b)=>dateOf(b)-dateOf(a))[0];
+  return sal ? dateOf(sal).getDate() : 1;
 }
 function nextPayday(from=new Date()){
   const day=paydayDay(), at=(y,m)=>onDay(y,m,day);
   const t=new Date(from.getFullYear(),from.getMonth(),from.getDate()), here=at(t.getFullYear(),t.getMonth());
   return here>t ? here : at(t.getFullYear(),t.getMonth()+1);
 }
-/* Regular costs that fall before the next payday. Each is due on its usual day: this month if
-   it isn't paid yet, otherwise next month. */
+/* Regular costs that fall before the next payday, each taken off ONCE. If this month's was never
+   logged and next month's is also due, the old one is more likely forgotten than owed twice. */
 function dueBefore(next){
   const t=new Date(), on=(c,add)=>onDay(t.getFullYear(),t.getMonth()+add,c.day);
-  return regularCosts().reduce((s,c)=>s+(!c.paid&&on(c,0)<next?c.amount:0)+(on(c,1)<next?c.amount:0),0);
+  return regularCosts().reduce((s,c)=>s+(on(c,1)<next&&!c.ahead ? c.amount : !c.paid&&on(c,0)<next ? c.left : 0),0);
 }
 /* Payday came and went in the last week but no salary is logged. */
 function salaryLate(){
-  const inc=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(e=>new Date(e.date))); if(!inc.length) return false;
+  const inc=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(dateOf)); if(!inc.length) return false;
   const t=new Date(), y=t.getFullYear(), m=t.getMonth(), last=[onDay(y,m,paydayDay()),onDay(y,m-1,paydayDay())].find(d=>d<=t);
   return t-last<7*864e5 && !inc.some(d=>d>last-5*864e5);
 }
 function untilPayday(){
   const a=state.liquids.find(x=>x.id===quickAcctId())||state.liquids[0]; if(!a) return null;
   const t=new Date(), next=nextPayday(t), days=Math.round((next-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
+  if(!hasRate(a.cur||'LKR')) return null;   // no rate, no honest answer: noRateNote() says why on Home
   const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=dueBefore(next);
   return { acct:a.name, days, next, cash, due, free:cash-due };
 }
@@ -2198,20 +2214,41 @@ function drawPayday(){
   document.getElementById('paydaySub').innerHTML='<b>'+fmt(p.cash,cur)+'</b> in '+esc(p.acct)+(p.due?', minus <b>'+fmt(p.due,cur)+'</b> of regular costs due before then.':'. No regular costs due before then.')+(salaryLate()?'<br>Has your salary arrived? Log it to update this.':'');
   const d=document.getElementById('paydayDay'); if(document.activeElement!==d) d.value=paydayDay();
 }
-/* Costs that repeat every month, with their usual amount and day, and whether this month's is paid. */
+/* Costs that repeat every month, worked out from last month:
+     amount = a usual month (all its parts added up) · logged = paid so far this month · left = the rest
+     done = the entries cover it · ticked = you marked it paid · paid = either one
+     ahead = next month's is already paid too */
 function regularCosts(){
-  const get=i=>((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(e=>isFixedExp(e) && e.type!=='One-off'), key=e=>shopKey(e.name)||e.name;
-  const now=get(0), last=get(-1), out=[];
-  [...new Set(last.concat(now).map(key))].forEach(k=>{
-    const a=now.filter(e=>key(e)===k), b=last.filter(e=>key(e)===k), e=(b.length?b:a).slice().sort((x,y)=>new Date(x.date)-new Date(y.date))[0];
-    const renamed=!a.length && now.some(x=>!last.some(y=>key(y)===key(x)) && x.category===e.category && Math.abs(x.amount-e.amount)<=e.amount*0.02);
-    if(!b.length && last.some(x=>!now.some(y=>key(y)===key(x)) && x.category===e.category && Math.abs(x.amount-e.amount)<=e.amount*0.02)) return;   // the renamed one, counted above
-    const paid=sumAmt(a)>=e.amount*0.9 || b.length>1 || renamed;    // twice last month: paid early
-    out.push({ amount:e.amount, day:new Date(e.date).getDate(), paid });
+  const total=l=>sumAmt(l), near=(x,y,by)=>Math.abs(x-y)<=y*by;
+  const month=i=>{ const g=dict();
+    ((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{ const k=shopKey(e.name)||e.name; (g[k]=g[k]||[]).push(e); });
+    Object.values(g).forEach(l=>l.sort((x,y)=>dateOf(x)-dateOf(y))); return g; };
+  const now=month(0), last=month(-1), m2=month(-2), m3=month(-3), ticks=ticksFor(thisKey()), out=[];
+  // Rent tagged One-off is still rent. Another One-off counts only once it has come back: a new phone isn't monthly.
+  const monthly=(k,l)=>l.some(e=>e.type!=='One-off'||e.category==='Rent') || [last,m2,m3].filter(m=>m[k]).length>1;
+  // Two equal payments, the second in the last week: next month's, paid early. If the month before also adds up to both, it is simply paid in halves.
+  const early=(l,before)=>{ if(!l||l.length!==2||!near(l[1].amount,l[0].amount,.1)) return false;
+    const a=dateOf(l[0]), b=dateOf(l[1]), end=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
+    return b.getDate()>end-7 && b.getDate()-a.getDate()>=14 && !(before && near(total(l),total(before),.1)); };
+  const usual=(l,before)=>early(l,before)?l[0].amount:total(l);
+  const base=dict(), early1=dict();
+  Object.keys(last).forEach(k=>{ if(monthly(k,last[k])){ base[k]=last[k]; early1[k]=early(last[k],m2[k]); } });
+  Object.keys(m2).forEach(k=>{ if(!last[k] && early(m2[k],m3[k])) base[k]=m2[k]; });   // nothing last month because it was paid early
+  const fresh=Object.keys(now).filter(k=>!base[k] && monthly(k,now[k])), renamed=new Set();
+  Object.keys(base).forEach(k=>{
+    const l=base[k], amount=usual(l, l===last[k]?m2[k]:m3[k]), mine=now[k]||[];
+    const alias=mine.length?null:fresh.find(n=>!renamed.has(n) && now[n][0].category===l[0].category && near(total(now[n]),amount,.02));   // same cost under a new name
+    if(alias) renamed.add(alias);
+    const logged=total(alias?now[alias]:mine), done=early1[k] || logged>=amount*0.9, ticked=ticks.includes(k);
+    out.push({ k, name:canonName(l[0].name), cat:l[0].category, amount, day:dateOf(l[0]).getDate(), logged, left:Math.max(0,amount-logged), done, ticked, paid:done||ticked, ahead:early(now[k],l) });
   });
+  fresh.filter(k=>!renamed.has(k)).forEach(k=>{ const l=now[k], amount=usual(l);
+    out.push({ k, name:canonName(l[0].name), cat:l[0].category, amount, day:dateOf(l[0]).getDate(), logged:total(l), left:0, done:true, ticked:false, paid:true, ahead:early(l) }); });
   return out;
 }
-function fixedToCome(){ return sumAmt(regularCosts().filter(c=>!c.paid)); }
+/* For the month-end forecast: costs with no entry yet. A tick doesn't count here, because that money
+   still leaves this month and no entry says so. */
+function fixedToCome(){ return regularCosts().reduce((s,c)=>s+(c.done?0:c.left),0); }
 function monthPace(){
   const m=state.months[thisKey()]; if(!m||!loggedDays(thisKey()).enough) return null;   // no forecast from a half-logged month
   const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
@@ -2249,6 +2286,7 @@ function addExpense(){
   const acctId=document.getElementById("expAcct").value;
   const dStr=document.getElementById("expDate").value || todayISO();
   if(!(amt>0)){ oops("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
+  if(!needRate(cur) || !needRate(acctCurOf(acctId))) return;
   const before=JSON.stringify(state);
   if(state.liquids.length && !explaining) state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
@@ -2256,7 +2294,7 @@ function addExpense(){
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
   const mk=keyOf(d); ensureMonth(mk);
-  const e={ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString() };
+  const e={ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString(), day:dStr };
   applyAcct(e, acctId, 'out'); state.months[mk].expenses.push(e); noteExplained(cur, amt, acctId);
   if(!state.categories.includes(cat)) state.categories.push(cat);
   if(nameRaw && catTouched && cat!==suggested) learnRule(nameRaw, cat, type);
@@ -2276,12 +2314,13 @@ function addIncome(){
   const acctId=document.getElementById("incAcct").value;
   const dStr=document.getElementById("incDate").value || todayISO();
   if(!(amt>0)){ oops("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
+  if(!needRate(cur) || !needRate(acctCurOf(acctId))) return;
   const before=JSON.stringify(state);
   const name=type==="Other"?(document.getElementById("incOther").value.trim()||"Other"):(type||"Income");
   const d=new Date(dStr+"T12:00:00");
   const lkr=toLkr(amt,cur);
   const mk=keyOf(d); ensureMonth(mk);
-  const e={ id:id(), name, amount:lkr, type, date:d.toISOString() };
+  const e={ id:id(), name, amount:lkr, type, date:d.toISOString(), day:dStr };
   applyAcct(e, acctId, 'in'); state.months[mk].income.push(e); noteExplained(cur, amt, acctId);
   document.getElementById("incAmt").value=""; document.getElementById("incCur").value="LKR";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
@@ -2320,7 +2359,9 @@ function explainGap(bid){
   const b=(state.balanceLog||[]).find(x=>x.id===bid); if(!b) return; const out=b.to<b.from;
   showPage('spend'); explaining=bid;
   const p=out?'exp':'inc', acct=document.getElementById(p+'Acct'), amt=document.getElementById(p+'Amt');
-  document.getElementById(p+'Cur').value=curList().includes(b.cur)?b.cur:'LKR'; amt.value=+gapLeft(b).toFixed(2); acct.value=''; acct.dataset.touched=1;
+  const listed=curList().includes(b.cur);   // a currency you no longer list is explained in rupees
+  if(!listed && !needRate(b.cur)){ explaining=null; return; }
+  document.getElementById(p+'Cur').value=listed?b.cur:'LKR'; amt.value=+(listed?gapLeft(b):toLkr(gapLeft(b),b.cur)).toFixed(2); acct.value=''; acct.dataset.touched=1;
   document.getElementById(p+'Date').value=qlDay(new Date(b.date));
   const first=out?document.getElementById('expName'):amt; first.scrollIntoView({block:'center'}); first.focus();
   toast('Say what this was. Your balance stays as it is.');
@@ -2342,12 +2383,21 @@ function drawBalanceLog(){
       <div class="gap">${g<1?'All explained':`${esc(b.cur)} ${n(g,b.cur)} ${less?'less':'more'} than Funance expected`}</div>
       ${g<1?'':`<button class="ghost" onclick="explainGap(${jsq(b.id)})">${less?'What was it?':'Where from?'}</button>`}</div>`; }).join('');
 }
-function setAcctCur(rid,val){ const a=state.liquids.find(i=>i.id===rid); if(a){ a.cur=val; render(); save(); } }
+/* A new currency changes what the number is worth, not the number itself. One wrong tap could turn
+   100,000 rupees into 30 million, so it asks first and can be undone. */
+function setAcctCur(rid,val){
+  const a=state.liquids.find(i=>i.id===rid), was=a&&(a.cur||'LKR'); if(!a || val===was) return;
+  const n=Number(a.amount)||0, show=c=>c+' '+n.toLocaleString()+(c==='LKR'?'':hasRate(c)?' (about '+fmt(toLkr(n,c),'LKR')+')':' (not counted until you add a '+c+' rate)');
+  if(n && !confirm('Change the currency of '+a.name+'?\n\nNow: '+show(was)+'\nAfter: '+show(val)+'\n\nThe number stays the same. Only the currency changes.')){ render(); return; }
+  const before=JSON.stringify(state);
+  a.cur=val; render(); save(); toast(a.name+' is now in '+val+'.', before);
+}
 function addGoal(){
   const name=document.getElementById("goalName").value.trim();
   const amt=parseFloat(document.getElementById("goalAmt").value);
   const cur=document.getElementById("goalCur").value;
   if(!name||isNaN(amt)) return;
+  if(!needRate(cur)) return;
   state.goals.push({ id:id(), name, target:toLkr(amt,cur), saved:0 });
   document.getElementById("goalName").value=""; document.getElementById("goalAmt").value=""; document.getElementById("goalCur").value="LKR";
   render(); save();
@@ -2355,17 +2405,19 @@ function addGoal(){
 function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ const was=g.saved||0; g.saved=toLkr(parseFloat(val)||0,state.viewCur);
   if(g.saved>was) sfx(was<g.target&&g.saved>=g.target?'win':'coin'); render(); save(); } }
 
+function acctCurOf(aid){ const a=state.liquids.find(x=>x.id===aid); return a?(a.cur||'LKR'):'LKR'; }
 /* Put back what an entry did to its account: spending returns, income leaves. If the account's
-   currency was changed since, convert first. */
+   currency was changed since, convert first. Returns false if a missing rate makes that impossible. */
 function undoAcct(e){
   const a=state.liquids.find(x=>x.id===e.acctId); if(!a) return;
   let v=(e.acctDeduct||0)-(e.acctAdd||0); if(!v) return;
-  const now=a.cur||'LKR', was=e.acctCur||now; if(was!==now) v=fromLkr(toLkr(v,was),now);
+  const now=a.cur||'LKR', was=e.acctCur||now; if(was!==now) v=fromLkr(toLkr(v,was),now); if(isNaN(v)) return false;
   a.amount=+(a.amount+v).toFixed(2);
 }
-/* Apply an entry (amount in LKR) to an account and note what was done, so it can be undone. */
+/* Apply an entry (amount in LKR) to an account and note what was done, so it can be undone.
+   An account whose currency has no rate is left alone, and the entry is saved with no account. */
 function applyAcct(e, acctId, dir){
-  const a=state.liquids.find(x=>x.id===acctId), v=a?fromLkr(e.amount,a.cur||'LKR'):0;
+  const a=state.liquids.find(x=>x.id===acctId && hasRate(x.cur||'LKR')), v=a?fromLkr(e.amount,a.cur||'LKR'):0;
   e.acctId=a?a.id:null; e.acctCur=a?(a.cur||'LKR'):null; if(dir==='in') e.acctAdd=v; else e.acctDeduct=v;
   if(a) a.amount=+(a.amount+(dir==='in'?v:-v)).toFixed(2);
 }
@@ -2396,7 +2448,7 @@ function editBox(e, field){
     <input class="wide" id="edName" value="${esc(e.name)}" aria-label="Name">
     <div class="wide ed-lab"><span>Amount (LKR)</span><span>Date</span></div>
     <input id="edAmt" type="number" inputmode="decimal" value="${+Number(e.amount).toFixed(2)}" aria-label="Amount in LKR" onkeydown="if(event.key==='Enter')saveEdit()">
-    <input id="edDate" type="date" value="${qlDay(new Date(e.date))}" aria-label="Date">
+    <input id="edDate" type="date" value="${qlDay(dateOf(e))}" aria-label="Date">
     ${field==='expenses'?`<select id="edCat" aria-label="Category">${cats.map(c=>opt(c,c,c===e.category)).join('')}</select>`:''}
     <select id="edType" aria-label="Type">${(field==='expenses'?EXPENSE_TYPES:INCOME_TYPES).map(t=>opt(t,t,t===(e.type||'One-off'))).join('')}</select>
     <select id="edAcct" aria-label="Account"${field==='expenses'?' class="wide"':''}>${opt('','No account',!e.acctId)}${state.liquids.map(a=>opt(a.id,a.name,a.id===e.acctId)).join('')}</select>
@@ -2407,14 +2459,15 @@ function saveEdit(){
   const f=editing&&findEntry(editing.field,editing.id); if(!f){ closeEdit(); return; }
   const v=k=>document.getElementById(k).value, amt=parseFloat(v('edAmt')), field=editing.field, e=f.e;
   if(!(amt>0)){ oops('Enter an amount first.'); document.getElementById('edAmt').focus(); return; }
-  const before=JSON.stringify(state), old=new Date(e.date), [y,m,d]=(v('edDate')||qlDay(old)).split('-').map(Number);
+  const before=JSON.stringify(state), old=dateOf(e), shown=qlDay(old), day=v('edDate')||shown, moved=amt!==+Number(e.amount).toFixed(2) || (v('edAcct')||null)!==(e.acctId||null);
+  if(moved && [acctCurOf(v('edAcct')), acctCurOf(e.acctId), hasAcct(e.acctId)&&e.acctCur||'LKR'].some(c=>!needRate(c))) return;
   // the account only moves if the amount or the account changed: a hand-corrected balance stays put
-  if(amt!==+Number(e.amount).toFixed(2) || (v('edAcct')||null)!==(e.acctId||null)){
+  if(moved){
     const was={...e}, k=field==='income'?'acctAdd':'acctDeduct'; undoAcct(e); e.amount=amt; applyAcct(e, v('edAcct'), field==='income'?'in':'out');
     const a=state.liquids.find(x=>x.id===e.acctId);   // same account: scale what was taken, so a newer exchange rate doesn't creep in
     if(a && was.acctId===a.id && was.acctCur===e.acctCur && was.amount){ const nv=(was[k]||0)*amt/was.amount; a.amount=+(a.amount+(field==='income'?1:-1)*(nv-e[k])).toFixed(2); e[k]=nv; } }
-  const when=new Date(y,m-1,d,old.getHours(),old.getMinutes()), mk=keyOf(when);
-  e.date=when.toISOString();
+  let mk=f.mk;
+  if(day!==shown){ const [y,m,d]=day.split('-').map(Number); e.date=new Date(y,m-1,d,old.getHours(),old.getMinutes()).toISOString(); e.day=day; mk=day.slice(0,7); }   // date untouched: the entry stays where it is
   if(mk!==f.mk){ state.months[f.mk][field]=state.months[f.mk][field].filter(x=>x!==e); const to=ensureMonth(mk); to[field].push(e); }
   const cat=field==='expenses'?v('edCat'):null, name=v('edName').trim(); e.type=v('edType')||e.type;
   const n=cat && cat!==e.category ? retag(e, cat) : 0;   // same shop everywhere, and remembered
@@ -2430,10 +2483,11 @@ function addMove(){
   const amt=parseFloat(document.getElementById("mvAmt").value);
   if(!from||!to||from===to){ oops("Pick two different accounts."); return; }
   if(!(amt>0)){ oops("Enter an amount first."); document.getElementById("mvAmt").focus(); return; }
+  if(!needRate(from.cur||"LKR") || !needRate(to.cur||"LKR")) return;
   const before=JSON.stringify(state), lkr=toLkr(amt,from.cur||"LKR"), inAmt=+fromLkr(lkr,to.cur||"LKR").toFixed(2);
-  const d=new Date((document.getElementById("mvDate").value||todayISO())+"T12:00:00"), m=ensureMonth(keyOf(d));
+  const day=document.getElementById("mvDate").value||todayISO(), d=new Date(day+"T12:00:00"), m=ensureMonth(keyOf(d));
   from.amount=+(from.amount-amt).toFixed(2); to.amount=+(to.amount+inAmt).toFixed(2);
-  (m.transfers=m.transfers||[]).push({ id:id(), name:from.name+" → "+to.name, amount:lkr, date:d.toISOString(), src:"move", fromId:from.id, toId:to.id, out:amt, in:inAmt, outCur:from.cur||"LKR", inCur:to.cur||"LKR" });
+  (m.transfers=m.transfers||[]).push({ id:id(), name:from.name+" → "+to.name, amount:lkr, date:d.toISOString(), day, src:"move", fromId:from.id, toId:to.id, out:amt, in:inAmt, outCur:from.cur||"LKR", inCur:to.cur||"LKR" });
   document.getElementById("mvAmt").value="";
   render(); save(); sfx("coin"); toast("Moved "+fmt(lkr,from.cur||"LKR")+" to "+to.name+".", before);
 }
@@ -2445,21 +2499,21 @@ function removeMove(mk,rid){
 }
 function drawMoves(){
   const card=document.getElementById("moveCard"); if(!card) return;
-  const all=Object.keys(state.months).flatMap(mk=>(state.months[mk].transfers||[]).map(t=>({mk,...t}))).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const all=Object.keys(state.months).flatMap(mk=>(state.months[mk].transfers||[]).map(t=>({mk,...t}))).sort((a,b)=>dateOf(b)-dateOf(a));
   card.hidden=state.liquids.length<2 && !all.length;
   [["mvFrom",defaultAcct()||(state.liquids[0]||{}).id],["mvTo",null]].forEach(([fid,def])=>{ const el=document.getElementById(fid), was=el.value; el.innerHTML=acctOptions();
     const from=document.getElementById("mvFrom").value;
     el.value=hasAcct(was)?was:(def||(state.liquids.find(a=>a.id!==from)||{}).id||""); });
   freshDate("mvDate");
-  document.getElementById("moveList").innerHTML=all.slice(0,5).map(t=>`<div class="entry-row"><span class="nm mv">${esc(t.name)}${noteLine(t)}<span class="meta">${new Date(t.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}</span></span>
+  document.getElementById("moveList").innerHTML=all.slice(0,5).map(t=>`<div class="entry-row"><span class="nm mv">${esc(t.name)}${noteLine(t)}<span class="meta">${dateOf(t).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}</span></span>
       <span class="amt">${fmt(t.amount,state.viewCur)}</span><span class="x" onclick="removeMove(${jsq(t.mk)},${jsq(t.id)})">✕</span></div>`).join("");
 }
 
 /* Removal: an entry in a month, then an account or goal. */
 function removeMonth(field,rid){ const m=Object.values(state.months).find(mo=>(mo[field]||[]).some(x=>x.id===rid)); if(!m) return;
   const before=JSON.stringify(state);
-  undoAcct(m[field].find(x=>x.id===rid));
-  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before); }
+  const back=undoAcct(m[field].find(x=>x.id===rid))!==false;
+  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast(back?"Deleted.":"Deleted. The account balance was not changed, because a currency rate is missing.", before); }
 function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[key].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before); }
 
 function addCat(){ const name=document.getElementById("catName").value.trim();
@@ -2467,19 +2521,22 @@ function addCat(){ const name=document.getElementById("catName").value.trim();
   document.getElementById("catName").value=""; render(); save(); }
 function removeCat(name){ const before=JSON.stringify(state); state.categories=state.categories.filter(c=>c!==name); render(); save(); toast('Removed '+name+'.', before); }
 
-function setCur(val){ state.viewCur=val; render(); save(); }
+function setCur(val){ if(!needRate(val)){ render(); return; } state.viewCur=val; render(); save(); }
 function setRate(cur,val){ const v=parseFloat(val); if(!isNaN(v)&&v>0){ state.rates[cur]=v; render(); save(); } }
 function addCurrency(){
   const code=(document.getElementById("newCurCode").value||"").trim().toUpperCase();
   const rate=parseFloat(document.getElementById("newCurRate").value);
   if(!/^[A-Z]{2,5}$/.test(code) || state.currencies.includes(code)) { document.getElementById("newCurCode").value=""; if(code) toast("Use a new code of letters only, like AED."); return; }
-  if(isNaN(rate)||rate<=0) return;
+  if(isNaN(rate)||rate<=0){ oops("Type how many rupees one "+code+" is worth."); return; }
   state.currencies.push(code); state.rates[code]=rate;
   document.getElementById("newCurCode").value=""; document.getElementById("newCurRate").value="";
   render(); save();
 }
 function removeCurrency(code){
   if(code==="LKR") return; // base, can't remove
+  const used=state.liquids.filter(a=>(a.cur||"LKR")===code).map(a=>a.name).concat(state.baselineCur===code && state.incomeBaseline>0?["your monthly income goal"]:[]);
+  if(used.length){ oops(code+" is still used by "+used.join(", ")+". Change that first."); return; }
+  if(state.baselineCur===code) state.baselineCur="LKR";
   if(state.viewCur===code) state.viewCur="LKR";
   state.currencies=state.currencies.filter(c=>c!==code);
   // keep the rate in case it's re-added; harmless
@@ -2898,7 +2955,7 @@ function render(){
   document.getElementById("ratesBox").innerHTML =
     curList().filter(c=>c!=="LKR").map(c=>`
       <div class="rate-item"><span>1 ${esc(c)} =</span>
-        <input type="number" value="${(state.rates[c]||0).toFixed(2)}" aria-label="Rupees for 1 ${esc(c)}" onchange="setRate(${jsq(c)}, this.value)">
+        <input type="number" value="${hasRate(c)?rateOf(c).toFixed(2):''}" placeholder="not set" aria-label="Rupees for 1 ${esc(c)}" onchange="setRate(${jsq(c)}, this.value)">
         <span class="x" onclick="removeCurrency(${jsq(c)})">✕</span></div>`).join("")
     +`<div class="rate-add"><input id="newCurCode" aria-label="New currency code" placeholder="AED" maxlength="4"><input id="newCurRate" aria-label="Rupees for 1 of the new currency" type="number" placeholder="LKR per 1"><button onclick="addCurrency()">Add</button></div>`
     +`<div class="rate-status">LKR is the base. Rate = LKR per 1 unit. Add any currency you like.</div>`;
@@ -2922,6 +2979,8 @@ function render(){
   const activeLiquids=state.liquids.filter(a=>!excl.has(a.id));
   const cash=sumLkr(activeLiquids);
   const split=reportSplit(vk), spent=split.out;
+  const missing=noRateNote(activeLiquids), rn=document.getElementById("rateNote"); if(rn){ rn.textContent=missing; rn.hidden=!missing; }
+  const all=noRateNote(state.liquids), ln=document.getElementById("liquidsNote"); if(ln){ ln.textContent=all; ln.hidden=!all; }
   const lb=document.getElementById("leftBig");
   lb.textContent=fmt(cash,cur); lb.classList.toggle("negative",cash<0);
   document.getElementById("leftBreak").innerHTML = state.liquids.length
@@ -3177,7 +3236,7 @@ function drawHeroCur(){
     byCur[c].total+=Number(a.amount)||0;
     byCur[c].accts.push(a);
   }
-  const entries=Object.entries(byCur).sort((a,b)=>toLkr(b[1].total,b[0])-toLkr(a[1].total,a[0]));
+  const entries=Object.entries(byCur).sort((a,b)=>(toLkr(b[1].total,b[0])||0)-(toLkr(a[1].total,a[0])||0));
   if(!entries.length){ el.innerHTML='<div style="color:#fff;font-size:12px;padding-top:8px">No accounts yet — add one below.</div>'; return; }
   el.innerHTML=entries.map(([c,{total,accts}])=>{
     const p=c==='LKR'?0:2;
