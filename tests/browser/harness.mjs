@@ -30,6 +30,8 @@ async function answer(cloud, q) {
   const rows = cloud.tables[q.table] ??= [];
   const hit = r => q.filters.every(([op, k, v]) => op === 'in' ? v.includes(r[k]) : same(r[k], v));
   const write = q.op !== 'select';
+  // A test can step in: return an answer to use it, or undefined to carry on as normal.
+  if (cloud.hook) { const r = await cloud.hook(q, rows); if (r !== undefined) return r; }
   if (cloud.mode === 'hang') return new Promise(() => {});
   if (write && cloud.mode === 'fail') return { data: null, error: { message: 'server refused' } };
   let out = [];
