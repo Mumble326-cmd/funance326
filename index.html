@@ -696,6 +696,7 @@ bootPlay();
     <div class="ql-acct"><label for="qlAcct">Log to</label><select id="qlAcct" onchange="qlSetAcct(this.value)"></select></div>
     <div class="imp-tools"><button onclick="qlParse()">Parse</button><button class="ghost" onclick="qlClear()">Clear</button></div>
     <div class="imp-status" id="qlStatus"></div>
+    <div class="hint" id="qlOutside" hidden>This text came from outside Funance. Check every card before you add it.</div>
     <div id="qlList"></div>
   </details>
 
@@ -940,11 +941,20 @@ bootPlay();
       <input type="password" id="authPass" aria-label="Password" placeholder="Password (8+ characters)" autocomplete="current-password">
       <button onclick="signIn()">Sign in</button>
       <button class="ghost" onclick="signUp()">Create account</button>
+      <button class="ghost" onclick="forgotPassword()">Forgot password?</button>
+    </div>
+    <div id="passForm" class="add-form" style="grid-template-columns:1fr" hidden>
+      <div class="hint" id="passFor" style="margin:0"></div>
+      <input type="password" id="passNow" aria-label="Current password" placeholder="Current password" autocomplete="current-password">
+      <input type="password" id="passNew" aria-label="New password" placeholder="New password (8+ characters)" autocomplete="new-password" onkeydown="if(event.key==='Enter')savePassword()">
+      <button onclick="savePassword()">Save new password</button>
+      <button class="ghost" onclick="cancelPassword()">Cancel</button>
     </div>
     <div id="syncChoice" style="display:none;margin-top:8px">
       <button id="syncUseCloud">Use my account's data</button>
       <button class="ghost" id="syncUseLocal">Upload this device's data</button>
     </div>
+    <button class="ghost" id="passBtn" hidden onclick="openPassword()">Change password</button>
     <button class="ghost" id="signOutBtn" style="display:none" onclick="signOut()">Sign out</button>
     <div id="smsBox" hidden style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)">
       <div class="hint" id="smsState"></div>
@@ -1531,7 +1541,7 @@ function impCommit(){
      land in the same place; the card number is kept per entry.
    ============================================================ */
 const QL={
-  code:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b/i,
+  code:/\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b|\b(?:use|enter|type|key\s+in|input)\s+(?:the\s+number\s+)?[:"'#]?(?:\d{4,8}|\d{3}[\s-]\d{3})(?![\d-]|[.,]\d)(?!\s+(?:as|when|if)\b)|(?<![\d,.]|\b(?:call|dial|contact|on|ref|reference|no|LKR|Rs)[.:#\s]*)(?:\d{6}|\d{3}[\s-]\d{3})\s+to\s+(?:\w+\s+){0,2}(?:authori[sz]e|approve|confirm|verify|complete|proceed|log\s?in|sign\s?in)\b/i,
   // YOUR TRANSACTION AT UBER ... HAS BEEN CANCELLED   (no amount: you pick which entry)
   cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
   // Purchase at <MERCHANT> for LKR 1,000.00 on 01/01/26 08:15 PM ... card ending #1234
@@ -1797,7 +1807,14 @@ function qlSetCat(i,v){
   qlRender();
 }
 function qlAddCount(){ return qlRows.filter(r=>r.on && (r.kind==='expense'||r.kind==='transfer'||(r.kind==='cancel'&&r.pick))).length; }
+/* Any app or web page can share text into Quick log, so say so until that text is added or cleared. */
+let qlShared=false;
+function qlOutsideNote(){
+  if(!document.getElementById('qlText').value) qlShared=false;
+  document.getElementById('qlOutside').hidden=!qlShared;
+}
 function qlRender(){
+  qlOutsideNote();
   const el=document.getElementById('qlList'); if(!el) return;
   if(!qlRows.length){ el.innerHTML=''; return; }
   const catOpts=c=>(c==null||state.categories.includes(c)?state.categories:[...state.categories,c])
@@ -1961,7 +1978,7 @@ async function qlFromShare(){
   showPage('home');
   try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}   // after showPage: it rewrites the hash but keeps ?query
   const card=document.getElementById('qlCard'); if(card) card.open=true;
-  document.getElementById('qlText').value=t;
+  document.getElementById('qlText').value=t; qlShared=true;
   await Promise.race([vendorsReady, new Promise(ok=>setTimeout(ok,1500))]);
   qlParse();
   if(card && card.scrollIntoView) try{ card.scrollIntoView({block:'start'}); }catch(e){}
@@ -1972,6 +1989,7 @@ async function qlFromShare(){
    The current page is kept in the URL hash (#spend) so refresh keeps it.
    ============================================================ */
 const PAGES=['home','spend','money'];
+let resetLink=false;   // true while the address still holds a password reset key that supabase-js must read
 function showPage(p){
   if(explaining) stopExplaining();
   if(!PAGES.includes(p)) p='home';
@@ -1982,7 +2000,7 @@ function showPage(p){
   const mn=document.getElementById('monthNav'); if(mn) mn.hidden=(p==='money');
   const fab=document.getElementById('fab'); if(fab) fab.hidden=(p!=='home');   // Spending opens with the form on top
   try{ sessionStorage.setItem('funance_page',p); }catch(e){}
-  if(location.hash!=='#'+p){ try{ history.replaceState(null,'','#'+p); }catch(e){} }
+  if(!resetLink && location.hash!=='#'+p){ try{ history.replaceState(null,'','#'+p); }catch(e){} }
   if(window.scrollTo) try{ window.scrollTo(0,0); }catch(e){}
 }
 function quickAdd(){
@@ -3387,7 +3405,8 @@ function sbInit(){
   if(sb) return true;
   if(!window.supabase || !window.supabase.createClient) return false;
   sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true } });
-  sb.auth.onAuthStateChange((event, session)=>{
+  sb.auth.onAuthStateChange(onAuth = (event, session)=>{
+    if(window.authHold){ awaitNewPassword(event, session); return; }   // opened from a reset email: password first, sync after
     const before = sbUser && sbUser.id;
     sbUser = session ? session.user : null;
     if((sbUser && sbUser.id) !== before){
@@ -3550,6 +3569,97 @@ async function signOut(){
   syncMsg('Signed out. Your data stays on this device.');
 }
 
+/* ---- Forgot or change password ----
+   1. forgotPassword() emails a link and notes on this device which email asked.
+   2. The link opens Funance with a key after the # in the address. supabase-js signs in with it.
+   3. window.authHold is on from the very start, and sbUser stays empty while it is, so nothing
+      syncs until a new password is saved.
+   A link is only obeyed on the device that asked, and only for that email. Otherwise anyone could
+   send you a link to THEIR account, and your ledger would be uploaded to it. */
+const APP_URL = 'https://mumble326-cmd.github.io/funance326/';   // fixed, so a reset link can never lead elsewhere
+const RESET_ASK = 'funance_reset';   // { email, at, open }: this device only, removed when finished
+let onAuth = null, resetUser = null, passOpen = false;
+function resetAsk(){
+  try{ const r=JSON.parse(localStorage.getItem(RESET_ASK)); return r && (r.open || Date.now()-r.at<864e5) ? r : null; }catch(e){ return null; }
+}
+/* Runs once at start-up, before showPage() tidies the address. */
+function readResetLink(){
+  const h=new URLSearchParams(location.hash.slice(1)), ask=resetAsk();
+  if(h.get('type')==='recovery' && h.get('access_token')){
+    if(ask) resetLink=true;
+    else setTimeout(()=>syncMsg('For safety, a reset link only works in the browser where you asked for it. Tap Forgot password here to get a new one.'),0);
+  } else if(h.get('error_code')) setTimeout(()=>syncMsg('That link has expired or was already used. Tap Forgot password to get a new one.'),0);
+  window.authHold = resetLink || !!(ask && ask.open);
+  return h.has('error_code') || h.get('type')==='recovery';
+}
+function clearResetLink(){ resetLink=false; try{ history.replaceState(null,'',location.pathname+'#money'); }catch(e){} }
+function endReset(){ try{ localStorage.removeItem(RESET_ASK); }catch(e){} window.authHold=false; resetUser=null; passOpen=false; }
+
+async function forgotPassword(){
+  if(!sbInit()) return syncMsg('You need to be online to reset your password.');
+  const email = authCreds().email;
+  if(!email) return syncMsg('Type your email above first, then tap Forgot password.');
+  try{ localStorage.setItem(RESET_ASK, JSON.stringify({ email:email.toLowerCase(), at:Date.now() })); }catch(e){}
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
+  if(error && !error.status) return syncMsg('Could not reach the server. Check your connection and try again.');
+  // Every other answer gets the same words, so this can't be used to find out who has an account.
+  syncMsg('If that email has an account, a reset link is on its way. Open it in this same browser. Nothing after an hour? Try again.');
+}
+
+/* Called instead of the normal sign-in steps while authHold is on. */
+function awaitNewPassword(event, session){
+  const ask=resetAsk(), u=session && session.user;
+  if(!u){
+    if(event==='INITIAL_SESSION'){ clearResetLink(); endReset(); renderSyncUI(); syncMsg('That link did not work. Tap Forgot password to get a new one.'); }
+    return;
+  }
+  if(resetUser) return;
+  if(ask) try{ localStorage.setItem(RESET_ASK, JSON.stringify({ ...ask, open:true })); }catch(e){}   // a reload must still ask for the password
+  clearResetLink();
+  if(!ask || String(u.email).toLowerCase()!==ask.email){ setTimeout(()=>leaveReset('That link belongs to a different email, so it was not used.'),0); return; }
+  resetUser=u; showPage('money'); renderSyncUI(); syncMsg('');
+  const el=document.getElementById('passNew'); el.scrollIntoView({block:'center'}); el.focus();
+}
+/* Sign out again without ever syncing. If that fails the hold stays on. */
+async function leaveReset(msg){
+  const { error } = (await sb.auth.signOut({ scope:'local' }))||{};
+  if(error) return syncMsg('Could not sign out: '+error.message);
+  endReset(); renderSyncUI(); syncMsg(msg);
+}
+
+function openPassword(){ passOpen=true; drawPassword(); document.getElementById('passNow').focus(); }
+function cancelPassword(){
+  if(window.authHold) return leaveReset('Password not changed.');
+  passOpen=false; drawPassword(); syncMsg('');
+}
+function drawPassword(){
+  const f=document.getElementById('passForm'), reset=!!(window.authHold && resetUser), u=reset?resetUser:sbUser; if(!f) return;
+  if(!u) passOpen=false;
+  const show=reset || passOpen; f.hidden=!show; f.style.display=show?'':'none';
+  document.getElementById('passBtn').hidden=!sbUser || show;
+  document.getElementById('passNow').hidden=reset;
+  if(reset) document.getElementById('authForm').style.display='none';
+  if(show) document.getElementById('passFor').textContent=(reset?'Choose a new password for ':'Change the password for ')+u.email+'.';
+  else ['passNow','passNew'].forEach(k=>{ document.getElementById(k).value=''; });
+}
+async function savePassword(){
+  const reset=window.authHold, u=reset?resetUser:sbUser; if(!sb||!u) return;
+  const now=document.getElementById('passNow').value, next=document.getElementById('passNew').value;
+  if(!reset && !now) return syncMsg('Enter your current password.');
+  if(next.length<8) return syncMsg('Your new password needs 8 or more characters.');
+  syncMsg('Saving…');
+  if(!reset){   // someone holding your unlocked phone must not be able to change it
+    const { error } = await sb.auth.signInWithPassword({ email:u.email, password:now });
+    if(error) return syncMsg(error.status===400 ? 'That is not your current password.' : error.message);
+  }
+  const { error } = await sb.auth.updateUser({ password:next });
+  if(error) return syncMsg('Password not changed: '+error.message);
+  const others = (await sb.auth.signOut({ scope:'others' }))||{};   // a stolen password is no use if its old sign-ins live on
+  passOpen=false;
+  if(reset){ endReset(); onAuth('SIGNED_IN', { user:u }); } else drawPassword();
+  toast(others.error ? 'Password changed, but other devices could not be signed out.' : 'Password changed. Your other devices need to sign in again.'); syncMsg('');
+}
+
 function renderSyncUI(){
   const st = document.getElementById('syncStatus');
   if(!st) return;
@@ -3564,6 +3674,7 @@ function renderSyncUI(){
     last.textContent = 'Sign in to sync across your devices.';
     form.style.display = ''; out.style.display = 'none';
   }
+  drawPassword();
 }
 
 function whenSbReady(tries=100){
@@ -3584,7 +3695,8 @@ window.addEventListener('storage', e=>{
 
 load();
 const vendorsReady=loadVendors();
-showPage((location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
+const fromEmail=readResetLink();
+showPage(fromEmail ? 'money' : (location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
 qlFromShare();
 drawSound();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.
