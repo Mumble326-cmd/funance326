@@ -1071,10 +1071,23 @@ function qlDay(d){ return keyOf(d)+"-"+String(d.getDate()).padStart(2,"0"); }
 /* The day an entry belongs to. New entries carry `day` ("2026-12-05"), so a phone in another time zone
    can't move them to the day before or after. Older entries have only `date`, an exact moment. */
 function dateOf(e){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(e.day||'')) return new Date(e.date);
-  const [y,m,d]=e.day.split('-').map(Number), t=/^\d{2}:\d{2}$/.test(e.time||'')?e.time.split(':').map(Number):[12,0];
+  const own=/^\d{4}-\d{2}-\d{2}$/.test(e.day||'')?e.day:oldDay(e); if(!own) return new Date(e.date);
+  const [y,m,d]=own.split('-').map(Number), t=/^\d{2}:\d{2}$/.test(e.time||'')?e.time.split(':').map(Number):[12,0];
   return new Date(y,m-1,d,t[0],t[1]);
 }
+/* An older entry from a bank text also has the bank's clock time. The gap between that and the exact
+   moment is the time zone it was saved in, so the right day can still be worked out anywhere. */
+function oldDay(e){
+  const at=Date.parse(e.date), c=/^(\d{2}):(\d{2})$/.exec(e.time||''); if(isNaN(at)||!c) return null;
+  const u=new Date(at); let ahead=c[1]*60+ +c[2]-u.getUTCHours()*60-u.getUTCMinutes();   // minutes ahead of UTC
+  if(ahead<=-600) ahead+=1440; if(ahead>840) ahead-=1440;
+  return new Date(at+ahead*6e4).toISOString().slice(0,10);
+}
+/* The day of a logged entry, or of a Quick log or statement row (those already hold a plain day). */
+function entryDay(e){ return String(e.date).length===10 ? e.date : qlDay(dateOf(e)); }
+/* Bank texts always use Sri Lankan time, 5 and a half hours ahead of UTC, wherever the phone is. */
+function bankTime(day, time){ return Date.parse(day+'T'+time+':00+05:30'); }
+function bankDay(at){ return new Date(at+330*6e4).toISOString().slice(0,10); }
 function todayISO(){ return qlDay(new Date()); }
 function dayLabel(iso){ return iso.slice(8)+' '+shortLabel(iso.slice(0,7)); }   // "2026-12-05" -> "05 Dec"
 function onDay(y,m,day){ return new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate())); }   // the 31st of a short month is its last day
@@ -1753,9 +1766,9 @@ function qlExistingKeys(){
 /* Is this the same foreign charge as one already logged? The bank's LKR figure never equals
    our estimate, so match loosely: same merchant, within 3 days, within 10%. */
 function sameFxCharge(a,b){
-  const day=d=>Date.parse(String(d).slice(0,10));
+  const day=e=>Date.parse(entryDay(e));
   return shopKey(a.name)===shopKey(b.name)
-    && Math.abs(day(a.day||a.date)-day(b.day||b.date))<=3*864e5
+    && Math.abs(day(a)-day(b))<=3*864e5
     && Math.abs(a.amount-b.amount)<=0.1*Math.max(a.amount,b.amount);
 }
 function sameShop(a,b){
@@ -1782,11 +1795,11 @@ function postedAfterWeekend(bought, posted, busy){
    the same purchase if it is the same shop within 2 days, or any name on the same day.
    `used` lets each logged entry match once. */
 function sameUntimed(row, used){
-  const day=d=>Date.parse(typeof d==='string'&&d.length===10?d:qlDay(new Date(d))), amt=x=>Number(x).toFixed(2);
+  const day=e=>Date.parse(entryDay(e)), amt=x=>Number(x).toFixed(2);
   const logged=allExpenses().map(e=>({ key:e.id, e })), inPaste=qlRows.filter(x=>x.kind==='expense'&&!x.dup).map(x=>({ key:'row'+x.i, e:x }));
   const same=logged.concat(inPaste).filter(({key,e})=>!used.has(key) && !e.fx && !(e.time&&row.time) && amt(e.amount)===amt(row.amount));
-  const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && shopKey(e.name)===shopKey(row.name) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
-    || same.find(({e})=>!!e.time!==!!row.time && day(e.date)===day(row.date));   // your own name for it, like "Dinner"
+  const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && shopKey(e.name)===shopKey(row.name) && Math.abs(day(e)-day(row))<=2*864e5)
+    || same.find(({e})=>!!e.time!==!!row.time && day(e)===day(row));   // your own name for it, like "Dinner"
   const late=hit||!row.time ? null : same.find(({e})=>e.src==='combank' && sameShop(e.name,row.name) && postedAfterWeekend(row.date, qlDay(dateOf(e)), new Set(allExpenses().filter(x=>x.src==='combank').map(x=>qlDay(dateOf(x))))));
   if(late){ used.add(late.key); return late.e; }
   if(hit){ used.add(hit.key); return hit.e; } return null;
@@ -1877,12 +1890,12 @@ function qlCancelOptions(r, all){
   const acct=hasAcct(quickAcctId())?quickAcctId():null;
   const pasted=qlRows.filter(x=>x.kind==='expense' && !x.dup && sameShop(x.merchant,r.merchant) && cardOk(x.card))
     .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
-    .map(x=>({ v:'b:'+x.i, amt:x.amount, card:x.card, same:[Number(x.amount).toFixed(2),x.cat,x.date.slice(0,7),acct].join('|'), exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?Date.parse(x.date+'T'+x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${dayLabel(x.date)} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
+    .map(x=>({ v:'b:'+x.i, amt:x.amount, card:x.card, same:[Number(x.amount).toFixed(2),x.cat,x.date.slice(0,7),acct].join('|'), exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?bankTime(x.date,x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${dayLabel(x.date)} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
     if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
     const d=dateOf(e); if(isNaN(d)) return;
-    logged.push({ v:'e:'+mk+':'+e.id, amt:e.amount, card:e.card, same:[Number(e.amount).toFixed(2),e.category,mk,e.acctId||null].join('|'), exact:exactShop(e.name,r.merchant)||e.name===qlTitle(r.merchant), day:qlDay(d), t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), short:money(e.amount)+' at '+(e.time||''), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
+    logged.push({ v:'e:'+mk+':'+e.id, amt:e.amount, card:e.card, same:[Number(e.amount).toFixed(2),e.category,mk,e.acctId||null].join('|'), exact:exactShop(e.name,r.merchant)||e.name===qlTitle(r.merchant), day:qlDay(d), t:e.time?bankTime(qlDay(d),e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), short:money(e.amount)+' at '+(e.time||''), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
   }));
   return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,all?undefined:40);
 }
@@ -1896,12 +1909,12 @@ function qlAutoCancel(){
   const taken=new Set(qlRows.filter(r=>r.kind==='cancel'&&r.pick).map(r=>r.pick)), shop=x=>shopKey(x.merchant);
   qlRows.filter(r=>r.kind==='cancel'&&!r.pick).forEach(r=>{
     const prev=qlRows.slice(0,r.i).reverse().find(x=>x.time&&x.date);          // pasted texts carry no arrival time
-    const at=r.at?Date.parse(r.at):r.t||(prev?Date.parse(prev.date+'T'+prev.time):NaN); if(isNaN(at)) return;
+    const at=r.at?Date.parse(r.at):r.t||(prev?bankTime(prev.date,prev.time):NaN); if(isNaN(at)) return;
     r.t=at;
     const soon=t=>Math.abs(at-t)<=6e5;
     const repeat=qlRows.some(x=>x.kind==='cancel' && x.i<r.i && x.t && shop(x)===shop(r) && soon(x.t)) || (state.cancels||[]).some(x=>x.s===shop(r) && soon(Date.parse(x.at)));
     const later=o=>o.v[0]==='b' && +o.v.slice(2)>r.i;          // came in after the cancellation
-    const firstDay=qlDay(new Date(at-CANCEL_WINDOW)), lastDay=qlDay(new Date(at)), minute=Math.floor(at/6e4)*6e4;
+    const firstDay=bankDay(at-CANCEL_WINDOW), lastDay=bankDay(at), minute=Math.floor(at/6e4)*6e4;
     const could=qlCancelOptions(r,true).filter(o=>o.exact && !taken.has(o.v) && (isNaN(o.t) ? o.day>=firstDay && o.day<=lastDay
       : at-o.t<=CANCEL_WINDOW && (later(o) ? (r.at ? o.t<minute : true) : o.t<=at+6e4)));   // a late text for an earlier ride still counts as doubt
     const hits=could.filter(o=>!isNaN(o.t) && !later(o)).sort((a,b)=>b.t-a.t); if(!hits.length) return;
@@ -2038,7 +2051,7 @@ async function checkSms(){
 function reviewSms(){
   if(!smsRows.length) return;
   document.getElementById('qlText').value='';
-  qlParse(smsRows.map(x=>({ id:x.id, text:x.text, day:qlDay(new Date(x.received_at)), at:x.received_at })));
+  qlParse(smsRows.map(x=>({ id:x.id, text:x.text, day:bankDay(Date.parse(x.received_at)), at:x.received_at })));
   document.getElementById('smsCard').hidden=true;
   const q=document.getElementById('qlCard'); q.open=true; if(q.scrollIntoView) q.scrollIntoView({block:'start'});
 }
@@ -2319,12 +2332,18 @@ function regularCosts(){
   const base=dict(), early1=dict();
   Object.keys(last).forEach(k=>{ if(monthly(k,last[k])){ base[k]=last[k]; early1[k]=early(last[k],m2[k]); } });
   Object.keys(m2).forEach(k=>{ if(!last[k] && early(m2[k],m3[k])) base[k]=m2[k]; });   // nothing last month because it was paid early
+  // Nothing logged last month, only ticked: still a monthly cost. Go back to the last month that has it.
+  ticksFor(keyFromIndex(-1)).forEach(k=>{ if(last[k]||base[k]) return;
+    for(let i=2;i<=12;i++){ const m=i===2?m2:month(-i); if(m[k]){ if(monthly(k,m[k])) base[k]=m[k]; return; } if(!ticksFor(keyFromIndex(-i)).includes(k)) return; } });
+  let moved=Math.max(0,sumAmt(savingMoves(thisKey())));   // savings made with Move money, shared out below
   const fresh=Object.keys(now).filter(k=>!base[k] && monthly(k,now[k])), renamed=new Set();
   Object.keys(base).forEach(k=>{
     const l=base[k], amount=usual(l, l===last[k]?m2[k]:m3[k]), mine=now[k]||[];
     const alias=mine.length?null:fresh.find(n=>!renamed.has(n) && now[n][0].category===l[0].category && near(total(now[n]),amount,.02));   // same cost under a new name
     if(alias) renamed.add(alias);
-    const logged=total(alias?now[alias]:mine), done=early1[k] || logged>=amount*0.9, ticked=ticks.includes(k);
+    let logged=total(alias?now[alias]:mine);
+    if(l[0].category==='Savings' && logged<amount){ const use=Math.min(moved,amount-logged); logged+=use; moved-=use; }
+    const done=early1[k] || logged>=amount*0.9, ticked=ticks.includes(k);
     out.push({ k, name:canonName(l[0].name), cat:l[0].category, amount, day:dateOf(l[0]).getDate(), logged, left:Math.max(0,amount-logged), done, ticked, paid:done||ticked, ahead:early(now[k],l) });
   });
   fresh.filter(k=>!renamed.has(k)).forEach(k=>{ const l=now[k], amount=usual(l);
@@ -2580,9 +2599,9 @@ function addMove(){
 }
 function removeMove(mk,rid){
   const m=state.months[mk], t=m&&(m.transfers||[]).find(x=>x.id===rid); if(!t) return;
-  const before=JSON.stringify(state), back=(aid,v,cur)=>undoAcct({ acctId:aid, acctCur:cur, acctDeduct:v });
-  if(t.src==="move"){ back(t.fromId,t.out,t.outCur); back(t.toId,-t.in,t.inCur); } else undoAcct(t);
-  m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before);
+  const before=JSON.stringify(state), back=(aid,v,cur)=>{ if(undoAcct({ acctId:aid, acctCur:cur, acctDeduct:v })===false) ok=false; }; let ok=true;
+  if(t.src==="move"){ back(t.fromId,t.out,t.outCur); back(t.toId,-t.in,t.inCur); } else ok=undoAcct(t)!==false;
+  m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); sfx("drop"); toast(ok?"Deleted.":"Deleted, but one balance was not changed, because a currency rate is missing. Check your accounts.", before);
 }
 function drawMoves(){
   const card=document.getElementById("moveCard"); if(!card) return;
