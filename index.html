@@ -227,7 +227,7 @@
   .cat-block:last-child { border-bottom:none; }
   .cat-head { display:flex; align-items:center; gap:8px; justify-content:space-between; cursor:pointer; user-select:none;
     background:none; border:none; border-radius:8px; color:inherit; font-size:inherit; font-weight:400; line-height:inherit; letter-spacing:normal; text-align:left; padding:10px 0; margin:-10px 0; }   /* a button that looks like a row */
-  .cat-head .left { display:flex; align-items:center; gap:8px; }
+  .cat-head .left { display:flex; align-items:center; gap:0 8px; flex-wrap:wrap; min-width:0; }   /* wraps when text is enlarged */
   .cat-head .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
   .cat-head .cname { font-weight:500; }
   .cat-head .ctot { font-variant-numeric:tabular-nums; color:var(--bad); }
@@ -560,6 +560,9 @@
   details.ql > summary { margin:-18px -20px; padding:18px 20px; } .rules summary { padding:12px 0; }
   .entry-row .nm-tap { padding:12px 0; margin:-12px 0; }
   @media (prefers-reduced-motion:reduce){ .hero-track { transition:none; } }
+  /* Room between buttons that do opposite things, so a thumb can't hit the wrong one. Dark empty tick boxes. */
+  #syncChoice button + button, #syncCard > button.ghost, #driveConnectBtn ~ button { margin-top:8px; } #copiesCard { margin-top:14px; }
+  input[type=checkbox] { color-scheme:dark; }
   /* Edit an entry in place */
   .edit-box { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px 0; border-bottom:1px solid var(--line-soft); }
   .edit-box > .wide, .edit-box > .acts { grid-column:1/-1; } .edit-box .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -2675,6 +2678,7 @@ async function resetAll(){
   cancelClears(); applyPrivacy(); renderDriveUI();
   dropDamaged(); clearCachedToken(); wipeTraces();
   if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
+  syncChanged();
   if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); }));
 }
 
@@ -3439,7 +3443,8 @@ function askReplace(data, name, found={}){
 /* ---- Earlier copies ----
    Before anything replaces the whole ledger, the old one is kept in IndexedDB: a bigger store than
    localStorage, so these copies can never fill the space the ledger itself needs.
-   Each copy carries the account it belongs to and is only ever offered to that account. */
+   Each copy carries the account it belongs to and is only ever offered to that account. A copy
+   made without an account ('') belongs to this device until someone signs in: claimCopies(). */
 const COPIES_KEEP=3, COPIES_MS=30*864e5;
 const COPY_WHY={ reset:'before Reset everything', import:'before a restore', drive:'before a Drive restore', cloud:'before your account copy was used', upload:'your account copy, before this device replaced it', recover:'before recovering a copy' };
 function copyStore(mode, work){
@@ -3821,6 +3826,8 @@ function sbInit(){
   sb = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:true, autoRefreshToken:true } });
   sb.auth.onAuthStateChange(onAuth = (event, session)=>{
     if(window.authHold){ awaitNewPassword(event, session); return; }   // opened from a reset email: password first, sync after
+    // The library also tells every OTHER open window about a reset link. They must wait for the new password too.
+    if(session && !sbUser && (event==='PASSWORD_RECOVERY' || (resetAsk()||{}).open)) return;
     const before = sbUser && sbUser.id;
     sbUser = session ? session.user : null; authKnown=true;
     if((sbUser && sbUser.id) !== before){
@@ -3988,13 +3995,20 @@ function authCreds(){
   return { email: document.getElementById('authEmail').value.trim(),
            password: document.getElementById('authPass').value };
 }
+/* The server's own words are for programmers. */
+function authSay(e){
+  if(!e.status) return 'Could not reach the server. Check your connection and try again.';
+  if(e.code==='invalid_credentials') return 'Wrong email or password. Try again, or tap Forgot password.';
+  if(e.code==='email_not_confirmed') return 'Open the link in your email first, then sign in here.';
+  return e.message;
+}
 async function signIn(){
   if(!sbInit()) return syncMsg('Sync is unavailable offline.');
   const c = authCreds();
   if(!c.email || !c.password) return syncMsg('Enter your email and password.');
   syncMsg('Signing in…');
   const { error } = await sb.auth.signInWithPassword(c);
-  if(error) return syncMsg(error.message);
+  if(error) return syncMsg(authSay(error));
   document.getElementById('authPass').value = '';
   syncMsg('');
 }
@@ -4004,7 +4018,7 @@ async function signUp(){
   if(!c.email || c.password.length < 8) return syncMsg('Enter an email and a password of 8+ characters.');
   syncMsg('Creating account…');
   const { data, error } = await sb.auth.signUp({ ...c, options:{ emailRedirectTo: location.origin + location.pathname } });
-  if(error) return syncMsg(error.message);
+  if(error) return syncMsg(authSay(error));
   document.getElementById('authPass').value = '';
   syncMsg(data.session ? '' : 'Check your email and tap the link to confirm, then sign in here.');
 }
@@ -4061,6 +4075,7 @@ async function forgotPassword(){
 
 /* Called instead of the normal sign-in steps while authHold is on. */
 function awaitNewPassword(event, session){
+  authKnown=true;   // for the word at the top: until the password is saved, you are signed out
   const ask=resetAsk(), u=session && session.user;
   if(!u){
     if(event==='INITIAL_SESSION'){ clearResetLink(); endReset(); renderSyncUI(); syncMsg('That link did not work. Tap Forgot password to get a new one.'); }
