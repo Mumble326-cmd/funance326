@@ -10,3 +10,7 @@ Desktop.ini
 # IDE/editor directories
 .vscode/
 .idea/
+
+# Secrets: never commit these
+.env
+.env.*

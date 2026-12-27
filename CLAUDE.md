@@ -5,15 +5,10 @@ A personal finance tracker. Single-page web app, installed as a PWA on phones.
 No framework, no build step, no bundler. Plain HTML + CSS + JavaScript.
 Public: other people use it too, so never break signed-out behaviour.
 
-## File structure
-- `index.html`: the ENTIRE app. HTML, CSS, and JS all live in this one file.
-- `sw.js`: the service worker. Offline support and when users get new code.
-- `vendors.json`: shared list of well-known shops and their categories (public).
-- `manifest.json`: PWA manifest (name, icons, home-screen install).
-- `icon-192.png`, `icon-512.png`: icons. `cat_0X_*.png`: the mascot in six moods. `digi-funance*.png`,
-  `funance_0X_*.png`: the original mascot art, kept but not used.
-- `codex.html`: an explainer page written for the May 2026 version; much of it is out of date.
-- `.githooks/pre-commit`: bumps the version (see below).
+## Not obvious from the files
+- `index.html` is the entire app: HTML, CSS and JS in one file.
+- `codex.html` describes the May 2026 version and is mostly out of date, so don't rely on it.
+- `digi-funance*.png` and `funance_0X_*.png` are the original mascot art, kept but not used.
 
 ## How it's deployed
 - Hosted on **GitHub Pages** (static hosting, no server of our own).
@@ -22,10 +17,10 @@ Public: other people use it too, so never break signed-out behaviour.
 - This repo is PUBLIC: no real names, shops, card digits or amounts in code, comments or docs.
 
 ## Data model (do not break this)
-- Local copy: browser **localStorage** key **`ledger_v7`**. NEVER rename it, or every
-  existing user's data disappears.
+- Local copy: browser **localStorage** key **`ledger_v7`**. Don't rename it, because every
+  existing user's data would disappear.
 - All money is stored internally in **LKR**; other currencies convert at display time via
-  `state.rates`. Convert both values to LKR BEFORE comparing or subtracting.
+  `state.rates`. Convert both values to LKR before comparing or subtracting.
 
 ## Account & sync (Supabase), added Nov 2026
 - Optional email/password login. Signed out = exactly the old behaviour (localStorage only).
@@ -41,7 +36,8 @@ Public: other people use it too, so never break signed-out behaviour.
 - Sync bookkeeping lives in localStorage key `funance_sync` (not inside `ledger_v7`).
 - Security comes from **Row Level Security**: policies allow select/insert/update only where
   `auth.uid() = user_id`. The publishable key in `index.html` is public by design.
-  The secret/service key and the database password must NEVER be committed.
+  The secret/service key and the database password must never be committed, because
+  this repo is public and that key bypasses Row Level Security.
 - Supabase Auth Site URL and Redirect URL are set to the GitHub Pages address.
 - Known trade-off: if two devices both edit offline, the last one to sync wins.
 - "Reset everything" also wipes the cloud copy while signed in.
