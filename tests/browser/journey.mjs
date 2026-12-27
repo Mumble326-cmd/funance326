@@ -59,7 +59,7 @@ before(async () => {
   site = await serve(); browser = await launch();
   cloud.tables.funance_sms = TEXTS.map(([at, text], i) => ({ id: 'sms-' + i, user_id: 'user-1', text, received_at: at + '+05:30' }));
   p = await openApp(browser, site.url, { context: await newPhone(), cloud, ledger: { rates: { LKR: 1, USD: 300 },
-    liquids: [{ id: 'cur', name: 'Test Current', amount: 100000, cur: 'LKR' }, { id: 'sav', name: 'Test Savings', amount: 0, cur: 'LKR' }], quickAcct: 'cur', lastExpAcct: 'cur',
+    liquids: [{ id: 'cur', name: 'Test Current', amount: 100000, cur: 'LKR' }, { id: 'sav', name: 'Test Savings', amount: 0, cur: 'LKR', savings: true }], quickAcct: 'cur', lastExpAcct: 'cur',
     months: { '2026-12': { expenses: [], income: [{ id: 'pay', name: 'Salary', type: 'Salary', amount: 200000, date: '2026-12-01T06:00:00.000Z', acctId: null, acctAdd: 0 }] } } } });
   await p.waitForTimeout(1200);
 });

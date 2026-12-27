@@ -1446,7 +1446,8 @@ async function impFromJson(file){
   let j;
   try{ j=JSON.parse(await file.text()); }catch(e){ impMsg('That file is not valid JSON.'); return; }
   if(!j||j.funance_update!==1||!Array.isArray(j.rows)){ impMsg('That is not a Funance update file.'); return; }
-  const rows=j.rows.filter(r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)&&(r.dir==='out'||r.dir==='in')&&Number(r.amount)>0)
+  const real=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&qlDate(d.split('-').reverse().join('/'))===d;   // no 31 February
+  const rows=j.rows.filter(r=>r&&real(r.date)&&(r.dir==='out'||r.dir==='in')&&Number(r.amount)>0)
     .map(r=>({ date:r.date, dir:r.dir, amount:+Number(r.amount).toFixed(2), name:String(r.name||'Entry').slice(0,40),
                ref:r.ref?String(r.ref).slice(0,64):null, fileCat:r.category?String(r.category).slice(0,30):null,
                fileType:r.type?String(r.type):null, note:cleanNote(r.note) }));
@@ -1481,7 +1482,7 @@ function impShow(rows, fromFile){
   const haveRef=new Set(), known=[], used=new Set(), dupOf=new Map();
   const days=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5;
   Object.values(state.months).forEach(mo=>{
-    const add=(e,dir)=>{ const d=new Date(e.date); if(!isNaN(d)) known.push({ dir, day:qlDay(d), amt:Number(e.amount).toFixed(2), name:shopKey(e.name), fx:!!e.fx, e }); };
+    const add=(e,dir)=>{ const d=dateOf(e); if(!isNaN(d)) known.push({ dir, day:qlDay(d), amt:Number(e.amount).toFixed(2), name:shopKey(e.name), fx:!!e.fx, e }); };
     (mo.expenses||[]).concat(mo.income||[]).forEach(e=>{ if(e.ref) haveRef.add(e.ref); });
     (mo.expenses||[]).forEach(e=>add(e,'out')); (mo.income||[]).forEach(e=>add(e,'in'));
     (mo.transfers||[]).forEach(t=>{ if(t.src==='move') add(t,'out'); add(t,'in'); });
@@ -1557,8 +1558,8 @@ function impCommit(){
     const src=r.ref?'update':'combank', extra={ ...(r.ref?{ref:r.ref}:{}), ...withNote(r.note) };
     if(r.dir==='out'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // a new category from an update file
-      m.expenses.push({ id:id(), name:r.name, amount:r.amount, category:r.cat, type:r.type, rough:false, date, acctId:null, acctDeduct:0, src, ...extra }); ne++; }
-    else { m.income.push({ id:id(), name:r.name, amount:r.amount, type:r.type, date, acctId:null, acctAdd:0, src, ...extra }); ni++; }
+      m.expenses.push({ id:id(), name:r.name, amount:r.amount, category:r.cat, type:r.type, rough:false, date, day:r.date, acctId:null, acctDeduct:0, src, ...extra }); ne++; }
+    else { m.income.push({ id:id(), name:r.name, amount:r.amount, type:r.type, date, day:r.date, acctId:null, acctAdd:0, src, ...extra }); ni++; }
   });
   render();
   if(save()===false){ state=JSON.parse(before); histCache=null; render(); sfx('no'); impMsg('Nothing was added, because this phone could not save it. Free up some space, then try again.'); return; }
@@ -1695,7 +1696,7 @@ function qlKey(e){ return (e.fx?e.fx.cur+Number(e.fx.amt).toFixed(2):Number(e.am
 function qlExistingKeys(){
   const keys=[];
   Object.values(state.months).forEach(mo=>['expenses','income','transfers'].forEach(f=>(mo[f]||[]).forEach(e=>{
-    const d=new Date(e.date); if(isNaN(d)) return;
+    const d=dateOf(e); if(isNaN(d)) return;
     keys.push(qlKey({ amount:e.amount, date:qlDay(d), time:e.time, name:e.name, fx:e.fx }));
   })));
   return keys;
@@ -1705,7 +1706,7 @@ function qlExistingKeys(){
 function sameFxCharge(a,b){
   const day=d=>Date.parse(String(d).slice(0,10));
   return shopKey(a.name)===shopKey(b.name)
-    && Math.abs(day(a.date)-day(b.date))<=3*864e5
+    && Math.abs(day(a.day||a.date)-day(b.day||b.date))<=3*864e5
     && Math.abs(a.amount-b.amount)<=0.1*Math.max(a.amount,b.amount);
 }
 function sameShop(a,b){
@@ -1737,7 +1738,7 @@ function sameUntimed(row, used){
   const same=logged.concat(inPaste).filter(({key,e})=>!used.has(key) && !e.fx && !(e.time&&row.time) && amt(e.amount)===amt(row.amount));
   const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && shopKey(e.name)===shopKey(row.name) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
     || same.find(({e})=>!!e.time!==!!row.time && day(e.date)===day(row.date));   // your own name for it, like "Dinner"
-  const late=hit||!row.time ? null : same.find(({e})=>e.src==='combank' && sameShop(e.name,row.name) && postedAfterWeekend(row.date, qlDay(new Date(e.date)), new Set(allExpenses().filter(x=>x.src==='combank').map(x=>qlDay(new Date(x.date))))));
+  const late=hit||!row.time ? null : same.find(({e})=>e.src==='combank' && sameShop(e.name,row.name) && postedAfterWeekend(row.date, qlDay(dateOf(e)), new Set(allExpenses().filter(x=>x.src==='combank').map(x=>qlDay(dateOf(x))))));
   if(late){ used.add(late.key); return late.e; }
   if(hit){ used.add(hit.key); return hit.e; } return null;
 }
@@ -1745,7 +1746,7 @@ function sameUntimed(row, used){
 function loggedDeposit(row, used){
   const aid=quickAcctId();
   const hit=Object.values(state.months).flatMap(mo=>[...(mo.income||[]),...(mo.transfers||[])]).find(e=>!used.has(e.id) && !(e.time&&row.time) && (e.src==='move'?e.toId:e.acctId)===aid
-    && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(new Date(e.date)))-Date.parse(row.date))<=864e5);
+    && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(dateOf(e)))-Date.parse(row.date))<=864e5);
   if(hit) used.add(hit.id); return hit||null;
 }
 function allExpenses(){ return Object.values(state.months).flatMap(mo=>mo.expenses||[]); }
@@ -1806,7 +1807,7 @@ function qlParse(sms){
       const k=qlKey(row), like=seen.has(k)?row
         : row.fx ? allExpenses().find(e=>!e.fx && sameFxCharge(row,e))
         : r.type==='expense' ? sameUntimed(row,used) : loggedDeposit(row,used);
-      if(like){ row.dup=true; row.on=false; row.like=like===row?'':like.name+', '+dayLabel(qlDay(new Date(like.date))); }
+      if(like){ row.dup=true; row.on=false; row.like=like===row?'':like.name+', '+dayLabel(qlDay(dateOf(like))); }
       seen.add(k);
     }
     qlRows.push(row);
@@ -1831,7 +1832,7 @@ function qlCancelOptions(r, all){
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
     if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
-    const d=new Date(e.date); if(isNaN(d)) return;
+    const d=dateOf(e); if(isNaN(d)) return;
     logged.push({ v:'e:'+mk+':'+e.id, amt:e.amount, card:e.card, same:[Number(e.amount).toFixed(2),e.category,mk,e.acctId||null].join('|'), exact:exactShop(e.name,r.merchant)||e.name===qlTitle(r.merchant), day:qlDay(d), t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), short:money(e.amount)+' at '+(e.time||''), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
   }));
   return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,all?undefined:40);
@@ -1920,7 +1921,7 @@ function qlCommit(){
   const skip=new Set(), already=new Set(qlExistingKeys()); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
   pick.filter(r=>r.kind==='cancel' && r.pick && r.pick!=='none').forEach(r=>{
-    const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(new Date(f.e.date))})(findEntry('expenses',b));
+    const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(dateOf(f.e))})(findEntry('expenses',b));
     if(gone) state.cancelledKeys=(state.cancelledKeys||[]).concat(qlKey(gone)).slice(-200);            // if that text is sent again, it stays out
     if(r.at||r.t) state.cancels=(state.cancels||[]).concat({ s:shopKey(r.merchant), at:r.at||new Date(r.t).toISOString() }).slice(-50);
     if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(b)) nc++;
@@ -1929,7 +1930,7 @@ function qlCommit(){
     if(r.kind==='cancel' || skip.has(r.i) || (!r.dup && already.has(qlKey(r)))) return;
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
-    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}), ...withNote(r.note) };
+    const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), day:r.date, time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}), ...withNote(r.note) };
     applyAcct(base, acct?acct.id:null, r.kind==='expense'?'out':'in');
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
@@ -2128,7 +2129,7 @@ function drawMonthInsights(){
   let h=`<div class="ins-bar" role="img" aria-label="Fixed versus flexible spending"><div style="width:${all?fixed/all*100:0}%"></div></div>
     <div class="ins-split-txt"><span>Fixed ${fmt(fixed,cur)}</span><span>Flexible ${fmt(flexAmt,cur)}</span></div>
     <div class="hint" style="margin:8px 0 0">${cov.logged} of ${cov.days} days logged${cov.enough?'':', so nothing is compared or forecast yet'}</div>`;
-  savedTwice(vk).forEach(e=>{ h+=`<div class="hint" style="margin:8px 0 0">${fmt(e.amount,cur)} of savings on ${dayLabel(qlDay(new Date(e.date)))} looks logged twice, as an entry and under Move money. If it was one saving, delete the entry.</div>`; });
+  savedTwice(vk).forEach(e=>{ h+=`<div class="hint" style="margin:8px 0 0">${fmt(e.amount,cur)} of savings on ${dayLabel(qlDay(dateOf(e)))} looks logged twice, as an entry and under Move money. If it was one saving, delete the entry.</div>`; });
   if(less.length) h+=`<h3>Spent less than ${vs}</h3><ul>`+less.map(x=>li(`${esc(x.c)} <b class="good">↓ ${fmt(-x.d,cur)}</b>`)).join('')+'</ul>';
   if(more.length) h+=`<h3>Spent more than ${vs}</h3><ul>`+more.map(x=>li(`${esc(x.c)} <b class="bad">↑ ${fmt(x.d,cur)}</b>`)).join('')+'</ul>';
   if(trim.length) h+=`<h3>Worth trimming</h3><ul>`+trim.map(x=>li(
@@ -2277,14 +2278,14 @@ function monthPace(){
   const earned=sumAmt(m.income);
   const base=Math.max(earned, state.incomeBaseline||0);
   if(!base && !ex.length) return null;
-  const toCome=sumAmt(regularCosts().filter(c=>!c.paid && c.cat!=='Savings'));
+  const toCome=regularCosts().reduce((s,c)=>s+(c.done||c.cat==='Savings'?0:c.left),0);   // a tick doesn't count: that money still leaves this month
   const projected=fixed+toCome+big+variable/day*dim;
   return { projected, end: base-projected, base, day, dim };
 }
 /* Spending per category in one month. With a day, only up to that day of the month. */
 function catSpendTo(key, day){
   const out=dict(); ((state.months[key]||{}).expenses||[]).forEach(e=>{
-    if(day==null || new Date(e.date).getDate()<=day) out[e.category]=(out[e.category]||0)+e.amount; });
+    if(day==null || dateOf(e).getDate()<=day) out[e.category]=(out[e.category]||0)+e.amount; });
   return out;
 }
 
@@ -2607,7 +2608,7 @@ function savingMoves(key, upTo=()=>true){
 }
 /* The same saving logged as an entry and as a move: same amount, within 3 days. */
 function savedTwice(key){
-  const moves=savingMoves(key).filter(t=>t.amount>0), day=e=>Date.parse(qlDay(new Date(e.date)));
+  const moves=savingMoves(key).filter(t=>t.amount>0), day=e=>Date.parse(qlDay(dateOf(e)));
   return ((state.months[key]||{}).expenses||[]).filter(e=>e.category==='Savings').filter(e=>{
     const i=moves.findIndex(t=>Math.abs(t.amount-e.amount)<1 && Math.abs(day(t)-day(e))<=3*864e5); return i>=0 && moves.splice(i,1).length; });
 }
@@ -2615,7 +2616,7 @@ function savedTwice(key){
    in the replay:  Spent (out) = expenses, except the Savings tag.  Kept = came in - spent.
    Saved = the Savings tag + moves into savings accounts - moves out.  Left over = kept - saved. */
 function reportSplit(key, day){
-  const m=state.months[key]||{}, upTo=e=>day==null||new Date(e.date).getDate()<=day, ex=(m.expenses||[]).filter(upTo);
+  const m=state.months[key]||{}, upTo=e=>day==null||dateOf(e).getDate()<=day, ex=(m.expenses||[]).filter(upTo);
   const o={ inn:sumAmt((m.income||[]).filter(upTo)), saved:0, regular:[], big:[], daily:[] };
   ex.forEach(e=>{ if(e.category==='Savings') o.saved+=e.amount; else if(isFixedExp(e)) o.regular.push(e); else if(e.amount>=R_BIG) o.big.push(e); else o.daily.push(e); });
   o.out=sumAmt(ex)-o.saved; o.moves=savingMoves(key,upTo); o.saved+=sumAmt(o.moves); o.kept=o.inn-o.out; o.left=o.kept-o.saved;
@@ -2633,7 +2634,7 @@ function rPlace(raw){
 function rBankDated(key){ const ex=(state.months[key]||{}).expenses||[]; return ex.filter(e=>/stmt/.test(e.src||'')).length>ex.length/2; }
 /* Days with any entry at all, or that you checked against a bank statement. */
 function daysOn(key){ const m=state.months[key]||{};
-  return new Set([...(m.expenses||[]),...(m.income||[]),...(m.transfers||[])].map(e=>new Date(e.date).getDate()).concat((state.checked||{})[key]||[])); }
+  return new Set([...(m.expenses||[]),...(m.income||[]),...(m.transfers||[])].map(e=>dateOf(e).getDate()).concat((state.checked||{})[key]||[])); }
 /* Every empty day so far. Today isn't over, and a bank-dated month never has weekend entries. */
 function emptyDays(key, last){
   const has=daysOn(key), bank=rBankDated(key), out=new Set();
@@ -2701,7 +2702,7 @@ function rTargets(o, past, isNow, missing){
 /* Everyday spending as a calendar, so habits show up as columns and streaks. */
 function rPatterns(vk, o, last, gaps){
   const y=+vk.slice(0,4), mo=+vk.slice(5)-1, dim=new Date(y,mo+1,0).getDate(), lead=(new Date(y,mo,1).getDay()+6)%7;
-  const day=Array(dim+1).fill(0); o.daily.forEach(e=>{ day[new Date(e.date).getDate()]+=e.amount; });
+  const day=Array(dim+1).fill(0); o.daily.forEach(e=>{ day[dateOf(e).getDate()]+=e.amount; });
   if(vk===thisKey()&&!day[last]) last--;   // today isn't over, so it can't be a no-spend day yet
   const seen=day.slice(1,last+1), spent=seen.filter(v=>v>0).sort((a,b)=>a-b); if(!spent.length) return '';
   const bank=rBankDated(vk), q=f=>spent[Math.min(spent.length-1,Math.floor(spent.length*f))], cut=[q(.25),q(.5),q(.75)];
@@ -2733,7 +2734,7 @@ function rGoal(){
 function rTable(title, cols, rows, foot){ return `<div class="r-sec"><h2>${title}</h2><table><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody>${foot||''}</table></div>`; }
 /* Every entry of a month, day by day. */
 function rDays(m){
-  const days=dict(), add=(e,inn)=>{ const k=qlDay(new Date(e.date)); (days[k]=days[k]||[]).push({...e,inn}); };
+  const days=dict(), add=(e,inn)=>{ const k=qlDay(dateOf(e)); (days[k]=days[k]||[]).push({...e,inn}); };
   (m.expenses||[]).forEach(e=>add(e,false)); (m.income||[]).forEach(e=>add(e,true));
   return '<div class="r-days">'+Object.keys(days).sort().map(k=>{
     const out=sumAmt(days[k].filter(e=>!e.inn));
@@ -2796,7 +2797,7 @@ function openStory(){
 }
 function storyData(){
   const vk=viewKey(), isNow=vk===thisKey(), o=reportSplit(vk), last=isNow?new Date().getDate():new Date(+vk.slice(0,4),+vk.slice(5),0).getDate();
-  const tile=(kind,e)=>({ kind, name:rPlace(e.name), amt:e.amount, day:new Date(e.date).getDate(), cat:e.category });
+  const tile=(kind,e)=>({ kind, name:rPlace(e.name), amt:e.amount, day:dateOf(e).getDate(), cat:e.category });
   const saved=((state.months[vk]||{}).expenses||[]).filter(e=>e.category==='Savings').concat(o.moves.filter(t=>t.amount>0).map(t=>({...t,category:'Savings'}))), cov=loggedDays(vk);
   const tiles=[...o.regular.map(e=>tile('regular',e)),...o.daily.map(e=>tile('daily',e)),...o.big.map(e=>tile('big',e)),...saved.map(e=>tile('saved',e))].filter(t=>t.amt>0);
   if(tiles.length<5) return null;
@@ -3015,7 +3016,7 @@ function render(){
   // Mascot mood: picture, glow and text all follow how long ago you last logged
   { let latest=null;
     Object.values(state.months).forEach(mo=>{
-      (mo.income||[]).concat(mo.expenses||[]).forEach(e=>{ const d=new Date(e.date); if(!latest||d>latest) latest=d; });
+      (mo.income||[]).concat(mo.expenses||[]).forEach(e=>{ const d=dateOf(e); if(!latest||d>latest) latest=d; });
     });
     const days=latest?Math.floor((Date.now()-latest)/(864e5)):999;
     const MOODS=[
@@ -3075,8 +3076,8 @@ function drawIncome(m){
   const inc=m.income||[];
   document.getElementById("incomeSum").textContent = inc.length?fmt(sumAmt(inc),cur):"";
   if(!inc.length){ el.innerHTML=`<div class="empty">No income logged this month yet.</div>`; return; }
-  el.innerHTML=inc.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(e=>{
-    const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
+  el.innerHTML=inc.sort((a,b)=>dateOf(b)-dateOf(a)).map(e=>{
+    const day=dateOf(e).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
     const acct=e.acctId?((state.liquids.find(a=>a.id===e.acctId)||{}).name||""):"";
     const bits=[]; bits.push(day); if(acct) bits.push("→ "+esc(acct));
     const meta=`<span class="meta">${bits.join(" · ")}</span>`;
@@ -3106,8 +3107,8 @@ function drawExpenses(m){
     const bud=budgetOf(cat), bt=catTotal[cat]||0, bp=bud?Math.min(100,bt/bud*100):0;
     const budHtml=bud&&!expQuery?`<div class="bud"><div style="width:${bp}%;background:${bt>bud?'var(--bad)':bt>bud*0.85?'var(--gold)':'var(--accent)'}"></div></div><div class="bud-txt${bt>bud?' over':''}">${fmt(bt,cur)} of ${fmt(bud,cur)} budget${bt>bud?' · over by '+fmt(bt-bud,cur):' · '+fmt(bud-bt,cur)+' left'}</div>`:'';
     const count=items.length;
-    const rows=items.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(e=>{
-      const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
+    const rows=items.sort((a,b)=>dateOf(b)-dateOf(a)).map(e=>{
+      const day=dateOf(e).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
       const label=e.rough?`<span class="rough">~</span> ${esc(e.name)||'rough estimate'}`:esc(e.name);
       if(editing && editing.id===e.id) return editBox(e,'expenses');
       return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span>${noteLine(e)}</span>
