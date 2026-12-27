@@ -81,6 +81,10 @@ Public: other people use it too, so never break signed-out behaviour.
 - `reportSplit()` sorts a month into regular costs, everyday, one-offs, and saved. The `Savings` category
   counts as money KEPT. "Usual" is the median of the last 3 months, so one wild month can't skew it.
 - Page 1 makes ONE suggestion on purpose: people save more with a single goal than with several.
+- `rGaps()` finds 4+ days in a row with no entries. They never count as no-spend days, and 7 or more
+  replace the headline, because a half-logged month would otherwise look like a thrifty one.
+- `rBankDated()`: statement imports carry the bank's posting date, never a weekend, so those months get no
+  weekday pattern. `rPlace()` groups branches of a shop by its name in `vendors.json`.
 - The browser's own "Save as PDF" makes the file. `document.title` becomes the file name.
 
 ## Versioning (automated)

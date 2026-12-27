@@ -473,7 +473,7 @@
     #report .r-pat { display:grid; grid-template-columns:106mm 1fr; gap:11mm; align-items:start; }
     #report .r-cal { display:grid; grid-template-columns:repeat(7,1fr); gap:2.5pt; } #report .r-cal .wd { color:var(--soft); font-size:8pt; text-align:center; }
     #report .r-cal .d { height:32pt; border-radius:4pt; padding:3pt 5pt; font-size:7.5pt; line-height:1.3; } #report .r-cal .d b { display:block; text-align:right; font-size:9.5pt; font-weight:600; margin-top:1.5pt; }
-    #report .r-cal .h0 { border:1pt solid var(--good); color:var(--good); } #report .r-cal .h1 { background:#e6eeea; } #report .r-cal .h2 { background:#bfd2c8; } #report .r-cal .h3 { background:#7d9a8c; color:#fff; } #report .r-cal .h4 { background:#35584a; color:#fff; } #report .r-cal .later { background:#f7f9f8; color:#a3aea8; }
+    #report .r-cal .h0 { border:1pt solid var(--good); color:var(--good); } #report .r-cal .h1 { background:#e6eeea; } #report .r-cal .h2 { background:#bfd2c8; } #report .r-cal .h3 { background:#7d9a8c; color:#fff; } #report .r-cal .h4 { background:#35584a; color:#fff; } #report .r-cal .gap { border:1pt dashed #a3aea8; color:var(--soft); } #report .r-cal .later { background:#f7f9f8; color:#a3aea8; }
     #report .r-fact { padding:0 0 9pt; } #report .r-fact + .r-fact { border-top:.6pt solid var(--rule); padding-top:9pt; } #report .r-fact b { display:block; font:600 14pt/1.2 var(--display); }
 
     /* Kept each month: up from the line = kept, down = overspent */
@@ -1012,7 +1012,7 @@ let VENDORS=[];
 async function loadVendors(){
   try{
     const j=await (await fetch('./vendors.json')).json();
-    VENDORS=Object.entries(j).flatMap(([cat,names])=>names.map(n=>({ cat, kw:cleanName(n) }))).filter(v=>v.kw.length>=3).sort((a,b)=>b.kw.length-a.kw.length);
+    VENDORS=Object.entries(j).flatMap(([cat,names])=>names.map(n=>({ cat, name:n, kw:cleanName(n) }))).filter(v=>v.kw.length>=3).sort((a,b)=>b.kw.length-a.kw.length);
     drawSort();
   }catch(e){}   // offline before the first visit is cached: general words and your history still work
 }
@@ -2306,24 +2306,42 @@ function reportSplit(key, day){
   o.cat=dict(); o.daily.forEach(e=>{ o.cat[e.category]=(o.cat[e.category]||0)+e.amount; });
   return o;
 }
+/* One name for every branch of a known shop, so "Keells - Galle Rd" and "Keells Super" add up together. */
+function rPlace(raw){
+  const n=canonName(raw)||'Rough estimate'; if(n!==raw||/mintpay|koko/i.test(n)) return n;
+  if(/cargills|food ?city/i.test(n)) return 'Cargills Food City';
+  const k=' '+cleanName(n)+' ', v=VENDORS.find(x=>k.includes(' '+x.kw+' ')); return v?v.name:n;
+}
+/* Banks date weekend card spending on the next working day. When most of a month came from a
+   statement, its weekends look empty and its Mondays look heavy, and neither is a real habit. */
+function rBankDated(key){ const ex=(state.months[key]||{}).expenses||[]; return ex.filter(e=>/stmt/.test(e.src||'')).length>ex.length/2; }
+/* Days that were probably never logged: 4 or more in a row with no entry of any kind.
+   They must not count as no-spend days, or a forgotten week would look like a good one. */
+function rGaps(key, last){
+  const m=state.months[key]||{}, has=new Set([...(m.expenses||[]),...(m.income||[]),...(m.transfers||[])].map(e=>new Date(e.date).getDate())), gaps=new Set();
+  if(key===thisKey()&&!has.has(last)) last--;   // today isn't over
+  for(let d=1,run=[];d<=last+1;d++){ if(d<=last&&!has.has(d)) run.push(d); else { if(run.length>=4) run.forEach(x=>gaps.add(x)); run=[]; } }
+  return gaps;
+}
 /* The opening panel. The bar is the whole of what came in, cut into where it went. */
-function rHero(when, sub, o, months, isNow){
+function rHero(when, sub, o, months, isNow, missing){
   const rate=o.inn?Math.round(o.kept/o.inn*100):0, short=o.inn&&o.kept<0;
-  const h1=!o.inn?`You spent ${rNum(o.out)}`:short?`${rNum(o.kept)} more went out than came in`:`You kept ${rate}% of what came in${isNow?' so far':''}`;
-  const p=!o.inn?'Log your income to see how much of it you keep.':
+  const h1=missing?`${missing} days have nothing logged`:!o.inn?`You spent ${rNum(o.out)}`:short?`${rNum(o.kept)} more went out than came in`:`You kept ${rate}% of what came in${isNow?' so far':''}`;
+  const p=missing?(o.inn&&!short?`What is logged says you kept ${rate}%, but the real figure is probably lower.`:'The totals below only cover what is logged.'):!o.inn?'Log your income to see how much of it you keep.':
     short?(o.saved?`You also put ${rNum(o.saved)} in savings, all from money you already had.`:`${months>1?'These months':'This month'} ran on money you already had.`):
     o.saved&&o.left>=0?`${rNum(o.saved)} went to savings and ${rNum(o.left)} was left over.`:
     o.saved?`You put ${rNum(o.saved)} in savings, then dipped into ${rNum(o.left)} you already had.`:
     `That is ${rNum(o.kept)} left over. Move some to savings before it gets spent.`;
   const parts=[['Regular costs',sumAmt(o.regular),'#6f9a86'],['Everyday',sumAmt(o.daily),'#a9c9b9'],['One-offs',sumAmt(o.big),'#d98f73'],['Saved',o.saved,'#f0c869'],['Left over',Math.max(0,o.left),'#fae6b4']].filter(x=>x[1]>0);
-  const cat=short||!o.inn&&o.out?(short?'04_sad':'02_content'):rate>=20?'01_thriving':'02_content';
+  const cat=missing?'03_sleepy':short||!o.inn&&o.out?(short?'04_sad':'02_content'):rate>=20?'01_thriving':'02_content';
   return `<div class="r-hero"><div class="r-when"><b>${esc(when)}</b><span>${sub} · amounts in ${esc(state.viewCur)}</span></div>
     <h1>${h1}</h1><img src="cat_${cat}.png" alt=""><p>${p}</p>
     <div class="r-split">${parts.map(x=>`<div style="flex:${x[1]};background:${x[2]}"></div>`).join('')}</div>
     <div class="r-keys">${o.inn?`<span>Came in<b>${rNum(o.inn)}</b></span>`:''}${parts.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]}<b>${rNum(x[1])}</b></span>`).join('')}</div></div>`;
 }
 /* One suggestion: the habit that costs the most, and what skipping one in four would keep. */
-function rTry(o, isNow){
+function rTry(o, isNow, missing){
+  if(missing) return `<div class="r-try"><div><h2>One thing to do: fill in the missing days</h2><p>In Funance, open Spending and tap Import statement. It skips entries you already have. Then save this report again.</p></div></div>`;
   const by=dict(); o.daily.forEach(e=>{ if(R_NEEDS.includes(e.category)||e.rough) return; const h=by[e.category]||(by[e.category]={c:e.category,n:0,t:0}); h.n++; h.t+=e.amount; });
   const h=Object.values(by).filter(x=>x.n>=4).sort((a,b)=>b.t-a.t)[0]; if(!h) return '';
   const skip=Math.max(1,Math.round(h.n/4)), win=skip*h.t/h.n, thing={Transport:'trip','Food delivery':'order',Food:'meal'}[h.c]||'buy';
@@ -2332,31 +2350,34 @@ function rTry(o, isNow){
     <div class="r-win"><b>+${rNum(win)}</b>kept a month<br>${rNum(win*12)} over a year</div></div>`;
 }
 /* Each everyday category against its budget, or against your usual when it has none. */
-function rTargets(o, past, isNow){
+function rTargets(o, past, isNow, missing){
   const names=[...new Set([...Object.keys(o.cat),...past.flatMap(x=>Object.keys(x.cat))])];
-  const rows=names.map(c=>{ const b=budgetOf(c); return {c,v:o.cat[c]||0,b,t:b||rMedian(past.map(x=>x.cat[c]||0))}; }).filter(x=>x.v>0||x.t>0).sort((a,b)=>b.v-a.v).slice(0,9);
+  const rows=names.map(c=>{ const b=budgetOf(c); return {c,v:o.cat[c]||0,b,t:b||rMedian(past.map(x=>x.cat[c]||0))}; }).filter(x=>x.v>0||x.t>0).sort((a,b)=>b.v-a.v).slice(0,8);
   if(!rows.length) return '';
   const hi=Math.max(...rows.map(x=>Math.max(x.v,x.t))), w=v=>v/hi*100+'%';
   return `<div class="r-sec"><h2>Everyday spending against your usual</h2><p>${past.length?`The line is your budget, or your usual amount${isNow?' by this day of the month':''} if there is no budget.`:'Your usual amounts appear here after a month or two of logging.'}</p>`+
     rows.map(x=>{ const d=x.v-x.t, flat=Math.abs(d)<Math.max(100,x.t*.05), over=d>0, what=x.b?'budget':'usual';
       return `<div class="r-cat"><span>${esc(x.c)}</span><div class="r-line"><i class="s" style="left:0;width:${w(x.t?Math.min(x.v,x.t):x.v)}"></i>${x.t?(over?`<i class="o" style="left:${w(x.t)};width:${w(d)}"></i>`:`<i class="room" style="left:${w(x.v)};width:${w(-d)}"></i>`)+`<u style="left:${w(x.t)}"></u>`:''}</div>
-        <span>${rNum(x.v)}</span><span class="${!x.t||flat?'soft':over?'over':'good'}">${!x.t?(past.length?'new this month':''):flat?`on ${what}`:`${rNum(d)} ${over?'over':'under'} ${what}`}</span></div>`; }).join('')+
+        <span>${rNum(x.v)}</span><span class="${!x.t||flat?'soft':over?'over':missing?'soft':'good'}">${!x.t?(past.length?'new this month':''):flat?`on ${what}`:`${rNum(d)} ${over?'over':'under'} ${what}`}</span></div>`; }).join('')+
     (past.length?`<div class="r-legend"><span><i style="background:var(--spent)"></i>Spent</span><span><i style="background:var(--clay)"></i>Over</span><span><i style="background:var(--mint)"></i>Room left</span></div>`:'')+'</div>';
 }
 /* Everyday spending as a calendar, so habits show up as columns and streaks. */
-function rPatterns(vk, o, last){
+function rPatterns(vk, o, last, gaps){
   const y=+vk.slice(0,4), mo=+vk.slice(5)-1, dim=new Date(y,mo+1,0).getDate(), lead=(new Date(y,mo,1).getDay()+6)%7;
   const day=Array(dim+1).fill(0); o.daily.forEach(e=>{ day[new Date(e.date).getDate()]+=e.amount; });
   if(vk===thisKey()&&!day[last]) last--;   // today isn't over, so it can't be a no-spend day yet
   const seen=day.slice(1,last+1), spent=seen.filter(v=>v>0).sort((a,b)=>a-b); if(!spent.length) return '';
-  const q=f=>spent[Math.min(spent.length-1,Math.floor(spent.length*f))], cut=[q(.25),q(.5),q(.75)];
-  const cells=day.slice(1).map((v,i)=>{ const n=i+1; return n>last?`<div class="d later">${n}</div>`:`<div class="d h${v?1+cut.filter(c=>v>c).length:0}">${n}${v?`<b>${rShort(v)}</b>`:''}</div>`; }).join('');
-  const none=seen.filter(v=>!v).length, facts=[[`${none} no-spend ${none===1?'day':'days'}`,none?'Outlined in green. Each one is a win worth repeating.':'Try for one next month. Pick the day now.']];
-  if(last>=14){ const wd=[0,1,2,3,4,5,6].map(i=>{ const v=seen.filter((_,j)=>(j+lead)%7===i); return {i,a:v.reduce((s,x)=>s+x,0)/v.length}; }).sort((a,b)=>b.a-a.a);
+  const bank=rBankDated(vk), q=f=>spent[Math.min(spent.length-1,Math.floor(spent.length*f))], cut=[q(.25),q(.5),q(.75)];
+  const cells=day.slice(1).map((v,i)=>{ const n=i+1; return n>last?`<div class="d later">${n}</div>`:!v&&bank&&(i+lead)%7>4?`<div class="d later">${n}</div>`:gaps.has(n)?`<div class="d gap">${n}</div>`:`<div class="d h${v?1+cut.filter(c=>v>c).length:0}">${n}${v?`<b>${rShort(v)}</b>`:''}</div>`; }).join('');
+  const none=seen.filter((v,i)=>!v&&!gaps.has(i+1)&&!(bank&&(i+lead)%7>4)).length, facts=[...(gaps.size?[[`${gaps.size} days not logged`,'Dashed in the calendar. Nothing was entered, so they are not counted as no-spend days.']]:[]),[`${none} no-spend ${none===1?'day':'days'}`,none?'Outlined in green. Each one is a win worth repeating.':'Try for one next month. Pick the day now.']];
+  if(last>=25&&gaps.size<7){ const all=seen.reduce((a,b)=>a+b,0), early=seen.slice(0,10).reduce((a,b)=>a+b,0);
+    facts.push([`${Math.round(early/all*100)}% gone by day 10`,early/all>.45?'An even month would be about a third. A weekly limit slows the start.':'Close to an even pace through the month.']); }
+
+  if(!bank&&last>=14&&gaps.size<7){ const wd=[0,1,2,3,4,5,6].map(i=>{ const v=seen.filter((_,j)=>(j+lead)%7===i); return {i,a:v.reduce((s,x)=>s+x,0)/v.length}; }).sort((a,b)=>b.a-a.a);
     const nm=i=>['Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays','Sundays'][i];
     facts.push([`${nm(wd[0].i)} cost the most`,`About ${rNum(wd[0].a)} each, against ${rNum(wd[6].a)} on ${nm(wd[6].i)}.`]); }
   const small=o.daily.filter(e=>e.amount<R_SMALL&&!e.rough); if(small.length>=5) facts.push([`${small.length} small buys`,`Each under ${rNum(R_SMALL)}, together ${rNum(sumAmt(small))}.`]);
-  return `<div class="r-sec"><h2>When you spend</h2><p>Everyday spending by day. Darker means more. Regular costs and one-offs are left out.</p><div class="r-pat"><div class="r-cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="wd">${d}</div>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
+  return `<div class="r-sec"><h2>When you spend</h2><p>Everyday spending by day. Darker means more. Regular costs and one-offs are left out.${bank?' Your bank dates weekend spending on the next working day.':''}</p><div class="r-pat"><div class="r-cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="wd">${d}</div>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
     <div>${facts.map(f=>`<div class="r-fact"><b>${f[0]}</b><span class="soft">${f[1]}</span></div>`).join('')}</div></div></div>`;
 }
 function rKept(keys, on, H){
@@ -2398,12 +2419,13 @@ function reportMonth(){
   const past=[1,2,3].map(back).filter(has).map(k=>reportSplit(k,isNow?today.getDate():null));
   const last=isNow?today.getDate():new Date(+vk.slice(0,4),+vk.slice(5),0).getDate();
   // Same shop under different bank names counts as one place.
-  const places=dict(); o.daily.forEach(e=>{ const n=canonName(e.name)||'Rough estimate', k=shopKey(n)||n, p=places[k]||(places[k]={n,c:0,t:0}); p.c++; p.t+=e.amount; });
+  const places=dict(); o.daily.forEach(e=>{ const n=rPlace(e.name), k=shopKey(n)||n, p=places[k]||(places[k]={n,c:0,t:0}); p.c++; p.t+=e.amount; });
   const list=Object.values(places).sort((a,b)=>b.t-a.t).slice(0,7), reg=[...o.regular].sort((a,b)=>b.amount-a.amount), big=[...o.big].sort((a,b)=>b.amount-a.amount);
   const lines=(a,n)=>a.slice(0,n).map(e=>`<tr><td>${esc(canonName(e.name))}</td><td class="n">${rNum(e.amount)}</td></tr>`).join('')+(a.length>n?`<tr><td class="soft">${a.length-n} more</td><td class="n">${rNum(sumAmt(a.slice(n)))}</td></tr>`:'');
   const foot=a=>`<tfoot><tr><td>Total</td><td class="n">${rNum(sumAmt(a))}</td></tr></tfoot>`, th='<th></th><th class="n">Paid</th>';
-  return rHero(name,sub,o,1,isNow)+rTry(o,isNow)+rTargets(o,past,isNow)+rKept([5,4,3,2,1,0].map(back),vk,74)+
-    `<div class="r-new"></div>`+rPatterns(vk,o,last)+
+  const gaps=rGaps(vk,last), missing=gaps.size>=7?gaps.size:0;   // a week or more changes the whole story
+  return rHero(name,sub,o,1,isNow,missing)+rTry(o,isNow,missing)+rTargets(o,past,isNow,missing)+rKept([5,4,3,2,1,0].map(back),vk,54)+
+    `<div class="r-new"></div>`+rPatterns(vk,o,last,gaps)+
     `<div class="r-two"><div>${list.length?rTable('Where it adds up','<th>Place</th><th class="n">Times</th><th class="n">Each</th><th class="n">Total</th>',list.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">${p.c}</td><td class="n soft">${rNum(p.t/p.c)}</td><td class="n">${rNum(p.t)}</td></tr>`).join('')):''}${big.length?rTable('One-offs',th,lines(big,5),foot(big)):''}</div>
       <div>${rGoal()}${reg.length?rTable('Regular costs',th,lines(reg,6),foot(reg)):''}</div></div>`+
     `<div class="r-new"><h2>Every entry in ${name.split(' ')[0]}</h2>${rDays(m)}</div>`;
@@ -2801,7 +2823,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227114437';
+const BUILD = 'funance-20261227115009';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
