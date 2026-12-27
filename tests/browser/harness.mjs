@@ -55,30 +55,34 @@ const FAKE_LIB = `window.supabase={createClient(){
         else if(k==='eq'||k==='in') s.filters.push([k,...a]);
         else if(k==='single'||k==='maybeSingle') s.single=true;
         return p; }; }}); return p;};
-  let cb=()=>{}, ses=window.__user?{user:window.__user}:null;
+  let cb=()=>{}, ses=window.__user?{user:window.__user}:JSON.parse(localStorage.getItem('__ses')||'null');
+  // A password reset link signs in as linkUser, exactly when the real library would: at start-up, from the address.
+  const link=window.__linkUser&&/access_token=.*type=recovery/.test(location.hash);
+  if(link){ ses={user:window.__linkUser}; localStorage.setItem('__ses',JSON.stringify(ses)); location.hash=''; setTimeout(()=>cb('PASSWORD_RECOVERY',ses),5); }
   return { from:q, auth:{ onAuthStateChange(f){cb=f;setTimeout(()=>f('INITIAL_SESSION',ses),0);return{data:{subscription:{unsubscribe(){}}}};},
     async getSession(){return{data:{session:ses}};}, async getUser(){return{data:{user:ses&&ses.user}};},
-    async signInWithPassword(){ses={user:window.__user||{id:'user-1',email:'test@example.com'}};cb('SIGNED_IN',ses);return{data:{session:ses},error:null};},
-    async signOut(){ses=null;cb('SIGNED_OUT',null);return{error:null};},
-    async resetPasswordForEmail(...a){window.__reset=a;return{data:{},error:null};}, async updateUser(...a){window.__updated=a;return{data:{user:ses&&ses.user},error:null};} } };
+    async signInWithPassword(){ if(window.__badPass) return{data:{},error:{status:400,message:'Invalid login credentials'}};ses={user:window.__user||{id:'user-1',email:'test@example.com'}};cb('SIGNED_IN',ses);return{data:{session:ses},error:null};},
+    async signOut(o){(window.__signOuts??=[]).push(o&&o.scope||'global'); if(o&&o.scope==='others') return{error:null}; localStorage.removeItem('__ses'); ses=null;cb('SIGNED_OUT',null);return{error:null};},
+    async resetPasswordForEmail(...a){window.__reset=a;return{data:{},error:window.__resetError||null};}, async updateUser(...a){window.__updated=a;return{data:{user:ses&&ses.user},error:null};} } };
 }};`;
 
-/* Open the app. ledger = what is on the phone; cloud = fakeCloud(), or leave out to be signed out. */
-export async function openApp(browser, url, { ledger, sync, cloud, signedIn = !!cloud, path = '', context } = {}) {
+/* linkUser = who a reset link in `path` signs in as; patch = change the page's text before it loads.
+   Open the app. ledger = what is on the phone; cloud = fakeCloud(), or leave out to be signed out. */
+export async function openApp(browser, url, { ledger, sync, cloud, signedIn = !!cloud, path = '', context, linkUser, patch = html => html } = {}) {
   const ctx = context || await browser.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', timezoneId: 'Asia/Colombo', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   page.errors = []; page.on('pageerror', e => page.errors.push(String(e)));
   await page.exposeFunction('__cloud', q => cloud ? answer(cloud, q) : { data: null, error: { message: 'no server' } });
-  await page.addInitScript(([l, s, u]) => {
+  await page.addInitScript(([l, s, u, link]) => {
     if (!sessionStorage.__seeded) { sessionStorage.__seeded = 1;
       if (l) localStorage.setItem('ledger_v7', l); if (s) localStorage.setItem('funance_sync', s); }
-    window.__user = u;
-  }, [ledger && JSON.stringify(ledger), sync && JSON.stringify(sync), signedIn ? cloud.user : null]);
+    window.__user = u; window.__linkUser = link;
+  }, [ledger && JSON.stringify(ledger), sync && JSON.stringify(sync), signedIn ? cloud.user : null, linkUser]);
   await page.route(u => u.origin !== new URL(url).origin, r => /supabase-js/.test(r.request().url())
     ? r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: FAKE_LIB }) : r.abort());
   // Our stand-in library cannot match the real one's fingerprint, so drop that check in tests only.
   await page.route(u => u.origin === new URL(url).origin && /^\/(index\.html)?$/.test(u.pathname), async r => {
-    const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace(/ integrity="[^"]*"/, '') }); });
+    const res = await r.fetch(); await r.fulfill({ response: res, body: patch((await res.text()).replace(/ integrity="[^"]*"/, '')) }); });
   await page.goto(url + path); await page.waitForTimeout(400);
   return page;
 }

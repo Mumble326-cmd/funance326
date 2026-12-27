@@ -20,7 +20,7 @@ const ALERTS = [
   /\d\s*LKR\s+at\s.+\son\s+\d{1,2}\/\d{1,2}\/\d{2,4}/is,
 ];
 const isAlert = (t: string) => ALERTS.some((rx) => rx.test(t));
-const CODE = /\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b/i;
+const CODE = /\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b|\b(?:use|enter|type|key\s+in|input)\s+(?:the\s+number\s+)?[:"'#]?(?:\d{4,8}|\d{3}[\s-]\d{3})(?![\d-]|[.,]\d)(?!\s+(?:as|when|if)\b)|(?<![\d,.]|\b(?:call|dial|contact|on|ref|reference|no|LKR|Rs)[.:#\s]*)(?:\d{6}|\d{3}[\s-]\d{3})\s+to\s+(?:\w+\s+){0,2}(?:authori[sz]e|approve|confirm|verify|complete|proceed|log\s?in|sign\s?in)\b/i;
 function givesCode(t: string) {
   // "Never share your OTP" is a warning, not a code. Only cut when there is no number in it.
   t = t.replace(/[^.!\n\d]*\b(?:never|not|don['’]?t)\b[^.!\n\d]*\b(?:share|disclose|reveal|ask)\b[^.!\n\d]*(?=[.!\n]|$)/gi, " ");
