@@ -39,7 +39,18 @@ Public: other people use it too, so never break signed-out behaviour.
   The secret/service key and the database password must never be committed, because
   this repo is public and that key bypasses Row Level Security.
 - Supabase Auth Site URL and Redirect URL are set to the GitHub Pages address.
-- Known trade-off: if two devices both edit offline, the last one to sync wins.
+- Uploads only go through if `updated_at` is unchanged. Pass it back exactly as received. If two
+  devices both edited, the app asks which copy to keep.
+- `save()` returns false when the phone could not store the ledger. Then nothing may be uploaded,
+  deleted from the server or announced as done.
+- `funance_sync` also holds `since` (oldest unsent edit), `pending` (uploads with no reply yet) and
+  `clear` (bank texts waiting to be deleted).
+- `syncState()` knows the facts. `drawSyncStatus()` owns the word at the top and the ONE Home warning:
+  add new warnings there, never as extra cards.
+- Earlier copies: `snapshotLedger()` keeps the last 3 for 30 days in IndexedDB before anything is
+  replaced. Each belongs to one account and is removed when you sign out.
+- Password reset: `funance_reset` marks the browser that asked. Never obey a reset link without it.
+- `supabase/schema.sql` rebuilds an empty project. Changes to the live one go in `supabase/migrations/`.
 - "Reset everything" also wipes the cloud copy while signed in.
 
 ## Google Drive backup
@@ -69,12 +80,25 @@ Public: other people use it too, so never break signed-out behaviour.
   name under a category. Personal answers live in `state.rules`, inside the private ledger.
 - `Shops to sort` (Spending) lists everything under Other that hasn't been answered for.
 
+## Days, savings and fixed costs
+- Read an entry's day with `dateOf()` or `entryDay()`, never `new Date(e.date)`: `day` keeps it in place
+  when the phone changes time zone. Bank texts are always Sri Lankan time (`bankTime()`).
+- `loggedDays()` decides whether a month has enough entries (60% of days). Every comparison, forecast
+  and bit of praise must check it. `state.checked` holds days covered by a statement.
+- `reportSplit()` defines Spent, Kept, Saved and Left over. Savings are not spending. `liquids[].savings`
+  marks a savings account.
+- `state.paidTicks` = {month: [shop key]}. A tick clears "still to come" and never changes a total.
+- `qlAutoCancel()` matches a cancellation only when every possible charge has the same price, tag, month
+  and account. Otherwise it asks.
+- Undo after Add all lasts 10 seconds. `window.undoUntil` holds back deleting the bank texts until then.
+
 ## Notes on entries
 - `note` is optional free text on an expense, income or transfer (`cleanNote()`, 140 characters). Keep it out of
   `name`: tagging and duplicate checks read the name. Search reads both. Notes are not in the PDF.
 - `noteInput()` draws the box on Quick log cards and import rows, so notes go in before "Add all".
 
 ## Balance changes and private names
+- `toLkr()` gives NaN without a rate: call `needRate()` or `hasRate()` first. Never assume 1.
 - `correctBalance()` is the only way a balance is typed over. It adds a note to
   `state.balanceLog` (date, from, to, `explained`), which syncs with the ledger.
 - `explainGap()` turns the gap into an entry on no account, because the balance is already right.
@@ -119,11 +143,16 @@ Public: other people use it too, so never break signed-out behaviour.
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
   `index.html` (`BUILD`, shown in the footer) on every commit.
 - Activate once per clone: `git config core.hooksPath .githooks`.
+- The hook stamps only what you staged, and refuses broken JavaScript if node is installed.
+- `sw.js`: only `index.html` may block an install. Fonts are cached for good, so a changed font needs a new name.
 - A rebase does NOT run the hook, so commit again afterwards to refresh the stamp.
 - New SW → `controllerchange` → one auto-reload into the new code.
 
 ## Tests
-- `node --test` runs them (Node 22+, nothing to install). GitHub also runs them on every push.
+- `node --test` runs the quick ones (Node 22+, nothing to install). GitHub runs everything on every push.
+- `tests/browser/` opens the real app in Chrome with a made-up server that can refuse, hang or lose
+  uploads. First `npm install --no-save playwright-core`, then `node --test tests/browser/data.mjs`.
+- `journey.mjs` lives one made-up month from start to finish against totals worked out by hand.
 - `tests/load-app.mjs` pulls the real script out of `index.html`, so tests check the shipped code.
 - Changing money maths, SMS parsing or duplicate checks? Add or update a test in the same commit.
 - Made-up shops, cards and amounts only.

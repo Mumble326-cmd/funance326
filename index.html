@@ -3460,7 +3460,7 @@ function copyStore(mode, work){
   });
 }
 /* Whose ledger is on this device: the account it last synced with, else whoever is signed in. */
-function ledgerOwner(){ const m=syncMeta(); return m.userId || (sbUser&&sbUser.id) || m.was || ''; }
+function ledgerOwner(){ return syncMeta().userId || (sbUser&&sbUser.id) || ''; }
 /* Resolves true once the copy is safely stored (or there was nothing to keep), false if it could not be. */
 async function snapshotLedger(reason, data=state, owner=ledgerOwner()){
   const z=ledgerSize(data); if(!z.entries && !z.accounts && !z.goals) return true;   // an empty copy must not push out a real one
@@ -3529,7 +3529,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227233722';
+const BUILD = 'funance-20261228011015';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

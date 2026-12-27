@@ -1,6 +1,5 @@
 // One made-up month, lived end to end, checked against sums done by hand.
 //   node --test tests/browser/journey.mjs             before merging: checks waiting on others are marked "todo"
-//   MERGED=1 node --test tests/browser/journey.mjs    after merging: every check must pass
 //
 // It is Sunday 20 December 2026. Test Current starts at 100,000 and Test Savings at 0. 1 USD = 300.
 // Bank texts                        Counts as spending   Test Current
@@ -22,7 +21,6 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, openApp, fakeCloud } from './harness.mjs';
 
-const MERGED = !!process.env.MERGED, needs = what => ({ todo: MERGED ? false : 'needs ' + what });
 const cloud = fakeCloud(), seen = {};
 let site, browser, p, second;
 
@@ -77,7 +75,7 @@ test('1. ten bank texts, two of them cancelled rides', async () => {
   assert.equal(await p.evaluate(() => allExpenses().filter(e => /cabs/i.test(e.name)).length), 1);
 });
 test('1a. the easy cancellation is matched without asking', () => assert.equal(seen.cancels[0], true));
-test('1b. two bookings alike: the cancellation picks one by itself', needs('P1 (money)'), () => assert.equal(seen.cancels[1], true));
+test('1b. two bookings alike: the cancellation picks one by itself', () => assert.equal(seen.cancels[1], true));
 
 test('2. the statement adds only the one payment that was missing', async () => {
   await p.evaluate(() => { showPage('spend'); openImport(); });
@@ -90,7 +88,7 @@ test('2. the statement adds only the one payment that was missing', async () => 
   await p.locator('#impAdd').click(); await p.waitForTimeout(200);
   assert.deepEqual(await totals(p), { spent: 22750.5, income: 200000, current: 85549.5, savings: 0, kept: 177249.5 });
 });
-test('2a. a Friday purchase the bank posts on Monday is recognised', needs('P2 (money)'), () => assert.equal(seen.bakeryTicked, false));
+test('2a. a Friday purchase the bank posts on Monday is recognised', () => assert.equal(seen.bakeryTicked, false));
 
 test('3. the balance is set from the statement, then savings are moved', async () => {
   await button(/^Set Test Current to LKR 82,200/).click();
@@ -99,7 +97,7 @@ test('3. the balance is set from the statement, then savings are moved', async (
   await button('Move').and(p.locator('.full')).click(); await p.waitForTimeout(200);
   assert.deepEqual(await totals(p), { spent: 22750.5, income: 200000, current: 62199.5, savings: 20000, kept: 177249.5 });
 });
-test('3a. the report counts that move as savings', needs('P4 (totals)'), async () =>
+test('3a. the report counts that move as savings', async () =>
   assert.equal(await p.evaluate(() => reportSplit('2026-12').saved), 20000));
 
 test('4. everything reaches the account, and the used texts are cleared', async () => {
@@ -116,6 +114,6 @@ test('5. a second device shows the same month, and so does a reload', async () =
   assert.equal(await p.locator('#smsCard').isVisible(), false);
   assert.deepEqual([...p.errors, ...second.errors], []);
 });
-test('5a. both devices say they are backed up', needs('syncState() (data)'), async () => {
+test('5a. both devices say they are backed up', async () => {
   for (const x of [p, second]) assert.equal(await x.evaluate(() => syncState().state), 'synced');
 });
