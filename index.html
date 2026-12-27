@@ -197,6 +197,8 @@
   .acct-row input, .acct-row select { padding:9px 10px; font-size:13px; }
   .acct-row .acct-name { grid-column:1/-1; background:transparent; border:1px solid transparent; }
   .acct-row .acct-name:hover, .acct-row .acct-name:focus { border-color:var(--line); background:var(--panel-2); }
+  .acct-save { grid-column:1/-1; display:flex; align-items:center; gap:8px; min-height:32px; font-size:12px; color:var(--muted); }
+  .acct-row .acct-save input { width:20px; height:20px; padding:0; accent-color:var(--accent); }
   .acct-row .acct-amt { text-align:right; font-variant-numeric:tabular-nums; }
 
   .entry-row { display:flex; justify-content:space-between; align-items:center; gap:8px;
@@ -1048,18 +1050,22 @@ function sumAmt(list){ return (list||[]).reduce((s,e)=>s+e.amount,0); }   // ent
 function sumLkr(arr){ return (arr||[]).reduce((s,i)=>s+toLkr(i.amount,i.cur||"LKR"),0); }   // accounts: each in its own currency
 
 /* Toast + undo. A delete keeps a copy of the state from just before it. Any later save
-   (or a cloud pull) drops that copy, so Undo can never wipe out newer changes. */
-let toastTimer=null, undoCopy=null;
-function hideToast(){ undoCopy=null; clearTimeout(toastTimer); const t=document.getElementById("toast"); if(t) t.hidden=true; }
-function toast(msg, before){
-  hideToast(); undoCopy=before||null;
+   (or a cloud pull) drops that copy, so Undo can never wipe out newer changes.
+   After "Add all" it also keeps the cards (undoAdd), and window.undoUntil says when Undo runs
+   out, so the bank texts are not deleted from the server before then. 0 = nothing to undo. */
+let toastTimer=null, undoCopy=null, undoAdd=null;
+window.undoUntil=0;
+function hideToast(){ undoCopy=undoAdd=null; window.undoUntil=0; clearTimeout(toastTimer); const t=document.getElementById("toast"); if(t) t.hidden=true; }
+function toast(msg, before, add){
+  hideToast(); undoCopy=before||null; undoAdd=add||null;
+  const ms=add?10000:before?7000:3500; if(add) window.undoUntil=Date.now()+ms;
   document.getElementById("toastMsg").textContent=msg;
   document.getElementById("toastUndo").hidden=!before;
   document.getElementById("toast").hidden=false;
-  toastTimer=setTimeout(hideToast, before?7000:3500);
+  toastTimer=setTimeout(hideToast, ms);
 }
 function oops(msg){ sfx("no"); toast(msg); }
-function undoDelete(){ if(!undoCopy) return; sfx("undo"); state=JSON.parse(undoCopy); render(); save(); }
+function undoDelete(){ if(!undoCopy) return; sfx("undo"); const add=undoAdd; state=JSON.parse(undoCopy); if(add) qlBringBack(add); render(); save(); }
 
 let saveTimer=null;
 function save(){
@@ -1457,6 +1463,11 @@ function impShow(rows, fromFile){
       const k=known.find(k=>!used.has(k) && k.dir===r.dir && k.amt===r.amount.toFixed(2) && !(r.ref && k.e.ref && r.ref!==k.e.ref) && same(r,k)); if(k){ used.add(k); dupOf.set(r,k); } }));
   rows.forEach(r=>{ if(dupOf.has(r) || r.dir!=='out') return;                       // logged from a USD alert: never the exact LKR figure
     const k=known.find(k=>k.fx && !used.has(k) && sameFxCharge(r,{...k.e,date:k.day})); if(k){ used.add(k); dupOf.set(r,k); } });
+  // Bought before a weekend or holiday, posted after it. Last, so an exact match always wins.
+  const busy=new Set(rows.map(r=>r.date)), late=new Map();
+  if(!fromFile) byDate.forEach(r=>{ if(dupOf.has(r) || r.dir!=='out') return;
+    const k=known.find(k=>!used.has(k) && k.dir==='out' && k.e.src!=='combank' && k.e.src!=='move' && k.amt===r.amount.toFixed(2) && sameShop(k.e.name,r.name) && postedAfterWeekend(k.day,r.date,busy));
+    if(k){ used.add(k); dupOf.set(r,k); late.set(r,dayLabel(k.day)); } });
   const payers=new Set(Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(e=>brandWord(cleanName(e.name)))).filter(Boolean));   // who has paid your salary before
   impRows=rows.map((r,i)=>{
     const dup=(r.ref&&haveRef.has(r.ref)) || dupOf.has(r);
@@ -1465,7 +1476,7 @@ function impShow(rows, fromFile){
     const inType=/\bsal(ary)?\b/i.test(r.name)||payers.has(brandWord(cleanName(r.name)))?'Salary':(/reimb/i.test(r.name)?'Reimbursement':'Other');
     const okType=r.fileType&&(r.dir==='out'?EXPENSE_TYPES:INCOME_TYPES).includes(r.fileType)?r.fileType:null;
     // update files keep their exact names (e.g. two MintPay plans); statements get one clean name per merchant
-    return {...r, name:fromFile?r.name:canonName(r.name), i, dup, on:!dup, cat, type:okType||(rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType))};
+    return {...r, name:fromFile?r.name:canonName(r.name), i, dup, late:late.get(r)||'', on:!dup, cat, type:okType||(rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType))};
   });
   impRender();
 }
@@ -1479,16 +1490,24 @@ function impRender(){
     <div class="imp-list">${impRows.slice().sort((a,b)=>a.dup-b.dup||a.i-b.i).map(r=>`<div class="imp-row${r.dup?' dup':''}">
       <input type="checkbox" ${r.on?'checked':''} onchange="impRows[${r.i}].on=this.checked;impCount()" aria-label="Include">
       <span class="d">${esc(dayLabel(r.date))}</span>
-      <span>${esc(r.name)}${r.dup?' <span class="d">· already logged</span>':''}</span>
+      <span>${esc(r.name)}${r.dup?` <span class="d">· ${r.late?'your '+r.late+' entry?':'already logged'}</span>`:''}</span>
       ${r.dir==='out'?`<select onchange="impRows[${r.i}].cat=this.value" aria-label="Category">${catOpts(r.cat)}</select>`
                     :`<select onchange="impRows[${r.i}].type=this.value" aria-label="Income type">${incOpts(r.type)}</select>`}
       <span class="a ${r.dir==='in'?'in':'out'}">${r.dir==='in'?'+':'−'}${Number(r.amount).toLocaleString(undefined,{maximumFractionDigits:2})}</span>
       ${noteInput('impRows',r)}
     </div>`).join('')}</div>
-    <button class="full" id="impAdd" style="margin-top:10px" onclick="impCommit()">Add ${on.length} entries</button>`;
+    <button class="full" id="impAdd" style="margin-top:10px" onclick="impCommit()">${impLabel()}</button>`;
 }
 function impAll(v){ impRows.forEach(r=>r.on=v); impRender(); }
-function impCount(){ const b=document.getElementById('impAdd'); if(b) b.textContent='Add '+impRows.filter(r=>r.on).length+' entries'; }
+function impLabel(){ const n=impRows.filter(r=>r.on).length; return !n&&impRows.some(r=>r.bal!==undefined)?'Nothing new. Mark these days as checked':'Add '+n+(n===1?' entry':' entries'); }
+function impCount(){ const b=document.getElementById('impAdd'); if(b) b.textContent=impLabel(); }
+/* You compared these days with the bank, so an empty one really was empty. Kept per month as day
+   numbers in state.checked, from the first to the last line of the statement. */
+function markChecked(rows){
+  const days=rows.filter(r=>r.bal!==undefined).map(r=>r.date).sort(); if(!days.length) return;
+  const end=Date.parse(days[days.length-1]); state.checked=state.checked||{};
+  for(let t=Date.parse(days[0]);t<=end;t+=864e5){ const iso=new Date(t).toISOString(), k=iso.slice(0,7), d=+iso.slice(8,10), a=state.checked[k]=state.checked[k]||[]; if(!a.includes(d)) a.push(d); }
+}
 /* A fresh statement knows the real balance. Offer it, never set it silently. */
 function offerBalance(last){
   const a=state.liquids.find(x=>x.id===quickAcctId()), el=document.getElementById('impPreview');
@@ -1499,8 +1518,9 @@ function offerBalance(last){
   el.appendChild(b);
 }
 function impCommit(){
-  const pick=impRows.filter(r=>r.on); if(!pick.length) return;
   const close=impRows.filter(r=>r.bal!==undefined).pop();
+  const pick=impRows.filter(r=>r.on); if(!pick.length && !close) return;
+  const before=JSON.stringify(state); markChecked(impRows);
   let ne=0, ni=0;
   pick.forEach(r=>{
     const mk=r.date.slice(0,7), m=ensureMonth(mk), date=r.date+'T06:00:00.000Z';
@@ -1510,10 +1530,11 @@ function impCommit(){
       m.expenses.push({ id:id(), name:r.name, amount:r.amount, category:r.cat, type:r.type, rough:false, date, acctId:null, acctDeduct:0, src, ...extra }); ne++; }
     else { m.income.push({ id:id(), name:r.name, amount:r.amount, type:r.type, date, acctId:null, acctAdd:0, src, ...extra }); ni++; }
   });
-  render(); save();
+  render();
+  if(save()===false){ state=JSON.parse(before); histCache=null; render(); sfx('no'); impMsg('Nothing was added, because this phone could not save it. Free up some space, then try again.'); return; }
   if(inboxShown.length) clearInbox(inboxShown);   // added or left unticked: either way, done with them
   document.getElementById('impPreview').innerHTML=''; impRows=[]; inboxShown=[];
-  impMsg(`Added ${ne} expenses and ${ni} income entries. Your account balance was not changed.`); offerBalance(close);
+  impMsg(ne+ni?`Added ${ne} expenses and ${ni} income entries. Your account balance was not changed.`:'Everything on this statement was already logged.'); offerBalance(close);
 }
 
 /* ============================================================
@@ -1665,6 +1686,17 @@ function exactShop(a,b){
   const p=canonName(a), q=canonName(b), x=cleanName(p), y=cleanName(q); if(!x||!y) return false;
   return x===y || (p===a && q===b && ((x+' ').startsWith(y+' ')||(y+' ').startsWith(x+' ')));
 }
+/* Could something bought on one day be posted by the bank on the other? Up to 2 days is handled where
+   this is called. Longer only counts across a weekend: Friday to Monday, or to Tuesday when Monday was
+   a holiday. There is no list of holidays here. A weekday the bank posted nothing on is treated as one,
+   so `busy` holds the days it did post on. */
+function postedAfterWeekend(bought, posted, busy){
+  const from=Date.parse(bought), n=(Date.parse(posted)-from)/864e5; if(!(n>2&&n<=5)) return false;
+  let weekend=false;
+  for(let i=1;i<n;i++){ const d=new Date(from+i*864e5), wd=d.getUTCDay();
+    if(wd===0||wd===6) weekend=true; else if(busy.has(d.toISOString().slice(0,10))) return false; }
+  return weekend;
+}
 /* Same LKR amount, and one side has no clock time (typed by hand or from a statement): probably
    the same purchase if it is the same shop within 2 days, or any name on the same day.
    `used` lets each logged entry match once. */
@@ -1674,6 +1706,8 @@ function sameUntimed(row, used){
   const same=logged.concat(inPaste).filter(({key,e})=>!used.has(key) && !e.fx && !(e.time&&row.time) && amt(e.amount)===amt(row.amount));
   const hit=same.find(({e})=>(e.time||row.time||e.src!==row.src||e.src!=='typed') && shopKey(e.name)===shopKey(row.name) && Math.abs(day(e.date)-day(row.date))<=2*864e5)
     || same.find(({e})=>!!e.time!==!!row.time && day(e.date)===day(row.date));   // your own name for it, like "Dinner"
+  const late=hit||!row.time ? null : same.find(({e})=>e.src==='combank' && sameShop(e.name,row.name) && postedAfterWeekend(row.date, qlDay(new Date(e.date)), new Set(allExpenses().filter(x=>x.src==='combank').map(x=>qlDay(new Date(x.date))))));
+  if(late){ used.add(late.key); return late.e; }
   if(hit){ used.add(hit.key); return hit.e; } return null;
 }
 /* A deposit text for money you already logged as income or a move into that account. */
@@ -1754,41 +1788,51 @@ function qlParse(sms){
 }
 /* Entries a cancellation could refer to: same merchant word, same card when both are known.
    SMS sit next to the purchase they cancel, so this paste's entries come first, nearest first;
-   then logged entries, newest first. Nothing is pre-selected. */
-function qlCancelOptions(r){
+   then logged entries, newest first. Nothing is pre-selected. `all` skips the limit of 40. */
+function qlCancelOptions(r, all){
   if(!cleanName(r.merchant)) return [];
   const cardOk=c=>!r.card||!c||c===r.card;
   const money=a=>'LKR '+Number(a).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  const acct=hasAcct(quickAcctId())?quickAcctId():null;
   const pasted=qlRows.filter(x=>x.kind==='expense' && !x.dup && sameShop(x.merchant,r.merchant) && cardOk(x.card))
     .sort((a,b)=>Math.abs(a.i-r.i)-Math.abs(b.i-r.i))
-    .map(x=>({ v:'b:'+x.i, exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?Date.parse(x.date+'T'+x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${dayLabel(x.date)} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
+    .map(x=>({ v:'b:'+x.i, amt:x.amount, card:x.card, same:[Number(x.amount).toFixed(2),x.cat,x.date.slice(0,7),acct].join('|'), exact:exactShop(x.merchant,r.merchant), day:x.date, t:x.time?Date.parse(x.date+'T'+x.time):NaN, short:money(x.amount)+' at '+(x.time||''), label:`${x.name} · ${money(x.amount)} · ${dayLabel(x.date)} ${x.time||''} (this paste${Math.abs(x.i-r.i)===1?', next to this SMS':''})` }));
   const logged=[];
   Object.keys(state.months).forEach(mk=>(state.months[mk].expenses||[]).forEach(e=>{
     if(!sameShop(e.name,r.merchant) || !cardOk(e.card)) return;
     const d=new Date(e.date); if(isNaN(d)) return;
-    logged.push({ v:'e:'+mk+':'+e.id, exact:exactShop(e.name,r.merchant)||e.name===qlTitle(r.merchant), day:qlDay(d), t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), short:money(e.amount)+' at '+(e.time||''), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
+    logged.push({ v:'e:'+mk+':'+e.id, amt:e.amount, card:e.card, same:[Number(e.amount).toFixed(2),e.category,mk,e.acctId||null].join('|'), exact:exactShop(e.name,r.merchant)||e.name===qlTitle(r.merchant), day:qlDay(d), t:e.time?Date.parse(qlDay(d)+'T'+e.time):NaN, sort:qlDay(d)+' '+(e.time||'12:00'), short:money(e.amount)+' at '+(e.time||''), label:`${e.name} · ${money(e.amount)} · ${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} ${e.time||''}${e.card?' · #'+e.card:''} (logged)` });
   }));
-  return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,40);
+  return pasted.concat(logged.sort((a,b)=>b.sort.localeCompare(a.sort))).slice(0,all?undefined:40);
 }
-/* A cancellation names the shop but not the amount. Funance picks for you only when there is
-   one possible charge: same shop, up to 6 hours before, and no other from that shop within a
-   day that it could be. A repeat of the same cancellation is never matched. Otherwise you pick. */
-const CANCEL_WINDOW=6*36e5;
+/* A cancellation names the shop but not the amount. So Funance looks at every purchase it could
+   be: same shop and card, in the 24 hours before, not cancelled already. It picks for you only when
+   they all have the same price, tag, month and account, because then the total is right whichever
+   one it was. It takes the latest. One that differs, or has no clock time, means you pick.
+   The same cancellation again within 10 minutes may be a repeat, so that is never matched either. */
+const CANCEL_WINDOW=24*36e5;
 function qlAutoCancel(){
-  const taken=new Set(), shop=x=>shopKey(x.merchant);
-  qlRows.filter(r=>r.kind==='cancel').forEach(r=>{
+  const taken=new Set(qlRows.filter(r=>r.kind==='cancel'&&r.pick).map(r=>r.pick)), shop=x=>shopKey(x.merchant);
+  qlRows.filter(r=>r.kind==='cancel'&&!r.pick).forEach(r=>{
     const prev=qlRows.slice(0,r.i).reverse().find(x=>x.time&&x.date);          // pasted texts carry no arrival time
-    const at=r.at?Date.parse(r.at):prev?Date.parse(prev.date+'T'+prev.time):NaN; if(isNaN(at)) return;
-    const soon=x=>Math.abs(at-Date.parse(x))<=6e5;
-    if(r.at && (qlRows.slice(0,r.i).some(x=>x.kind==='cancel' && x.at && shop(x)===shop(r) && soon(x.at)) || (state.cancels||[]).some(x=>x.s===shop(r) && soon(x.at)))) return;
-    const opts=qlCancelOptions(r).filter(o=>o.exact), before=o=>o.t<=at+6e4;
+    const at=r.at?Date.parse(r.at):r.t||(prev?Date.parse(prev.date+'T'+prev.time):NaN); if(isNaN(at)) return;
+    r.t=at;
+    const soon=t=>Math.abs(at-t)<=6e5;
+    const repeat=qlRows.some(x=>x.kind==='cancel' && x.i<r.i && x.t && shop(x)===shop(r) && soon(x.t)) || (state.cancels||[]).some(x=>x.s===shop(r) && soon(Date.parse(x.at)));
     const later=o=>o.v[0]==='b' && +o.v.slice(2)>r.i;          // came in after the cancellation
-    const hits=opts.filter(o=>!taken.has(o.v) && !later(o) && before(o) && at-o.t<=CANCEL_WINDOW);
-    const doubt=opts.some(o=>!hits.includes(o) && (isNaN(o.t) ? o.day===qlDay(new Date(at)) : before(o) ? at-o.t<=864e5 : !r.at && o.v[0]==='b'));
-    if(hits.length===1 && !doubt){ r.pick=hits[0].v; r.auto=true; taken.add(r.pick); }
-    else if(hits.length) r.likely=hits.sort((a,b)=>b.t-a.t)[0].v;
+    const firstDay=qlDay(new Date(at-CANCEL_WINDOW)), lastDay=qlDay(new Date(at)), minute=Math.floor(at/6e4)*6e4;
+    const could=qlCancelOptions(r,true).filter(o=>o.exact && !taken.has(o.v) && (isNaN(o.t) ? o.day>=firstDay && o.day<=lastDay
+      : at-o.t<=CANCEL_WINDOW && (later(o) ? (r.at ? o.t<minute : true) : o.t<=at+6e4)));   // a late text for an earlier ride still counts as doubt
+    const hits=could.filter(o=>!isNaN(o.t) && !later(o)).sort((a,b)=>b.t-a.t); if(!hits.length) return;
+    const cards=new Set(could.map(o=>o.card).filter(Boolean));
+    if(!repeat && cards.size<2 && could.every(o=>!isNaN(o.t) && o.same===could[0].same)){ r.pick=hits[0].v; r.auto=true; taken.add(r.pick); }
+    else if(!repeat) r.likely=hits[0].v;
   });
 }
+/* Cancellations still waiting for you to pick. Until then the purchase stays counted, so say so. */
+function qlUnmatched(rows){ return rows.filter(r=>r.kind==='cancel' && r.on && !r.pick && qlCancelOptions(r).length); }
+function qlUnmatchedLine(rows){ const n=qlUnmatched(rows).length;
+  return n ? n+(n===1?' cancellation is':' cancellations are')+' not matched, so your total may be too high.' : ''; }
 function qlTick(i,v){ qlRows[i].on=v; qlRender(); }
 function qlSetCat(i,v){
   const r=qlRows[i]; r.cat=v; r.unsure=false; r.picked=true; r.why='';
@@ -1805,7 +1849,7 @@ function qlRender(){
   const amt=(r,sign)=>`<span class="a ${sign==='+'?'in':'out'}">${sign}LKR ${Number(r.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
   const when=r=>[r.date?dayLabel(r.date):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
   const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
-  const noAcct=!hasAcct(quickAcctId());
+  const noAcct=!hasAcct(quickAcctId()), open=qlUnmatchedLine(qlRows);
   el.innerHTML=qlRows.map(r=>{
     if(r.kind==='bad') return `<div class="ql-card off"><span></span><span class="m">${r.done?'Nothing to add':"Couldn't read this one"}<span class="ql-badge bad">skipped</span></span><span></span><div class="note">${esc(r.raw)}</div></div>`;
     const cls='ql-card'+(r.dup?' dup':'')+(r.on?'':' off');
@@ -1819,11 +1863,13 @@ function qlRender(){
       <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
       <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select>
       ${noteInput('qlRows',r)}</div>`;
-    const opts=qlCancelOptions(r);
+    const opts=qlCancelOptions(r).filter(o=>!qlRows.some(x=>x!==r && x.kind==='cancel' && x.pick===o.v));   // one ride, one cancellation
     return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick||!opts.length?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
       <div class="meta">${esc(r.card?'card #'+r.card:'card unknown')} · ${r.auto?'matched for you, change it if wrong':'no amount in the SMS'}</div>
       <select onchange="qlRows[${r.i}].pick=this.value;qlRows[${r.i}].auto=false;qlRender()" aria-label="Which entry was cancelled"><option value="">${opts.length?'Which one?':'No matching entry, nothing to remove'}</option><option value="none"${r.pick==='none'?' selected':''}>None, it was never logged</option>${opts.map(o=>`<option value="${esc(o.v)}"${o.v===r.pick?' selected':''}>${esc(o.label)}</option>`).join('')}</select>${!r.pick&&r.likely?(o=>o?`<button class="ghost likely" onclick="qlRows[${r.i}].pick=${jsq(o.v)};qlRender()">Probably ${esc(o.short)}. Tap to confirm</button>`:'')(opts.find(o=>o.v===r.likely)):''}</div>`;
-  }).join('') + `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`;
+  }).join('') + (open?`<div class="hint" style="margin:12px 0 0">${open}</div>`:'')
+    + (!qlAddCount() && qlRows.every(r=>r.left) ? `<button class="ghost full" style="margin-top:12px" onclick="qlClear();checkSms()">Close for now</button>`
+    : `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`);
 }
 function qlRemoveExisting(rid){
   const f=findEntry('expenses',rid); if(!f) return false;
@@ -1831,13 +1877,14 @@ function qlRemoveExisting(rid){
 }
 function qlCommit(){
   const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'), count=qlAddCount(); if(!count && !smsShown.length) return;
+  const before=JSON.stringify(state), undo={ rows:shown, sms:smsShown, text:document.getElementById('qlText').value };
   const acct=state.liquids.find(a=>a.id===quickAcctId())||null;
   const skip=new Set(), already=new Set(qlExistingKeys()); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
   pick.filter(r=>r.kind==='cancel' && r.pick && r.pick!=='none').forEach(r=>{
     const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(new Date(f.e.date))})(findEntry('expenses',b));
     if(gone) state.cancelledKeys=(state.cancelledKeys||[]).concat(qlKey(gone)).slice(-200);            // if that text is sent again, it stays out
-    if(r.at) state.cancels=(state.cancels||[]).concat({ s:shopKey(r.merchant), at:r.at }).slice(-50);
+    if(r.at||r.t) state.cancels=(state.cancels||[]).concat({ s:shopKey(r.merchant), at:r.at||new Date(r.t).toISOString() }).slice(-50);
     if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(b)) nc++;
   });
   pick.forEach(r=>{
@@ -1856,18 +1903,33 @@ function qlCommit(){
       else { if(!m.transfers) m.transfers=[]; m.transfers.push(base); nt++; }   // moves money into the account, not income
     }
   });
-  qlRows=[]; document.getElementById('qlText').value=''; qlRender();
-  render(); save();
-  if(smsShown.length){
-    // Done with everything added or unticked. A cancellation still waiting for a pick, or a
-    // text we couldn't read, stays until you deal with it or tap Discard.
-    const wait=new Set(shown.filter(x=>(x.kind==='cancel'&&x.on&&!x.pick) || (x.kind==='bad'&&!x.done)).map(x=>x.smsId));
-    clearSms(smsShown.filter(x=>!wait.has(x)));
+  render();
+  if(save()===false){   // the phone kept nothing, so go back: the cards and the bank texts stay where they are
+    state=JSON.parse(before); histCache=null; render(); qlRender(); sfx('no');
+    qlMsg('Nothing was added, because this phone could not save it. Free up some space, then tap Add all again.'); return;
   }
+  // A cancellation still waiting for a pick stays on screen, now next to the logged entries.
+  const wait=shown.filter(x=>x.kind==='cancel'&&x.on&&!x.pick);
+  qlRows=wait.map((x,i)=>({ ...x, i, left:true, likely:'' })); document.getElementById('qlText').value=''; qlAutoCancel(); qlRender();
+  const open=qlUnmatchedLine(qlRows);
   if(count) sfx('many');
-  if(count) toast('Added '+ne+' expense'+(ne===1?'':'s')+(ni||nt||nc?' and '+(ni+nt+nc)+' other':'')+'.');
+  if(count) toast('Added '+ne+' expense'+(ne===1?'':'s')+(ni||nt||nc?' and '+(ni+nt+nc)+' other':'')+'.'+(open?' '+open:''), before, undo);
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
-    +(acct?' · '+acct.name+' updated.':' · no account changed.'));
+    +(acct?' · '+acct.name+' updated.':' · no account changed.')+(open?' '+open:''));
+  if(undo.sms.length){
+    // Done with everything added or unticked. A text we couldn't read goes back to the card on Home.
+    // After the toast, because clearing has to know there is an Undo to wait for.
+    const keep=new Set(wait.concat(shown.filter(x=>x.kind==='bad'&&!x.done)).map(x=>x.smsId));
+    clearSms(undo.sms.filter(x=>!keep.has(x))); smsShown=wait.map(x=>x.smsId);
+  }
+}
+/* Undo after Add all: the ledger is already back, so put the cards and their texts back too. */
+function qlBringBack(add){
+  toClear.funance_sms=toClear.funance_sms.filter(x=>!add.sms.includes(x));   // no longer waiting to be deleted
+  qlRows=add.rows; smsShown=add.sms;
+  const box=document.getElementById('qlText'); if(!box.value) box.value=add.text;
+  const q=document.getElementById('qlCard'); if(q) q.open=true;
+  qlMsg('Undone. Nothing from this list is logged.'); histCache=null; qlRender();
 }
 /* ---- Bank SMS sent by the phone itself (public.funance_sms) ----
    MacroDroid posts each bank text to the "sms" edge function, which parks it for your user id.
@@ -2002,30 +2064,32 @@ function drawMonthInsights(){
   const sc=document.getElementById('insScope'); if(sc) sc.textContent=isNow?'this month':shortLabel(vk);
   const ex=((state.months[vk]||{}).expenses)||[];
   if(!ex.length){ el.innerHTML='<div class="empty">Log a few expenses and your insights show up here.</div>'; return; }
-  const day=isNow?new Date().getDate():null;
+  const day=isNow?new Date().getDate():null, cov=loggedDays(vk);   // half a month logged can't be compared with anything
   const nowC=catSpendTo(vk), prevC=catSpendTo(keyFromIndex(viewIndex-1),day);
   const avgC=dict(); let nAvg=0;
-  for(let i=1;i<=3;i++){ const mo=state.months[keyFromIndex(viewIndex-i)]; if(!mo||!(mo.expenses||[]).length) continue;
+  for(let i=1;i<=3;i++){ const mo=state.months[keyFromIndex(viewIndex-i)]; if(!mo||!(mo.expenses||[]).length||!loggedDays(keyFromIndex(viewIndex-i)).enough) continue;
     nAvg++; Object.entries(catSpendTo(keyFromIndex(viewIndex-i))).forEach(([c,v])=>{ avgC[c]=(avgC[c]||0)+v; }); }
   Object.keys(avgC).forEach(c=>{ avgC[c]/=nAvg; });
   const flex=c=>!FIXED_CATS.includes(c);
   const cats=[...new Set([...Object.keys(nowC),...Object.keys(prevC)])].filter(flex);
-  const hasPrev=((state.months[keyFromIndex(viewIndex-1)]||{}).expenses||[]).length>0;
+  const hasPrev=cov.enough&&loggedDays(keyFromIndex(viewIndex-1)).enough;
   const deltas=!hasPrev?[]:cats.map(c=>({c,d:(nowC[c]||0)-(prevC[c]||0)})).filter(x=>Math.abs(x.d)>=500);
   const less=deltas.filter(x=>x.d<0).sort((a,b)=>a.d-b.d).slice(0,3);
   const more=deltas.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,3);
   const dim=new Date(+vk.slice(0,4),+vk.slice(5,7),0).getDate(), scale=isNow?dim/Math.max(day,1):1;
-  const trim=Object.keys(nowC).filter(flex).map(c=>{
+  const trim=!cov.enough?[]:Object.keys(nowC).filter(flex).map(c=>{
       const proj=nowC[c]*scale, avg=avgC[c]||0, bud=budgetOf(c);
       const over=Math.max(avg?proj-avg:0, bud?proj-bud:0);
       return {c,proj,avg,bud,over:isNow?Math.min(over,proj-nowC[c]):over}; })   // you can only save what isn't spent yet
     .filter(x=>x.over>1000).sort((a,b)=>b.over-a.over).slice(0,3);
   const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=15000).sort((a,b)=>b.amount-a.amount).slice(0,3);
-  const fixed=sumAmt(ex.filter(isFixedExp)), all=sumAmt(ex), flexAmt=all-fixed;
+  const spent=ex.filter(e=>e.category!=='Savings'), fixed=sumAmt(spent.filter(isFixedExp)), all=sumAmt(spent), flexAmt=all-fixed;
   const vs=isNow?'this point last month':'last month';
   const li=t=>`<li>${t}</li>`;
   let h=`<div class="ins-bar" role="img" aria-label="Fixed versus flexible spending"><div style="width:${all?fixed/all*100:0}%"></div></div>
-    <div class="ins-split-txt"><span>Fixed ${fmt(fixed,cur)}</span><span>Flexible ${fmt(flexAmt,cur)}</span></div>`;
+    <div class="ins-split-txt"><span>Fixed ${fmt(fixed,cur)}</span><span>Flexible ${fmt(flexAmt,cur)}</span></div>
+    <div class="hint" style="margin:8px 0 0">${cov.logged} of ${cov.days} days logged${cov.enough?'':', so nothing is compared or forecast yet'}</div>`;
+  savedTwice(vk).forEach(e=>{ h+=`<div class="hint" style="margin:8px 0 0">${fmt(e.amount,cur)} of savings on ${dayLabel(qlDay(new Date(e.date)))} looks logged twice, as an entry and under Move money. If it was one saving, delete the entry.</div>`; });
   if(less.length) h+=`<h3>Spent less than ${vs}</h3><ul>`+less.map(x=>li(`${esc(x.c)} <b class="good">↓ ${fmt(-x.d,cur)}</b>`)).join('')+'</ul>';
   if(more.length) h+=`<h3>Spent more than ${vs}</h3><ul>`+more.map(x=>li(`${esc(x.c)} <b class="bad">↑ ${fmt(x.d,cur)}</b>`)).join('')+'</ul>';
   if(trim.length) h+=`<h3>Worth trimming</h3><ul>`+trim.map(x=>li(
@@ -2033,7 +2097,7 @@ function drawMonthInsights(){
       (x.bud&&x.proj>x.bud?` against a ${fmt(x.bud,cur)} budget`:(x.avg?` against your usual ${fmt(x.avg,cur)}`:''))+
       `. Pulling it back saves about <b class="good">${fmt(x.over,cur)}</b>.`)).join('')+'</ul>';
   if(big.length) h+=`<h3>Big one-offs</h3><ul>`+big.map(e=>li(`${esc(e.name)} <span class="meta">${esc(e.category)}</span> <b>${fmt(e.amount,cur)}</b>`)).join('')+'</ul>';
-  if(!less.length&&!more.length&&!trim.length) h+='<div class="hint" style="margin-top:12px">Not enough history to compare yet. This fills in as months go by.</div>';
+  if(cov.enough&&!less.length&&!more.length&&!trim.length) h+='<div class="hint" style="margin-top:12px">Not enough history to compare yet. This fills in as months go by.</div>';
   el.innerHTML=h;
 }
 
@@ -2149,16 +2213,17 @@ function regularCosts(){
 }
 function fixedToCome(){ return sumAmt(regularCosts().filter(c=>!c.paid)); }
 function monthPace(){
-  const m=state.months[thisKey()]; if(!m) return null;
+  const m=state.months[thisKey()]; if(!m||!loggedDays(thisKey()).enough) return null;   // no forecast from a half-logged month
   const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
-  const ex=m.expenses||[];
+  const ex=(m.expenses||[]).filter(e=>e.category!=='Savings');   // savings are kept, not spent
   const fixed=sumAmt(ex.filter(isFixedExp));
   const flex=ex.filter(e=>!isFixedExp(e)), BIG=15000;   // a fridge isn't a daily habit: count big buys once
   const variable=sumAmt(flex.filter(e=>e.amount<BIG)), big=sumAmt(flex.filter(e=>e.amount>=BIG));
   const earned=sumAmt(m.income);
   const base=Math.max(earned, state.incomeBaseline||0);
   if(!base && !ex.length) return null;
-  const projected=fixed+fixedToCome()+big+variable/day*dim;
+  const toCome=sumAmt(regularCosts().filter(c=>!c.paid && c.cat!=='Savings'));
+  const projected=fixed+toCome+big+variable/day*dim;
   return { projected, end: base-projected, base, day, dim };
 }
 /* Spending per category in one month. With a day, only up to that day of the month. */
@@ -2460,12 +2525,25 @@ const R_NEEDS=['Groceries','Health','Tax','Debt','Cash','Other','Travel','Bills'
 function rNum(lkr){ const c=state.viewCur, d=c==='LKR'?0:2; return Math.abs(fromLkr(lkr,c)).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}); }
 function rShort(lkr){ const v=Math.abs(fromLkr(lkr,state.viewCur)); return v>=10000?Math.round(v/1000)+'k':v>=1000?(v/1000).toFixed(1)+'k':String(Math.round(v)); }
 function rMedian(a){ if(!a.length) return 0; const s=[...a].sort((x,y)=>x-y), h=s.length>>1; return s.length%2?s[h]:(s[h-1]+s[h])/2; }
-/* Sort a month's money into what it was for. Money put in Savings is kept, not spent. */
+/* Money moved into accounts you marked as savings, minus what you took back out. */
+function savingMoves(key, upTo=()=>true){
+  const sv=new Set(state.liquids.filter(a=>a.savings===true).map(a=>a.id));
+  return ((state.months[key]||{}).transfers||[]).filter(t=>t.src==='move' && sv.has(t.toId)!==sv.has(t.fromId) && upTo(t)).map(t=>({ ...t, amount:sv.has(t.toId)?t.amount:-t.amount }));
+}
+/* The same saving logged as an entry and as a move: same amount, within 3 days. */
+function savedTwice(key){
+  const moves=savingMoves(key).filter(t=>t.amount>0), day=e=>Date.parse(qlDay(new Date(e.date)));
+  return ((state.months[key]||{}).expenses||[]).filter(e=>e.category==='Savings').filter(e=>{
+    const i=moves.findIndex(t=>Math.abs(t.amount-e.amount)<1 && Math.abs(day(t)-day(e))<=3*864e5); return i>=0 && moves.splice(i,1).length; });
+}
+/* Sort a month's money into what it was for. The same four words are used on Home, in the PDF and
+   in the replay:  Spent (out) = expenses, except the Savings tag.  Kept = came in - spent.
+   Saved = the Savings tag + moves into savings accounts - moves out.  Left over = kept - saved. */
 function reportSplit(key, day){
   const m=state.months[key]||{}, upTo=e=>day==null||new Date(e.date).getDate()<=day, ex=(m.expenses||[]).filter(upTo);
   const o={ inn:sumAmt((m.income||[]).filter(upTo)), saved:0, regular:[], big:[], daily:[] };
   ex.forEach(e=>{ if(e.category==='Savings') o.saved+=e.amount; else if(isFixedExp(e)) o.regular.push(e); else if(e.amount>=R_BIG) o.big.push(e); else o.daily.push(e); });
-  o.out=sumAmt(ex)-o.saved; o.left=o.inn-o.out-o.saved; o.kept=o.left+o.saved;
+  o.out=sumAmt(ex)-o.saved; o.moves=savingMoves(key,upTo); o.saved+=sumAmt(o.moves); o.kept=o.inn-o.out; o.left=o.kept-o.saved;
   o.cat=dict(); o.daily.forEach(e=>{ o.cat[e.category]=(o.cat[e.category]||0)+e.amount; });
   return o;
 }
@@ -2478,10 +2556,27 @@ function rPlace(raw){
 /* Banks date weekend card spending on the next working day. When most of a month came from a
    statement, its weekends look empty and its Mondays look heavy, and neither is a real habit. */
 function rBankDated(key){ const ex=(state.months[key]||{}).expenses||[]; return ex.filter(e=>/stmt/.test(e.src||'')).length>ex.length/2; }
+/* Days with any entry at all, or that you checked against a bank statement. */
+function daysOn(key){ const m=state.months[key]||{};
+  return new Set([...(m.expenses||[]),...(m.income||[]),...(m.transfers||[])].map(e=>new Date(e.date).getDate()).concat((state.checked||{})[key]||[])); }
+/* Every empty day so far. Today isn't over, and a bank-dated month never has weekend entries. */
+function emptyDays(key, last){
+  const has=daysOn(key), bank=rBankDated(key), out=new Set();
+  for(let d=1;d<=last;d++){ const wd=new Date(+key.slice(0,4),+key.slice(5,7)-1,d).getDay();
+    if(!has.has(d) && !(key===thisKey()&&d===last) && !(bank&&(wd===0||wd===6))) out.add(d); }
+  return out;
+}
+/* How much of a month is logged. `enough` = good enough to compare or forecast: at least 6 days in 10
+   have something, and no week is missing. Some empty days are normal, nobody spends every day. */
+function loggedDays(key){
+  const now=thisKey(), days=key>now?0:key===now?new Date().getDate():new Date(+key.slice(0,4),+key.slice(5,7),0).getDate();
+  const logged=[...daysOn(key)].filter(d=>d<=days).length, empty=emptyDays(key,days).size;
+  return { logged, days, enough:logged>0 && logged/(logged+empty)>=.6 && rGaps(key,days).size<7 };
+}
 /* Days that were probably never logged: 4 or more in a row with no entry of any kind.
    They must not count as no-spend days, or a forgotten week would look like a good one. */
 function rGaps(key, last){
-  const m=state.months[key]||{}, has=new Set([...(m.expenses||[]),...(m.income||[]),...(m.transfers||[])].map(e=>new Date(e.date).getDate())), gaps=new Set();
+  const has=daysOn(key), gaps=new Set();
   if(key===thisKey()&&!has.has(last)) last--;   // today isn't over
   for(let d=1,run=[];d<=last+1;d++){ if(d<=last&&!has.has(d)) run.push(d); else { if(run.length>=4) run.forEach(x=>gaps.add(x)); run=[]; } }
   return gaps;
@@ -2489,9 +2584,10 @@ function rGaps(key, last){
 /* The opening panel. The bar is the whole of what came in, cut into where it went. */
 function rHero(when, sub, o, months, isNow, missing){
   const rate=o.inn?Math.round(o.kept/o.inn*100):0, short=o.inn&&o.kept<0;
-  const h1=missing?`${missing} days have nothing logged`:!o.inn?`You spent ${rNum(o.out)}`:short?`${rNum(o.kept)} more went out than came in`:`You kept ${rate}% of what came in${isNow?' so far':''}`;
+  const h1=missing?`${missing} ${missing===1?'day has':'days have'} nothing logged`:!o.inn?`You spent ${rNum(o.out)}`:short?`${rNum(o.kept)} more went out than came in`:`You kept ${rate}% of what came in${isNow?' so far':''}`;
   const p=missing?(o.inn&&!short?`What is logged says you kept ${rate}%, but card spending may be missing.`:'The totals below only cover what is logged.'):!o.inn?'Log your income to see how much of it you keep.':
-    short?(o.saved?`You also put ${rNum(o.saved)} in savings, all from money you already had.`:`${months>1?'These months':'This month'} ran on money you already had.`):
+    short?(o.saved>0?`You also put ${rNum(o.saved)} in savings, all from money you already had.`:`${months>1?'These months':'This month'} ran on money you already had.`):
+    o.saved<0?`You took ${rNum(o.saved)} back out of savings.`:
     o.saved&&o.left>=0?`${rNum(o.saved)} went to savings and ${rNum(o.left)} was left over.`:
     o.saved?`You put ${rNum(o.saved)} in savings, then dipped into ${rNum(o.left)} you already had.`:
     `That is ${rNum(o.kept)} left over. Move some to savings before it gets spent.`;
@@ -2535,7 +2631,7 @@ function rPatterns(vk, o, last, gaps){
   const seen=day.slice(1,last+1), spent=seen.filter(v=>v>0).sort((a,b)=>a-b); if(!spent.length) return '';
   const bank=rBankDated(vk), q=f=>spent[Math.min(spent.length-1,Math.floor(spent.length*f))], cut=[q(.25),q(.5),q(.75)];
   const cells=day.slice(1).map((v,i)=>{ const n=i+1; return n>last?`<div class="d later">${n}</div>`:!v&&bank&&(i+lead)%7>4?`<div class="d later">${n}</div>`:gaps.has(n)?`<div class="d gap">${n}</div>`:`<div class="d h${v?1+cut.filter(c=>v>c).length:0}">${n}${v?`<b>${rShort(v)}</b>`:''}</div>`; }).join('');
-  const none=seen.filter((v,i)=>!v&&!gaps.has(i+1)&&!(bank&&(i+lead)%7>4)).length, facts=[...(gaps.size?[[`${gaps.size} days not logged`,o.regular.concat(o.big,o.daily).some(e=>e.category==='Cash')?'Dashed. If you paid cash, your ATM withdrawals already count it.':'Dashed. Nothing was entered, so they are not counted as no-spend days.']]:[]),[`${none} no-spend ${none===1?'day':'days'}`,none?'Outlined in green. Each one is a win worth repeating.':'Try for one next month. Pick the day now.']];
+  const none=seen.filter((v,i)=>!v&&!gaps.has(i+1)&&!(bank&&(i+lead)%7>4)).length, facts=[...(gaps.size?[[`${gaps.size} days not logged`,o.regular.concat(o.big,o.daily).some(e=>e.category==='Cash')?'Dashed. If you paid cash, your ATM withdrawals already count it.':'Dashed. Nothing was entered, so they are not counted as no-spend days.']]:[]),...(loggedDays(vk).enough?[[`${none} no-spend ${none===1?'day':'days'}`,none?'Outlined in green. Each one is a win worth repeating.':'Try for one next month. Pick the day now.']]:[])];
   if(last>=25&&gaps.size<7){ const all=seen.reduce((a,b)=>a+b,0), early=seen.slice(0,10).reduce((a,b)=>a+b,0);
     facts.push([`${Math.round(early/all*100)}% gone by day 10`,early/all>.45?'An even month would be about a third. A weekly limit slows the start.':'Close to an even pace through the month.']); }
 
@@ -2582,14 +2678,14 @@ function reportMonth(){
   if(!(m.expenses||[]).length&&!(m.income||[]).length) return `<div class="r-hero"><div class="r-when"><b>${name}</b><span>${sub}</span></div><h1>Nothing logged yet</h1><img src="cat_03_sleepy.png" alt=""><p>Log a few entries and your report builds itself.</p></div>`;
   // A month still running is compared with the same day of earlier months, never with the whole of them.
   const back=n=>keyFromIndex(viewIndex-n), has=k=>((state.months[k]||{}).expenses||[]).length>0;
-  const past=[1,2,3].map(back).filter(has).map(k=>reportSplit(k,isNow?today.getDate():null));
+  const past=[1,2,3].map(back).filter(k=>has(k)&&loggedDays(k).enough).map(k=>reportSplit(k,isNow?today.getDate():null));
   const last=isNow?today.getDate():new Date(+vk.slice(0,4),+vk.slice(5),0).getDate();
   // Same shop under different bank names counts as one place.
   const places=dict(); o.daily.forEach(e=>{ const n=rPlace(e.name), k=shopKey(n)||n, p=places[k]||(places[k]={n,c:0,t:0}); p.c++; p.t+=e.amount; });
   const list=Object.values(places).sort((a,b)=>b.t-a.t).slice(0,7), reg=[...o.regular].sort((a,b)=>b.amount-a.amount), big=[...o.big].sort((a,b)=>b.amount-a.amount);
   const lines=(a,n)=>a.slice(0,n).map(e=>`<tr><td>${esc(canonName(e.name))}</td><td class="n">${rNum(e.amount)}</td></tr>`).join('')+(a.length>n?`<tr><td class="soft">${a.length-n} more</td><td class="n">${rNum(sumAmt(a.slice(n)))}</td></tr>`:'');
   const foot=a=>`<tfoot><tr><td>Total</td><td class="n">${rNum(sumAmt(a))}</td></tr></tfoot>`, th='<th></th><th class="n">Paid</th>';
-  const gaps=rGaps(vk,last), missing=gaps.size>=7?gaps.size:0;   // a week or more changes the whole story
+  const cov=loggedDays(vk), gaps=cov.enough?rGaps(vk,last):emptyDays(vk,last), missing=cov.enough?0:gaps.size;   // too little logged changes the whole story
   return rHero(name,sub,o,1,isNow,missing)+rTry(o,isNow,missing)+rTargets(o,past,isNow,missing)+rKept([5,4,3,2,1,0].map(back),vk,54)+
     `<div class="r-new"></div>`+rPatterns(vk,o,last,gaps)+
     `<div class="r-two"><div>${list.length?rTable('Where it adds up','<th>Place</th><th class="n">Times</th><th class="n">Each</th><th class="n">Total</th>',list.map(p=>`<tr><td>${esc(p.n)}</td><td class="n">${p.c}</td><td class="n soft">${rNum(p.t/p.c)}</td><td class="n">${rNum(p.t)}</td></tr>`).join('')):''}${big.length?rTable('One-offs',th,lines(big,5),foot(big)):''}</div>
@@ -2626,11 +2722,11 @@ function openStory(){
 function storyData(){
   const vk=viewKey(), isNow=vk===thisKey(), o=reportSplit(vk), last=isNow?new Date().getDate():new Date(+vk.slice(0,4),+vk.slice(5),0).getDate();
   const tile=(kind,e)=>({ kind, name:rPlace(e.name), amt:e.amount, day:new Date(e.date).getDate(), cat:e.category });
-  const saved=((state.months[vk]||{}).expenses||[]).filter(e=>e.category==='Savings');
+  const saved=((state.months[vk]||{}).expenses||[]).filter(e=>e.category==='Savings').concat(o.moves.filter(t=>t.amount>0).map(t=>({...t,category:'Savings'}))), cov=loggedDays(vk);
   const tiles=[...o.regular.map(e=>tile('regular',e)),...o.daily.map(e=>tile('daily',e)),...o.big.map(e=>tile('big',e)),...saved.map(e=>tile('saved',e))].filter(t=>t.amt>0);
   if(tiles.length<5) return null;
   const months=[5,4,3,2,1,0].map(n=>keyFromIndex(viewIndex-n)).map(k=>({ k, label:shortLabel(k), x:reportSplit(k) })).filter(z=>z.x.inn>0).map(z=>({ label:z.label, kept:z.x.kept, on:z.k===vk }));
-  return { title:labelOf(vk), isNow, last, dim:new Date(+vk.slice(0,4),+vk.slice(5),0).getDate(), missing:rGaps(vk,last).size, tiles, months, habit:rHabit(o), inn:o.inn, kept:o.kept };
+  return { title:labelOf(vk), isNow, last, dim:new Date(+vk.slice(0,4),+vk.slice(5),0).getDate(), missing:cov.enough?0:emptyDays(vk,last).size, tiles, months, habit:cov.enough?rHabit(o):null, inn:o.inn, kept:o.kept };
 }
 /* Squarified treemap: cuts a box into tiles whose area matches their amount, kept as square as it can. */
 function stTreemap(items, x, y, w, h){
@@ -2678,7 +2774,7 @@ function playStory(d){
 
   const scenes=[];
   scenes.push({ bg:'#0e7c46', run(){
-    say(esc(d.title), `${T.length} payments${d.isNow?' so far':''}. Each square is one of them.${d.missing>=7?` ${d.missing} days have nothing logged, so this is only part of the picture.`:''}`);
+    say(esc(d.title), `${T.length} payments${d.isNow?' so far':''}. Each square is one of them.${d.missing?` ${d.missing} ${d.missing===1?'day has':'days have'} nothing logged, so this is only part of the picture.`:''}`);
     const s=fit(T.length,box.w,box.h,96), cols=Math.floor(box.w/s), order=T.map((t,i)=>i).sort((a,b)=>T[a].day-T[b].day);
     order.forEach((ti,i)=>{ const x=box.x+(i%cols)*s, y=box.y+Math.floor(i/cols)*s, z=S[ti]; if(!z.cur.o) z.cur={x,y:-60-Math.random()*H*.5,w:s*.86,h:s*.86,o:0,c:rgb('#ffffff')}; go(z,{x,y,w:s*.86,h:s*.86,c:'#d9f5e5'},300+i*11,900); }); } });
   scenes.push({ bg:'#0c1512', run(){
@@ -2694,7 +2790,7 @@ function playStory(d){
         if(c.w>66&&c.h>40) label(`<span>${esc(c.ref.name)}</span><b>${rNum(c.ref.amt)}</b>`,c.x,c.y,`width:${c.w}px;--d:1.5s`,'st-tile'); }); }); } });
   const daily=of('daily');
   if(daily.length>=8) scenes.push({ bg:'#0a4a30', run(){
-    const by=Array(d.dim+1).fill(0); daily.forEach(t=>by[t.day]+=t.amt); const early=pct(by.slice(1,11).reduce((a,b)=>a+b,0),sum(daily)), hi=Math.max(...by), peak=by.indexOf(hi), full=d.last>=25;
+    const by=Array(d.dim+1).fill(0); daily.forEach(t=>by[t.day]+=t.amt); const early=pct(by.slice(1,11).reduce((a,b)=>a+b,0),sum(daily)), hi=Math.max(...by), peak=by.indexOf(hi), full=d.last>=25&&!d.missing;
     say(full?`${early}% of everyday money was gone by day 10.`:`Day ${peak} was the heaviest.`, full?(early>45?'An even month would sit near a third.':'That is a fairly even pace.'):`${rNum(hi)} in one day.`);
     hide(T.filter(t=>t.kind!=='daily'));
     const cw=box.w/d.dim, bh=box.h-26, up=Array(d.dim+1).fill(0);
@@ -2708,7 +2804,7 @@ function playStory(d){
     const topH=Math.min(120,box.h*.26), s=fit(mine.length,box.w,box.h-topH,130); grid(mine,box.x,box.y+topH,box.w,s,'#0e5a38',0);
     later(()=>{ mine.slice(-h.skip).forEach((t,i)=>{ const z=S[T.indexOf(t)], sz=Math.min(26,box.w*.5/h.skip); go(z,{x:box.x+i*sz,y:box.y+topH-sz-6,w:sz*.8,h:sz*.8,c:'#ffffff'},i*60,1100); });
       label(`+${rNum(h.win)}<span style="font:500 17px 'Spline Sans',sans-serif;letter-spacing:0"> kept a month</span>`,box.x,box.y-(W>=900?34:4),'--d:.9s','st-win'); },2100); } });
-  if(d.months.length>1&&d.inn>0) scenes.push({ bg:d.kept<0?'#9a3b22':'#0e7c46', run(){
+  if(d.months.length>1&&d.inn>0&&!d.missing) scenes.push({ bg:d.kept<0?'#9a3b22':'#0e7c46', run(){
     say(d.kept<0?`${rNum(d.kept)} more went out than came in.`:`You kept ${pct(d.kept,d.inn)}% of what came in.`,'Every payment, stacked against your other months.');
     const up=Math.max(0,...d.months.map(m=>m.kept)), dn=Math.max(0,...d.months.map(m=>-m.kept)), bh=box.h-70, k=bh/((up+dn)||1), zero=box.y+22+up*k, cw=box.w/d.months.length;
     d.months.forEach((m,i)=>{ const h=Math.max(2,Math.abs(m.kept)*k), y=m.kept>=0?zero-h:zero, x=box.x+i*cw+cw*.1, w=cw*.8;
@@ -2717,7 +2813,7 @@ function playStory(d){
       label(m.label,box.x+i*cw,box.y+box.h-20,`width:${cw}px;text-align:center;font-size:13px;opacity:.85`); });
     line={flat:true,y0:zero,x:box.x,x1:box.x+box.w}; } });
   scenes.push({ bg:'#0c1512', end:true, run(){
-    const h=d.habit, fill=d.missing>=7;
+    const h=d.habit, fill=d.missing>0;
     say(fill?'First, fill in the missing days.':h?`Next month: ${h.skip} fewer ${esc(h.c)} ${h.thing}${h.skip>1?'s':''}.`:'That was your month.', fill?'Open Spending and tap Import statement, then play this again.':h?`Your payments, turned into what you would keep. ${rNum(h.win*12)} over a year.`:'Set one savings goal in Money for next month.');
     const str='+'+(h?Math.round(fromLkr(h.win,state.viewCur)).toLocaleString('en-GB'):String(T.length)), px=[]; let cx=0;
     [...str].forEach(ch=>{ [...ST_FONT[ch]].forEach((v,i)=>{ if(v==='1') px.push([cx+i%3,Math.floor(i/3)]); }); cx+=ch===','?2:4; }); cx--;
@@ -2825,7 +2921,7 @@ function render(){
   const excl=new Set(state.acctExclude||[]);
   const activeLiquids=state.liquids.filter(a=>!excl.has(a.id));
   const cash=sumLkr(activeLiquids);
-  const spent=sumAmt(m.expenses);
+  const split=reportSplit(vk), spent=split.out;
   const lb=document.getElementById("leftBig");
   lb.textContent=fmt(cash,cur); lb.classList.toggle("negative",cash<0);
   document.getElementById("leftBreak").innerHTML = state.liquids.length
@@ -2853,6 +2949,7 @@ function render(){
       { max:14, cls:"sick",     msg:"It's been a while… anything to account for?" },
       { max:Infinity, cls:"cold", msg:"Come back… I'll be here when you're ready." },
     ];
+    if(!loggedDays(thisKey()).enough){ MOODS[0].msg="Thanks for logging today!"; MOODS[1].msg="Anything to log today?"; }   // don't praise a half-logged month
     let mi=MOODS.findIndex(m=>days<=m.max); if(mi<0) mi=MOODS.length-1;
     const pace=monthPace(); let hot=false;
     if(pace && pace.end<0 && mi<3){ mi=Math.min(mi+1,3); hot=true; }
@@ -2885,7 +2982,7 @@ function render(){
     document.getElementById("incomeMiniSub").textContent="this month";
   }
   document.getElementById("cashMini").textContent=fmt(spent,cur);
-  document.getElementById("cashMiniSub").textContent = `across all categories`;
+  document.getElementById("cashMiniSub").textContent = split.saved>0?`plus ${fmt(split.saved,cur)} saved`:`across all categories`;
   const gSaved=state.goals.reduce((s,g)=>s+(g.saved||0),0);
   const gTarget=state.goals.reduce((s,g)=>s+(g.target||0),0);
   document.getElementById("goalMini").textContent=fmt(gSaved,cur);
@@ -2917,7 +3014,7 @@ function drawExpenses(m){
   const el=document.getElementById("expenseList"); const cur=state.viewCur;
   const all=m.expenses||[];
   const exps=expQuery?all.filter(expMatches):all;
-  const sumTxt=fmt(sumAmt(exps),cur);
+  const put=expQuery?0:sumAmt(all.filter(e=>e.category==='Savings')), sumTxt=fmt(sumAmt(exps)-put,cur)+(put?' + '+fmt(put,cur)+' saved':'');
   document.getElementById("expenseSum").textContent = !all.length?"":(expQuery?`${exps.length} of ${all.length} · ${sumTxt}`:sumTxt);
   if(!all.length){ el.innerHTML=`<div class="empty">Nothing logged this month yet.</div>`; return; }
   if(!exps.length){ el.innerHTML=`<div class="empty">No matches for “${esc(expQuery)}”.</div>`; return; }
@@ -2953,6 +3050,10 @@ function drawExpenses(m){
   }).join("");
 }
 
+/* Marks an account as savings: money moved into it counts as saved. Off until you tick it, because
+   a bank may call an everyday account "savings". */
+function setAcctSaving(rid,on){ const a=state.liquids.find(i=>i.id===rid); if(!a) return; if(on) a.savings=true; else delete a.savings; render(); save(); }
+
 function drawAccounts(){
   const el=document.getElementById("liquidsList");
   if(!state.liquids.length){ el.innerHTML=`<div class="empty">No accounts.</div>`; return; }
@@ -2962,6 +3063,7 @@ function drawAccounts(){
       <input class="acct-amt" type="number" inputmode="decimal" aria-label="Balance" value="${Number(a.amount)||0}" onchange="setAcctAmt(${jsq(a.id)}, this.value)">
       <select aria-label="Currency of ${esc(a.name)}" onchange="setAcctCur(${jsq(a.id)}, this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${esc(c)}</option>`).join("")}</select>
       <span class="x" onclick="remove('liquids',${jsq(a.id)})">✕</span>
+      <label class="acct-save"><input type="checkbox" ${a.savings===true?'checked':''} onchange="setAcctSaving(${jsq(a.id)},this.checked)">Savings account</label>
     </div>`).join("");
 }
 
@@ -2992,8 +3094,8 @@ function drawTrend(){
   const view=document.getElementById("chartView"); const cur=state.viewCur;
   const keys=Object.keys(state.months).sort().slice(-6);
   if(!keys.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No months yet.</div>`; return; }
-  const vals=keys.map(k=>{ const m=state.months[k];
-    return sumAmt(m.expenses); // spend per month
+  const vals=keys.map(k=>{
+    return reportSplit(k).out; // spend per month, savings left out
   });
   const W=560,H=210,pad=34, gap=(W-pad*2)/keys.length, bw=gap*0.6;
   const hasNeg=vals.some(v=>v<0);
@@ -3013,7 +3115,7 @@ function drawTrend(){
 }
 
 function drawPie(){
-  const view=document.getElementById("chartView"); const cur=state.viewCur; const byCat=catSpendTo(viewKey());
+  const view=document.getElementById("chartView"); const cur=state.viewCur; const byCat=catSpendTo(viewKey()); delete byCat.Savings;   // kept, not spent
   const entries=Object.entries(byCat).filter(([,v])=>v>0);
   if(!entries.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No spending this month yet.</div>`; return; }
   const total=entries.reduce((s,[,v])=>s+v,0); const cx=100,cy=100,r=80; let ang=-Math.PI/2,paths="",legend="";
@@ -3040,14 +3142,13 @@ function heroGo(p){
 
 function drawHeroBreak(){
   const m=viewMonth(); const cur=state.viewCur; const vk=viewKey();
-  const earned=sumAmt(m.income);
-  const spent=sumAmt(m.expenses);
-  const net=earned-spent;
-  const byCat=catSpendTo(vk);
+  const o=reportSplit(vk), earned=o.inn, spent=o.out, net=o.kept;
+  const byCat=catSpendTo(vk); delete byCat.Savings;
   const allCats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]), topCats=allCats.slice(0,4), rest=allCats.slice(4).reduce((s,x)=>s+x[1],0);
   const isNow=viewIndex===0, pace=isNow?monthPace():null;
   const prev=catSpendTo(keyFromIndex(viewIndex-1), isNow?new Date().getDate():null);
-  const delta=(c,v)=>{ const p=prev[c]; if(!p) return ''; const d=Math.round((v-p)/p*100); if(!d) return '';
+  const fair=loggedDays(vk).enough&&loggedDays(keyFromIndex(viewIndex-1)).enough;
+  const delta=(c,v)=>{ const p=prev[c]; if(!p||!fair) return ''; const d=Math.round((v-p)/p*100); if(!d) return '';
     return `<span class="delta">${d>0?'↑':'↓'}${Math.abs(d)}%</span>`; };
   const el=document.getElementById('heroBreakContent');
   const tEl=document.getElementById('heroBreakTitle');
@@ -3055,9 +3156,11 @@ function drawHeroBreak(){
   if(!el) return;
   el.innerHTML=`
     <div class="hb-row"><span>Income</span><span class="hb-val hb-in">${earned?fmt(earned,cur):"—"}</span></div>
-    <div class="hb-row"><span>Spending</span><span class="hb-val hb-out">${spent?fmt(spent,cur):"—"}</span></div>
-    <div class="hb-row hb-net"><span>Net</span><span class="hb-val ${net>=0?"hb-in":"hb-out"}">${net>=0?"+":"−"}${fmt(Math.abs(net),cur)}</span></div>
-    ${pace?`<div class="hb-row"><span>At this pace, month ends</span><span class="hb-val ${pace.end>=0?"hb-in":"hb-out"}">${pace.end>=0?"+":"−"}${fmt(Math.abs(pace.end),cur)}</span></div>`:""}
+    <div class="hb-row"><span>Spent</span><span class="hb-val hb-out">${spent?fmt(spent,cur):"—"}</span></div>
+    <div class="hb-row hb-net"><span>Kept</span><span class="hb-val ${net>=0?"hb-in":"hb-out"}">${net>=0?"+":"−"}${fmt(Math.abs(net),cur)}</span></div>
+    ${o.saved?`<div class="hb-row"><span>${o.saved>0?'Saved':'Taken out of savings'}</span><span class="hb-val">${fmt(Math.abs(o.saved),cur)}</span></div>
+    <div class="hb-row"><span>Left over</span><span class="hb-val">${o.left<0?"−":""}${fmt(Math.abs(o.left),cur)}</span></div>`:''}
+    ${pace?`<div class="hb-row"><span>At this pace, you keep</span><span class="hb-val ${pace.end>=0?"hb-in":"hb-out"}">${pace.end>=0?"+":"−"}${fmt(Math.abs(pace.end),cur)}</span></div>`:""}
     ${topCats.length?`<div class="hb-cats">`+topCats.map(([c,v])=>{
       const color=catColor(c);
       return `<div class="hb-cat-row"><span class="hb-cat-dot" style="background:${color}"></span><span>${esc(c)}${delta(c,v)}</span><span class="hb-val">${fmt(v,cur)}</span></div>`;
