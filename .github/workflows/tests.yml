@@ -5,8 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: node --test
+  browser:
+    # Opens the real page in the Chrome that GitHub's machine already has, with a made-up server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --no-save --no-package-lock playwright-core@1.66.1
+      - run: node --test tests/browser/*.mjs

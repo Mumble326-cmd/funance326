@@ -1,15 +1,40 @@
 #!/bin/sh
-# Bumps the service worker cache version before every commit.
-# Uses only sh + sed + date — all bundled with Git for Windows. No extra runtime needed.
+# Runs before every commit. It checks the JavaScript, then stamps a new version into sw.js and index.html.
+# Both steps use the STAGED copy (what you ran `git add` on), so unfinished edits are never swept in.
+# Uses only tools that come with Git for Windows. The JavaScript check also needs node; without it, it is skipped.
 # Activate once with: git config core.hooksPath .githooks
+set -e
+NODE=${FUNANCE_NODE:-node}
+
+if command -v "$NODE" >/dev/null 2>&1; then
+  for f in index.html sw.js; do
+    git cat-file -e ":$f" 2>/dev/null || continue
+    # In a page, check each <script> block that holds code. Compiling reads it without running it.
+    git show ":$f" | "$NODE" -e '
+      const f = process.argv[1], src = require("fs").readFileSync(0, "utf8"), { Script } = require("vm");
+      const parts = f.endsWith(".html") ? [...src.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => [m[1], src.slice(0, m.index).split("\n").length - 1]) : [[src, 0]];
+      for (const [code, lineOffset] of parts) try { new Script(code, { filename: f, lineOffset }); }
+        catch (e) { console.error("Commit stopped: broken JavaScript in " + f + "\n" + e.stack.split("\n").slice(0, 5).join("\n")); process.exit(1); }
+    ' "$f" || exit 1
+  done
+else
+  echo "node not found, so the JavaScript check was skipped."
+fi
 
 STAMP=$(date +%Y%m%d%H%M%S)
 NEW="funance-${STAMP}"
+TMP="$(git rev-parse --git-dir)/funance-stamp.tmp"
+trap 'rm -f "$TMP"' EXIT
 
-sed -i "s/const CACHE = 'funance-[^']*'/const CACHE = '${NEW}'/" sw.js
-# Keep the visible in-app build stamp in sync with the SW cache version,
-# so you can tell at a glance which build your device is actually running.
-sed -i "s/const BUILD = 'funance-[^']*'/const BUILD = '${NEW}'/" index.html
-
-git add sw.js index.html
+# stamp <file> <constant>: the same number goes into the service worker's cache name and the app's footer.
+stamp() {
+  git cat-file -e ":$1" 2>/dev/null || return 0
+  mode=$(git ls-files -s -- "$1" | cut -d' ' -f1)
+  git show ":$1" | sed "s/const $2 = 'funance-[^']*'/const $2 = '${NEW}'/" > "$TMP"
+  git update-index --cacheinfo "$mode,$(git hash-object -w --path="$1" "$TMP"),$1"
+  # Your working copy gets the stamp too. Any edits you haven't staged stay there, still unstaged.
+  if [ -f "$1" ]; then sed -i "s/const $2 = 'funance-[^']*'/const $2 = '${NEW}'/" "$1"; fi
+}
+stamp sw.js CACHE
+stamp index.html BUILD
 echo "SW cache version: ${NEW}"

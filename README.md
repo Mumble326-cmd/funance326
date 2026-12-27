@@ -4,7 +4,8 @@ A small static finance tracker PWA.
 Live: https://mumble326-cmd.github.io/funance326/
 
 ## Documentation
-Full project codex at [codex.html](https://mumble326-cmd.github.io/funance326/codex.html).
+How the app works today: [CLAUDE.md](CLAUDE.md).
+`codex.html` describes the May 2026 version and is kept only as history. Don't rely on it.
 
 ## Features
 
@@ -16,7 +17,8 @@ Full project codex at [codex.html](https://mumble326-cmd.github.io/funance326/co
 
 - Git hooks are stored in `.githooks/pre-commit`.
 - Activate them with `git config core.hooksPath .githooks`.
-- The pre-commit hook auto-bumps the version in `sw.js` and the build stamp in `index.html` before every commit.
+- The pre-commit hook stops a commit with broken JavaScript (if node is installed), then stamps the version into `sw.js` and `index.html`. It never adds edits you haven't staged.
+- `node --test` runs the unit tests. For the browser tests, run `npm install --no-save playwright-core` once, then `node --test tests/browser/*.mjs`.
 - `.gitignore` keeps local backups and editor files out of version control.
 - `.gitattributes` enforces LF line endings for HTML, JS, JSON, and Markdown files.
 
