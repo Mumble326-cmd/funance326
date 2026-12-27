@@ -85,7 +85,14 @@ Public: other people use it too, so never break signed-out behaviour.
   replace the headline, because a half-logged month would otherwise look like a thrifty one.
 - `rBankDated()`: statement imports carry the bank's posting date, never a weekend, so those months get no
   weekday pattern. `rPlace()` groups branches of a shop by its name in `vendors.json`.
+- Empty days can be cash days. ATM withdrawals count as spending when they are taken out, so logging
+  the cash purchases as well would count that money twice.
 - The browser's own "Save as PDF" makes the file. `document.title` becomes the file name.
+
+## Animated month
+- `openStory()` plays the viewed month full screen. `storyData()` works out the numbers, `playStory()` moves
+  the tiles. Each tile is one payment and survives every scene, so never redraw tiles from scratch.
+- `rHabit()` is shared with the PDF, so both make the same suggestion. Respect `prefers-reduced-motion`.
 
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
