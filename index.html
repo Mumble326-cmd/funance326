@@ -11,8 +11,8 @@
   script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js https://accounts.google.com/gsi/client;
   worker-src 'self' blob:;
   connect-src 'self' https://nbafqhkcskotojxtnomo.supabase.co https://open.er-api.com https://www.googleapis.com https://accounts.google.com/gsi/ https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/;
-  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style;
-  font-src 'self' data: https://fonts.gstatic.com;
+  style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;
+  font-src 'self' data:;
   img-src 'self' data: blob:;
   frame-src https://accounts.google.com;
   object-src 'none'; base-uri 'none'; form-action 'self'">
@@ -32,9 +32,15 @@
      integrity = the file's fingerprint (SRI). If the file ever changes, it won't run.
      To upgrade: change the version here and in the policy above, then replace the fingerprint. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" async onload="window.sbInit&&sbInit()"></script>
+<link rel="preload" href="fonts/spline-sans-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
 <title>Funance</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Spline+Sans+Mono:wght@400;500;600&family=Spline+Sans:wght@400;500;600&display=swap');
+  /* Fonts live in this repo (fonts/, licence in fonts/OFL.txt), so a slow or missing Google can't hold up the page.
+     swap = show the text at once in a plain font, then change it when the real one arrives. */
+  @font-face { font-family:'Fraunces'; font-weight:100 900; font-display:swap; src:url(fonts/fraunces-latin.woff2) format('woff2'); }
+  @font-face { font-family:'Spline Sans Mono'; font-weight:300 700; font-display:swap; src:url(fonts/spline-sans-mono-latin.woff2) format('woff2'); }
+  @font-face { font-family:'Spline Sans'; font-weight:300 700; font-display:swap; src:url(fonts/spline-sans-latin.woff2) format('woff2'); }
 
   :root {
     --bg:#0a0e0c; --panel:#13171a; --panel-2:#1a2024; --line:#28312f; --line-soft:#1f2724;
@@ -61,13 +67,16 @@
   #boot canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
   .savestate { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; transition:color .3s; }
   #soundBtn { width:44px; height:44px; min-width:0; padding:0; margin:-12px -12px -12px 0; border:none; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; align-self:center; }
-  .savestate { margin-left:auto; }
-  .savestate.flash { color:var(--accent); }
+  /* The word at the top is a button: it says whether this phone and your account agree, and opens the sync card. */
+  .savestate { margin:-12px 0 -12px auto; min-height:44px; width:auto; padding:0 8px; background:none; border:none; font-weight:400; }
+  .savestate.flash { color:var(--accent); } .savestate.warn { color:var(--gold); }
+  .card.alert { border-color:var(--gold); font-size:13px; } .alert b { display:block; font-weight:600; } .alert span { color:var(--muted); } .alert button { margin-top:10px; }
+  .alert[hidden] { display:none; }
 
   /* Month navigator */
   .monthnav { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:14px; }
   .monthnav button { background:var(--panel-2); border:1px solid var(--line); color:var(--ink);
-    width:40px; height:40px; flex-shrink:0; border-radius:50%; font-size:18px; cursor:pointer; padding:0;
+    width:44px; height:44px; flex-shrink:0; border-radius:50%; font-size:18px; cursor:pointer; padding:0;
     display:flex; align-items:center; justify-content:center; transition:border-color .15s; }
   .monthnav button:hover { border-color:var(--accent); color:var(--accent); }
   .monthnav button:disabled { opacity:0.3; cursor:default; }
@@ -127,8 +136,8 @@
   .hb-row.hb-net { border-top:1px solid rgba(255,255,255,0.18); border-bottom:none;
     margin-top:2px; padding-top:9px; font-weight:500; }
   .hb-val { font-family:var(--display); font-size:15px; font-weight:600; }
-  .hb-val.hb-in  { color:#b8ffd8; }
-  .hb-val.hb-out { color:#ffd8d4; }
+  .hb-val.hb-in  { color:#ccffe3; }
+  .hb-val.hb-out { color:#ffefec; }
   .hb-cats { margin-top:12px; }
   .hb-cat-row { display:flex; align-items:center; gap:7px; padding:4px 0;
     font-size:12px; color:#fff; }
@@ -206,14 +215,16 @@
   .entry-row .meta { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; }
   .entry-row .amt { font-variant-numeric:tabular-nums; }
   .entry-row .amt.in { color:var(--accent); }
-  .x { cursor:pointer; color:var(--muted); padding:2px 4px; font-size:13px; line-height:1; transition:color .15s; position:relative; }
-  .x::after { content:''; position:absolute; inset:-5px -12px; }   /* bigger tap area, same look */
+  /* The small x. Its box is 36 by 44 so a thumb can hit it; the minus margins keep the rows as tight as before. */
+  .x { cursor:pointer; color:var(--muted); background:none; border:none; font-weight:400; width:36px; height:44px; flex-shrink:0; margin:-14px -10px; padding:0;
+    display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; font-size:13px; line-height:1; transition:color .15s; }
   .x:hover { color:var(--bad); }
   .empty { color:var(--muted); font-size:13px; padding:8px 2px; }
 
   .cat-block { padding:10px 2px; border-bottom:1px solid var(--line-soft); }
   .cat-block:last-child { border-bottom:none; }
-  .cat-head { display:flex; align-items:center; gap:8px; justify-content:space-between; cursor:pointer; user-select:none; }
+  .cat-head { display:flex; align-items:center; gap:8px; justify-content:space-between; cursor:pointer; user-select:none;
+    background:none; border:none; border-radius:8px; color:inherit; font-size:inherit; font-weight:400; line-height:inherit; letter-spacing:normal; text-align:left; padding:10px 0; margin:-10px 0; }   /* a button that looks like a row */
   .cat-head .left { display:flex; align-items:center; gap:8px; }
   .cat-head .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
   .cat-head .cname { font-weight:500; }
@@ -339,9 +350,10 @@
 
   .cat-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
   .cat-chip { display:inline-flex; align-items:center; gap:6px; background:var(--panel-2);
-    border:1px solid var(--line); border-radius:20px; padding:4px 10px; font-size:12px; }
+    border:1px solid var(--line); border-radius:20px; padding:1px 10px; font-size:12px; }
   .cat-chip .dot { width:8px; height:8px; border-radius:50%; }
-  .cat-chip .rm { cursor:pointer; color:var(--muted); font-size:12px; } .cat-chip .rm:hover { color:var(--bad); }
+  .cat-chip button { width:auto; min-height:32px; padding:0; background:none; border:none; color:inherit; font-size:12px; font-weight:400; letter-spacing:normal; }
+  .cat-chip .rm { cursor:pointer; color:var(--muted); min-width:32px; margin-right:-10px; } .cat-chip .rm:hover { color:var(--bad); }
 
   .footer-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
   .footer-actions .reset { grid-column:1/-1; background:transparent; color:var(--bad); border:1px solid var(--bad); opacity:0.7; }
@@ -536,6 +548,13 @@
   }
   @media (max-width:359px){ .edit-box, .line.l-2 { grid-template-columns:minmax(0,1fr) !important; } }
   :focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px; }
+  /* Easier to tap: about 44px for the everyday buttons, never under 24px for anything */
+  button { min-height:44px; } .edit-box button, .toast button, .imp-tools button, .bal-row button, .chart-tabs button, .mode-toggle button { min-height:40px; }
+  .hero-dot, .hero .cur-pick, #balBtn, .hero .acct-chip, .card h2 button { min-height:36px; } #privacyBtn { min-height:0; position:relative; } #privacyBtn::after { content:''; position:absolute; inset:-9px -4px; }
+  .ql-card input[type=checkbox], .imp-row input[type=checkbox] { width:24px; height:24px; } .ql-card { grid-template-columns:24px 1fr auto; } .imp-row { grid-template-columns:24px 52px 1fr auto auto; } .imp-row select { min-height:28px; }
+  details.ql > summary { margin:-18px -20px; padding:18px 20px; } .rules summary { padding:12px 0; }
+  .entry-row .nm-tap { padding:12px 0; margin:-12px 0; }
+  @media (prefers-reduced-motion:reduce){ .hero-track { transition:none; } }
   /* Edit an entry in place */
   .edit-box { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:12px 0; border-bottom:1px solid var(--line-soft); }
   .edit-box > .wide, .edit-box > .acts { grid-column:1/-1; } .edit-box .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -665,8 +684,8 @@ bootPlay();
 </script>
 
   <header>
-    <div class="wordmark">Funance<span class="dot">.</span></div>
-    <div class="savestate" id="saveState">saved</div>
+    <h1 class="wordmark">Funance<span class="dot">.</span></h1>
+    <button class="savestate" id="saveState" onclick="openSync()">saved</button>
     <button id="soundBtn" onclick="toggleSound()" aria-label="Sounds"></button>
   </header>
 
@@ -677,7 +696,11 @@ bootPlay();
     <button id="nextBtn" onclick="stepMonth(1)" aria-label="Next month">›</button>
   </div>
 
+  <main>
   <section class="page" id="page-home">
+  <!-- The one warning Home may show. drawSyncStatus() decides, and takes it away again. -->
+  <div role="status"><div class="card alert" id="alertCard" hidden><b id="alertText"></b><span id="alertMore"></span>
+    <button class="full" id="alertBtn" onclick="alertTap()"></button></div></div>
   <!-- Inbox: entries Claude left in Supabase for this login (signed in only) -->
   <div class="card" id="inboxCard" hidden>
     <div class="hint"><b id="inboxCount"></b> from Claude, waiting for you to check.</div>
@@ -686,6 +709,7 @@ bootPlay();
   <!-- Bank texts the phone sent by itself (signed in only) -->
   <div class="card" id="smsCard" hidden>
     <div class="hint"><b id="smsCount"></b> from your phone, ready to add.</div>
+    <div class="hint" id="cancelNote" hidden></div>
     <button class="full" style="margin-top:8px" onclick="reviewSms()">Check and add</button>
     <button class="ghost full" style="margin-top:8px" onclick="discardSms()">Discard</button>
   </div>
@@ -695,7 +719,7 @@ bootPlay();
     <textarea id="qlText" placeholder="Paste bank SMS here (one or many), or type lines like: uber 467 · fridge 90000 shopping" aria-label="Paste bank SMS"></textarea>
     <div class="ql-acct"><label for="qlAcct">Log to</label><select id="qlAcct" onchange="qlSetAcct(this.value)"></select></div>
     <div class="imp-tools"><button onclick="qlParse()">Parse</button><button class="ghost" onclick="qlClear()">Clear</button></div>
-    <div class="imp-status" id="qlStatus"></div>
+    <div class="imp-status" id="qlStatus" role="status"></div>
     <div id="qlList"></div>
   </details>
 
@@ -809,7 +833,7 @@ bootPlay();
       <input type="file" id="impFile" accept="application/pdf,.pdf,application/json,.json" onchange="impFromFile(this.files[0])" aria-label="Statement PDF">
       <textarea id="impPaste" placeholder="…or paste statement text here" aria-label="Statement text"></textarea>
       <div class="imp-tools"><button class="ghost" onclick="impFromPaste()">Read pasted text</button><button class="ghost" onclick="closeImport()">Close</button></div>
-      <div class="imp-status" id="impStatus"></div>
+      <div class="imp-status" id="impStatus" role="status"></div>
       <div id="impPreview"></div>
     </div>
   </div>
@@ -930,8 +954,8 @@ bootPlay();
   </div>
 
   <!-- Account & sync (Supabase) -->
-  <div class="card no-print">
-    <h2><span>Account &amp; sync</span></h2>
+  <div class="card no-print" id="syncCard">
+    <h2 tabindex="-1"><span>Account &amp; sync</span></h2>
     <div class="hint">Sign in to keep your data in sync across your phone and laptop. Without an account, everything stays on this device.</div>
     <div id="syncStatus" style="font-size:13px;margin-bottom:4px;">Not signed in</div>
     <div id="syncLast" style="font-size:12px;color:var(--muted);margin-bottom:12px;"></div>
@@ -941,6 +965,7 @@ bootPlay();
       <button onclick="signIn()">Sign in</button>
       <button class="ghost" onclick="signUp()">Create account</button>
     </div>
+    <div id="syncMsg" role="status" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
     <div id="syncChoice" style="display:none;margin-top:8px">
       <button id="syncUseCloud">Use my account's data</button>
       <button class="ghost" id="syncUseLocal">Upload this device's data</button>
@@ -956,7 +981,6 @@ bootPlay();
       </div>
       <button class="ghost" id="smsOffBtn" hidden style="margin-top:8px" onclick="disconnectSms()">Disconnect phone</button>
     </div>
-    <div id="syncMsg" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
   </div>
 
   <!-- Cloud backup (Google Drive) -->
@@ -968,7 +992,7 @@ bootPlay();
     <button class="ghost" id="driveConnectBtn" onclick="driveConnect()">Connect Google Drive</button>
     <button class="ghost" onclick="driveBackupNow()">↑ Back up now</button>
     <button class="ghost" onclick="driveRestore()">↓ Load latest backup</button>
-    <div id="driveMsg" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
+    <div id="driveMsg" role="status" style="font-size:12px;color:var(--accent);margin-top:8px;min-height:14px;"></div>
   </div>
 
   <div class="footer-actions no-print">
@@ -982,6 +1006,7 @@ bootPlay();
   </div>
 
   </section>
+  </main>
 
   <button class="fab" id="fab" onclick="sfx('leap');quickAdd()" aria-label="Add expense">+</button>
   <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" onclick="undoDelete()">Undo</button></div>
@@ -1131,7 +1156,7 @@ function toggleCat(id){
   const chev=document.getElementById('ch-'+id);
   if(!items) return;
   const open=items.classList.toggle('open');
-  if(chev) chev.classList.toggle('open',open);
+  if(chev){ chev.classList.toggle('open',open); chev.closest('.cat-head').setAttribute('aria-expanded',open); }
   const cat=items.dataset.cat; if(cat!=null){ open?openCats.add(cat):openCats.delete(cat); }
 }
 function toggleAcct(id){
@@ -1306,7 +1331,7 @@ function drawRules(){
   const rs=state.rules||[];
   const rc=document.getElementById('rulesCount'); if(rc) rc.textContent=rs.length?'('+rs.length+')':'';
   el.innerHTML = rs.length
-    ? rs.slice().sort((a,b)=>a.kw.localeCompare(b.kw)).map(r=>`<div class="entry-row"><span class="nm">${esc(r.kw)} <span class="meta">→ ${esc(r.cat)}</span></span><span></span><span class="x" role="button" aria-label="Remove rule" onclick="removeRule(${jsq(r.id)})">✕</span></div>`).join('')
+    ? rs.slice().sort((a,b)=>a.kw.localeCompare(b.kw)).map(r=>`<div class="entry-row"><span class="nm">${esc(r.kw)} <span class="meta">→ ${esc(r.cat)}</span></span><span></span><button class="x" aria-label="Forget ${esc(r.kw)}" onclick="removeRule(${jsq(r.id)})">✕</button></div>`).join('')
     : `<div class="empty">None yet. Tap any expense, change its category, and Funance remembers it.</div>`;
 }
 /* Change an entry's tag: every entry with the same name follows, in every month, and
@@ -2230,7 +2255,8 @@ function addAccount(){
   const name=document.getElementById("liqName").value.trim();
   const amt=parseFloat(document.getElementById("liqAmt").value);
   const cur=document.getElementById("liqCur").value;
-  if(!name||isNaN(amt)) return;
+  if(!name){ oops("Give the account a name first."); document.getElementById("liqName").focus(); return; }
+  if(isNaN(amt)){ oops("Enter the balance first. 0 is fine."); document.getElementById("liqAmt").focus(); return; }
   state.liquids.push({ id:id(), name, amount:amt, cur });
   document.getElementById("liqName").value=""; document.getElementById("liqAmt").value=""; document.getElementById("liqCur").value="LKR";
   render(); save();
@@ -2282,7 +2308,8 @@ function addGoal(){
   const name=document.getElementById("goalName").value.trim();
   const amt=parseFloat(document.getElementById("goalAmt").value);
   const cur=document.getElementById("goalCur").value;
-  if(!name||isNaN(amt)) return;
+  if(!name){ oops("Give the goal a name first."); document.getElementById("goalName").focus(); return; }
+  if(!(amt>0)){ oops("Enter a target amount first."); document.getElementById("goalAmt").focus(); return; }
   state.goals.push({ id:id(), name, target:toLkr(amt,cur), saved:0 });
   document.getElementById("goalName").value=""; document.getElementById("goalAmt").value=""; document.getElementById("goalCur").value="LKR";
   render(); save();
@@ -2387,7 +2414,7 @@ function drawMoves(){
     el.value=hasAcct(was)?was:(def||(state.liquids.find(a=>a.id!==from)||{}).id||""); });
   freshDate("mvDate");
   document.getElementById("moveList").innerHTML=all.slice(0,5).map(t=>`<div class="entry-row"><span class="nm mv">${esc(t.name)}${noteLine(t)}<span class="meta">${new Date(t.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"})}</span></span>
-      <span class="amt">${fmt(t.amount,state.viewCur)}</span><span class="x" onclick="removeMove(${jsq(t.mk)},${jsq(t.id)})">✕</span></div>`).join("");
+      <span class="amt">${fmt(t.amount,state.viewCur)}</span><button class="x" aria-label="Delete ${esc(t.name)}" onclick="removeMove(${jsq(t.mk)},${jsq(t.id)})">✕</button></div>`).join("");
 }
 
 /* Removal: an entry in a month, then an account or goal. */
@@ -2408,7 +2435,7 @@ function addCurrency(){
   const code=(document.getElementById("newCurCode").value||"").trim().toUpperCase();
   const rate=parseFloat(document.getElementById("newCurRate").value);
   if(!/^[A-Z]{2,5}$/.test(code) || state.currencies.includes(code)) { document.getElementById("newCurCode").value=""; if(code) toast("Use a new code of letters only, like AED."); return; }
-  if(isNaN(rate)||rate<=0) return;
+  if(isNaN(rate)||rate<=0){ oops("Enter how many rupees 1 "+code+" is."); document.getElementById("newCurRate").focus(); return; }
   state.currencies.push(code); state.rates[code]=rate;
   document.getElementById("newCurCode").value=""; document.getElementById("newCurRate").value="";
   render(); save();
@@ -2803,14 +2830,14 @@ function render(){
     curList().filter(c=>c!=="LKR").map(c=>`
       <div class="rate-item"><span>1 ${esc(c)} =</span>
         <input type="number" value="${(state.rates[c]||0).toFixed(2)}" aria-label="Rupees for 1 ${esc(c)}" onchange="setRate(${jsq(c)}, this.value)">
-        <span class="x" onclick="removeCurrency(${jsq(c)})">✕</span></div>`).join("")
+        <button class="x" aria-label="Remove ${esc(c)}" onclick="removeCurrency(${jsq(c)})">✕</button></div>`).join("")
     +`<div class="rate-add"><input id="newCurCode" aria-label="New currency code" placeholder="AED" maxlength="4"><input id="newCurRate" aria-label="Rupees for 1 of the new currency" type="number" placeholder="LKR per 1"><button onclick="addCurrency()">Add</button></div>`
     +`<div class="rate-status">LKR is the base. Rate = LKR per 1 unit. Add any currency you like.</div>`;
 
   // categories
   document.getElementById("catChips").innerHTML = state.categories.map((c,i)=>`
-    <span class="cat-chip"><span class="dot" style="background:${CAT_COLORS[i%CAT_COLORS.length]}"></span><span class="cname-tap" role="button" onclick="setBudget(${jsq(c)})">${esc(c)}${budgetOf(c)?`<span class="bud-tag">${Math.round(budgetOf(c)/1000)}k/mo</span>`:''}</span>
-      <span class="rm" onclick="removeCat(${jsq(c)})">✕</span></span>`).join("")||`<span class="empty">No categories.</span>`;
+    <span class="cat-chip"><span class="dot" style="background:${CAT_COLORS[i%CAT_COLORS.length]}"></span><button class="cname-tap" title="Set a monthly budget" onclick="setBudget(${jsq(c)})">${esc(c)}${budgetOf(c)?`<span class="bud-tag">${Math.round(budgetOf(c)/1000)}k/mo</span>`:''}</button>
+      <button class="rm" aria-label="Remove ${esc(c)}" onclick="removeCat(${jsq(c)})">✕</button></span>`).join("")||`<span class="empty">No categories.</span>`;
 
   // per-month lists
   drawIncome(m);
@@ -2907,9 +2934,9 @@ function drawIncome(m){
     const bits=[]; bits.push(day); if(acct) bits.push("→ "+esc(acct));
     const meta=`<span class="meta">${bits.join(" · ")}</span>`;
     if(editing && editing.id===e.id) return editBox(e,'income');
-    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${esc(e.name)} ${meta}${noteLine(e)}</span>
+    return `<div class="entry-row"><span class="nm nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('income',${jsq(e.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${esc(e.name)} ${meta}${noteLine(e)}</span>
       <span class="amt in">+${fmt(e.amount,cur)}</span>
-      <span class="x" onclick="removeMonth('income',${jsq(e.id)})">✕</span></div>`;
+      <button class="x" aria-label="Delete ${esc(e.name)}, ${day}" onclick="removeMonth('income',${jsq(e.id)})">✕</button></div>`;
   }).join("");
 }
 
@@ -2936,19 +2963,19 @@ function drawExpenses(m){
       const day=new Date(e.date).toLocaleDateString("en-GB",{day:"2-digit",month:"short"});
       const label=e.rough?`<span class="rough">~</span> ${esc(e.name)||'rough estimate'}`:esc(e.name);
       if(editing && editing.id===e.id) return editBox(e,'expenses');
-      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter')this.click()">${label} <span style="color:var(--muted);font-size:12px">${day}</span>${noteLine(e)}</span>
-        <span class="ci-amt">${fmt(e.amount,cur)}<span class="x" onclick="removeMonth('expenses',${jsq(e.id)})">✕</span></span></div>`;
+      return `<div class="cat-item"><span class="nm-tap" role="button" tabindex="0" data-id="${esc(e.id)}" title="Tap to edit" onclick="openEdit('expenses',${jsq(e.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${label} <span style="color:var(--muted);font-size:12px">${day}</span>${noteLine(e)}</span>
+        <span class="ci-amt">${fmt(e.amount,cur)}<button class="x" aria-label="Delete ${esc(e.name)}, ${day}" onclick="removeMonth('expenses',${jsq(e.id)})">✕</button></span></div>`;
     }).join("");
     return `<div class="cat-block">
-      <div class="cat-head" onclick="toggleCat(${jsq(cid)})"><div class="left">
+      <button class="cat-head" aria-expanded="${isOpen}" aria-controls="ci-${cid}" onclick="toggleCat(${jsq(cid)})"><span class="left">
         <span class="dot" style="background:${color}"></span>
         <span class="cname">${esc(cat)}</span>
         <span style="font-size:12px;color:var(--muted)">${count} item${count>1?'s':''}</span>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px">
+      </span>
+      <span style="display:flex;align-items:center;gap:6px">
         <span class="ctot">−${fmt(tot,cur)}</span>
-        <span class="chev${isOpen?" open":""}" id="ch-${cid}">▶</span>
-      </div></div>${budHtml}
+        <span aria-hidden="true" class="chev${isOpen?" open":""}" id="ch-${cid}">▶</span>
+      </span></button>${budHtml}
       <div class="cat-items${isOpen?" open":""}" id="ci-${cid}" data-cat="${esc(cat)}">${rows}</div></div>`;
   }).join("");
 }
@@ -2961,7 +2988,7 @@ function drawAccounts(){
       <input class="acct-name" aria-label="Account name" value="${esc(a.name)}" onchange="setAcctName(${jsq(a.id)}, this.value)">
       <input class="acct-amt" type="number" inputmode="decimal" aria-label="Balance" value="${Number(a.amount)||0}" onchange="setAcctAmt(${jsq(a.id)}, this.value)">
       <select aria-label="Currency of ${esc(a.name)}" onchange="setAcctCur(${jsq(a.id)}, this.value)">${curList().map(c=>`<option ${c===(a.cur||'LKR')?'selected':''}>${esc(c)}</option>`).join("")}</select>
-      <span class="x" onclick="remove('liquids',${jsq(a.id)})">✕</span>
+      <button class="x" aria-label="Delete ${esc(a.name)}" onclick="remove('liquids',${jsq(a.id)})">✕</button>
     </div>`).join("");
 }
 
@@ -2972,7 +2999,7 @@ function drawGoals(){
     const saved=g.saved||0; const pct=g.target>0?Math.min(100,(saved/g.target)*100):0;
     return `<div class="goal"><div class="goal-top"><span class="goal-nm">${esc(g.name)}</span>
       <span class="goal-fig"><b>${fmt(saved,cur)}</b> / ${fmt(g.target,cur)}
-        <span class="x" onclick="remove('goals',${jsq(g.id)})">✕</span></span></div>
+        <button class="x" aria-label="Delete ${esc(g.name)}" onclick="remove('goals',${jsq(g.id)})">✕</button></span></div>
       <div class="bar-wrap"><div class="bar" style="width:${pct}%"></div></div>
       <div class="pct">${pct.toFixed(0)}% there</div>
       <div class="goal-edit"><label>Saved</label>
@@ -3142,7 +3169,7 @@ if ('serviceWorker' in navigator) {
   // can't trigger a reload loop. Cleared automatically when the app is closed.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (sessionStorage.getItem('sw-reloaded')) return;
-    if (qlRows.length || editing || new URLSearchParams(location.search).has('share')) return;   // don't wipe what you're in the middle of
+    if (qlRows.length || editing || new URLSearchParams(location.search).has('share') || ['expName','expAmt','incAmt','qlText'].some(x=>document.getElementById(x).value)) return;   // don't wipe what you're in the middle of
     sessionStorage.setItem('sw-reloaded', '1');
     window.location.reload();
   });
@@ -3566,6 +3593,48 @@ function renderSyncUI(){
   }
 }
 
+/* ---- Is it backed up? ----
+   The word at the top of the app, plus at most ONE warning card on Home. syncState() knows the facts;
+   this only decides what is worth your attention. A blip, or simply being offline, stays quiet.
+   The card goes away by itself once the problem does. */
+const STUCK_MS=2*6e4, DAY_MS=864e5;
+let statusTimer=null, alertDo=null;
+function drawSyncStatus(){
+  drawCancelNote();
+  const word=document.getElementById('saveState'), card=document.getElementById('alertCard');
+  const s=typeof syncState==='function'?syncState():null; if(!word||!card||!s) return;
+  const age=s.since?Date.now()-s.since:0, off=s.state==='offline', busy=s.state==='waiting'||s.state==='failed';
+  const late=(busy&&age>=DAY_MS)||(off&&age>=3*DAY_MS);
+  const [text,warn]=s.state==='storage'?['not saved',1]:s.state==='choose'?['choose a copy',1]:s.state==='synced'?['synced',0]
+    :late?['not synced',1]:busy?(age>=STUCK_MS||(s.state==='failed'&&!s.since)?['not synced',1]:['syncing…',0]):['saved on phone',0];
+  if(word.textContent!==text) word.textContent=text;
+  word.classList.toggle('warn',!!warn); word.setAttribute('aria-label',text+'. Open account and sync');
+  // Most serious first. Only one is ever shown.
+  const a=s.state==='storage'?['This phone could not save your last change.','Its storage may be full. Free some space, then try again.','Try again',saveAgain]
+    :s.state==='choose'?['Two copies of your data. Pick one.','Nothing is backed up until you do.','Choose',openSync]
+    :late?['Not backed up since '+sinceWords(s.since)+'.',off?'Everything is safe on this phone. It will sync when you are back online.':'Everything is safe on this phone.',off?'':'Try again',syncAgain]:null;
+  card.hidden=!a; alertDo=a&&a[3];
+  if(a) [['alertText',a[0]],['alertMore',a[1]],['alertBtn',a[2]]].forEach(([k,v])=>{ const el=document.getElementById(k); if(el.textContent!==v) el.textContent=v; el.hidden=!v; });
+  // Look again at the moment the answer would change, so nothing has to keep checking.
+  clearTimeout(statusTimer); const next=!s.since?0:busy?[STUCK_MS,DAY_MS].find(x=>x>age):off&&age<3*DAY_MS?3*DAY_MS:0;
+  if(next) statusTimer=setTimeout(drawSyncStatus,next-age+50);
+}
+function sinceWords(t){ const d=new Date(t); return Date.now()-t<6*DAY_MS?d.toLocaleDateString('en-GB',{weekday:'long'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}); }
+function alertTap(){ if(alertDo) alertDo(); }
+function openSync(){ showPage('money'); const c=document.getElementById('syncCard'); c.scrollIntoView({block:'center'}); c.querySelector('h2').focus({preventScroll:true}); }
+function saveAgain(){ save(); drawSyncStatus(); if(typeof syncState==='function'&&syncState().state==='storage') oops('Still no room to save.'); }
+async function syncAgain(){
+  document.getElementById('alertBtn').textContent='Trying…';
+  await Promise.race([Promise.resolve(syncNow()).catch(()=>{}), new Promise(ok=>setTimeout(ok,10000))]);   // never leave the button hanging
+  drawSyncStatus();
+  if(!document.getElementById('alertCard').hidden) oops('Could not reach your account. Your data is safe on this phone.');
+}
+/* Cancelled payments Funance could not match, so they still count as spending. */
+function drawCancelNote(){
+  const el=document.getElementById('cancelNote'), n=Number(window.unmatchedCancels)||0; if(!el) return;
+  el.hidden=!(n>0); el.textContent=n>0?n+(n===1?' cancelled payment is':' cancelled payments are')+' still counted. Open these to pick which.':'';
+}
+
 function whenSbReady(tries=100){
   if(sbInit()) return;
   if(tries<=0) return;
@@ -3592,6 +3661,7 @@ const _ct = getCachedToken();
 if(_ct){ driveToken = _ct; maybeWeeklyBackup(); }
 renderDriveUI();
 renderSyncUI();
+drawSyncStatus();
 whenSbReady();
 
 </script>
