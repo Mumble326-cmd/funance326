@@ -6,7 +6,7 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0e0c",
+  "background_color": "#0c1512",
   "theme_color": "#1db86a",
   "share_target": {
     "action": "./share",
