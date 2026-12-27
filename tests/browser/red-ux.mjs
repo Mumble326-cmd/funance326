@@ -25,10 +25,21 @@ for (const [name, s] of [['signed out after having an account', sync], ['never h
     await p.locator('#authEmail').fill(me.email); await p.locator('#authPass').fill('made-up-pass');
     await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.waitForTimeout(600);
     await p.evaluate(() => showCopies());
-    assert.equal(await p.locator('#copiesList button').count(), 1, 'still there after signing in');
+    assert.equal(await p.locator('#copiesList button').count(), 1, 'can still be found');
     await p.locator('#copiesList button').click(); await p.waitForTimeout(300);
     assert.equal(await p.evaluate(() => state.liquids[0].amount), 100);
   });
+
+test('a copy from Reset while signed out stays hidden from a different account', async () => {
+  const cloud = fakeCloud(); cloud.user = { id: 'user-2', email: 'other@example.com' };
+  const p = await openApp(browser, site.url, { ledger, sync, cloud, signedIn: false }); p.on('dialog', d => d.accept());
+  await p.evaluate(() => { showPage('money'); return resetAll(); });
+  await p.evaluate(() => { window.__user = { id: 'user-2', email: 'other@example.com' }; });
+  await p.locator('#authEmail').fill('other@example.com'); await p.locator('#authPass').fill('made-up-pass');
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.waitForTimeout(600);
+  assert.match(await p.locator('#syncStatus').textContent(), /other@example/);
+  await p.evaluate(() => showCopies()); assert.equal(await p.locator('#copiesList button').count(), 0);
+});
 
 test("another account's copies stay hidden", async () => {
   const p = await openApp(browser, site.url, { ledger, sync, cloud: fakeCloud(), signedIn: false });

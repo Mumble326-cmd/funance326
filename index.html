@@ -3444,7 +3444,8 @@ function askReplace(data, name, found={}){
    Before anything replaces the whole ledger, the old one is kept in IndexedDB: a bigger store than
    localStorage, so these copies can never fill the space the ledger itself needs.
    Each copy carries the account it belongs to and is only ever offered to that account. A copy
-   made without an account ('') belongs to this device until someone signs in: claimCopies(). */
+   made without an account ('') belongs to this device until its ledger is in an account: claimCopies(). One made by
+   Reset while signed out remembers the account it came from (was), so no other account sees it. */
 const COPIES_KEEP=3, COPIES_MS=30*864e5;
 const COPY_WHY={ reset:'before Reset everything', import:'before a restore', drive:'before a Drive restore', cloud:'before your account copy was used', upload:'your account copy, before this device replaced it', recover:'before recovering a copy' };
 function copyStore(mode, work){
@@ -3465,7 +3466,7 @@ async function snapshotLedger(reason, data=state, owner=ledgerOwner()){
   try{
     const all=(await limit(copyStore('readonly',st=>st.getAll()),5000)).filter(c=>c.owner===owner).sort((a,b)=>b.at-a.at);
     if(all[0] && all[0].data===text) return true;
-    await limit(copyStore('readwrite',st=>{ st.add({ at:Date.now(), reason, owner, size:sizeText(data), data:text }); all.slice(COPIES_KEEP-1).forEach(c=>st.delete(c.id)); }),5000);
+    await limit(copyStore('readwrite',st=>{ st.add({ at:Date.now(), reason, owner, was:ledgerOwner(), size:sizeText(data), data:text }); all.slice(COPIES_KEEP-1).forEach(c=>st.delete(c.id)); }),5000);
     return true;
   }catch(e){ return false; }
 }
@@ -3482,7 +3483,7 @@ async function dropCopies(which){   // old ones on start-up, and an account's ow
 function copyReader(){ return sbUser?sbUser.id:(syncMeta().userId||''); }
 async function myCopies(){
   const me=copyReader();
-  try{ return (await copyStore('readonly',st=>st.getAll())).filter(c=>c.owner===me && Date.now()-c.at<COPIES_MS).sort((a,b)=>b.at-a.at); }catch(e){ return []; }
+  try{ return (await copyStore('readonly',st=>st.getAll())).filter(c=>(c.owner===me || (!c.owner && (!c.was || c.was===me))) && Date.now()-c.at<COPIES_MS).sort((a,b)=>b.at-a.at); }catch(e){ return []; }
 }
 async function showCopies(){
   const list=await myCopies(), when=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -4029,7 +4030,7 @@ async function signOut(){
   const { error } = (await sb.auth.signOut())||{};
   if(error){ syncMsg('Could not sign out: '+error.message); return; }
   try{ if(me && [null,'',me].includes(localStorage.getItem('ledger_v7_damaged_owner'))) dropDamaged(); }catch(e){}
-  if(me) await dropCopies(c=>c.owner===me);   // only when YOU sign out: a dropped session must not cost you your copies
+  if(me) await dropCopies(c=>c.owner===me || (!c.owner && c.was===me));   // only when YOU sign out: a dropped session must not cost you your copies
   document.getElementById('copiesCard').hidden=true;
   qlClear(); clearCachedToken();
   inboxRows=[]; checkInbox(); checkSms(); checkSmsDevice();
