@@ -156,10 +156,10 @@ test('texts wait for the upload, survive closing the app, then go', async () => 
 });
 test('texts wait until Undo has expired, and Undo keeps them', async () => {
   const { cloud, a } = await withTexts();
-  await a.evaluate(x => { const before = JSON.stringify(state); ensureMonth(thisKey()).expenses.push(x); save(); window.undoUntil = Date.now() + 1200; clearLater('funance_sms', ['s1']); toast('Added.', before); }, e('two'));
+  await a.evaluate(x => { const before = JSON.stringify(state); ensureMonth(thisKey()).expenses.push(x); save(); toast('Added.', before, { rows: [], sms: ['s1'], text: '' }); window.undoUntil = Date.now() + 1200; clearLater('funance_sms', ['s1']); }, e('two'));
   await sent(a); await a.waitForTimeout(200); assert.equal(left(cloud), 2, 'uploaded, but Undo is still possible');
   await a.waitForTimeout(1300); assert.equal(left(cloud), 1);
-  await a.evaluate(x => { const before = JSON.stringify(state); ensureMonth(thisKey()).expenses.push(x); save(); window.undoUntil = Date.now() + 700; clearLater('funance_sms', ['s2']); toast('Added.', before); }, e('three'));
+  await a.evaluate(x => { const before = JSON.stringify(state); ensureMonth(thisKey()).expenses.push(x); save(); toast('Added.', before, { rows: [], sms: ['s2'], text: '' }); window.undoUntil = Date.now() + 700; clearLater('funance_sms', ['s2']); }, e('three'));
   await sent(a); await a.evaluate(() => undoDelete()); await sent(a); await a.waitForTimeout(1000);
   assert.equal(left(cloud), 1); assert.deepEqual(inCloud(cloud), ['one', 'two']);
 });
