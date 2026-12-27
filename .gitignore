@@ -14,3 +14,4 @@ Desktop.ini
 # Secrets: never commit these
 .env
 .env.*
+node_modules
