@@ -60,6 +60,8 @@
   #boot { position:fixed; inset:0; z-index:2000; background:#0c1512; overflow:hidden; }
   #boot canvas { position:absolute; left:0; top:0; width:100%; height:100%; }
   .savestate { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; transition:color .3s; }
+  #soundBtn { width:44px; height:44px; min-width:0; padding:0; margin:-12px -12px -12px 0; border:none; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; align-self:center; }
+  .savestate { margin-left:auto; }
   .savestate.flash { color:var(--accent); }
 
   /* Month navigator */
@@ -551,6 +553,59 @@
 <body>
 <script id="boot-js">
 /* ============================================================
+   Sounds. There are no audio files: each sound is a few short notes the browser plays itself.
+   note(from, to, seconds, volume, shape, delay). The notes all come from one five-note scale, so
+   any two sounds in a row fit together. Browsers stay silent until the first tap, except for
+   an app on the home screen, which may play at launch.
+   ============================================================ */
+let sndCtx=null, sndOut=null, sndCount=0, sndOn=true;
+try{ sndOn=localStorage.getItem('funance_sound')!=='off'; }catch(e){}
+function sndReady(){
+  if(!sndCtx){ const A=window.AudioContext||window.webkitAudioContext; if(!A) return null; sndCtx=new A(); sndOut=sndBus(sndCtx); }
+  return sndCtx;
+}
+// Everything passes through one volume and one filter that takes the harsh edge off
+function sndBus(c){ const v=c.createGain(), f=c.createBiquadFilter(), k=c.createDynamicsCompressor(); v.gain.value=.5; f.type='lowpass'; f.frequency.value=4200; v.connect(f).connect(k).connect(c.destination); return v; }
+function note(c,out,a,b,d,v,shape,at=0){
+  const o=c.createOscillator(), g=c.createGain(), t=c.currentTime+.005+at; o.type=shape;
+  o.frequency.setValueAtTime(a,t); o.frequency.exponentialRampToValueAtTime(b,t+d);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(v,t+.006); g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(out); o.start(t); o.stop(t+d+.02);
+}
+const SCALE=[523,587,659,784,880,1047,1175];   // C D E G A C D
+const SFX={
+  tap:  n=>n(880,520,.06,.6,'triangle'),
+  hop:  (n,i=0)=>{ const f=SCALE[Math.max(0,Math.min(6,i))]; n(f,f*1.5,.1,.17,'square'); n(f,f*1.5,.1,.5,'triangle'); },
+  leap: n=>{ n(392,1175,.18,.2,'square'); n(392,1175,.18,.4,'triangle'); },
+  swat: n=>{ n(190,55,.16,.9,'triangle'); n(620,150,.08,.3,'square'); },   // money out. The high part is for phone speakers
+  coin: n=>{ n(784,784,.07,.2,'square'); n(1047,1047,.34,.2,'square',.07); n(1568,1568,.3,.1,'triangle',.07); },   // money in or saved
+  drop: n=>{ n(392,196,.12,.26,'square'); n(262,110,.16,.26,'triangle',.08); },                            // deleted
+  undo: n=>{ n(262,392,.08,.22,'square'); n(392,587,.1,.22,'square',.08); },
+  no:   n=>{ n(165,160,.08,.3,'square'); n(131,126,.13,.3,'square',.1); },                                 // something is missing
+  many: n=>{ [0,1,2,3].forEach(i=>SFX.hop((a,b,d,v,s,t=0)=>n(a,b,d,v,s,t+i*.075),i)); SFX.coin((a,b,d,v,s,t=0)=>n(a,b,d,v,s,t+.32)); },
+  win:  n=>[523,659,784,1047,1319].forEach((f,i)=>{ n(f,f,i<4?.1:.5,.2,'square',i*.085); n(f/2,f/2,i<4?.1:.5,.2,'triangle',i*.085); }),
+  boot: n=>{ const at=(f,ms,i)=>f((a,b,d,v,s,t=0)=>n(a,b,d,v,s,t+ms/1000),i);
+    [150,300,450].forEach((ms,i)=>at(SFX.hop,ms,i)); at(SFX.leap,600); at(SFX.swat,1090); at(SFX.coin,1130); }
+};
+function sfx(name,i){
+  sndCount++; if(!sndOn) return;
+  try{ const c=sndReady(); if(!c) return; const go=()=>SFX[name]((...a)=>note(c,sndOut,...a),i); if(c.state==='running') go(); else c.resume().then(go,()=>{}); }catch(e){}
+}
+/* At launch: only play if the phone already allows it. Otherwise the notes would queue up and
+   all go off at the first tap. Returns a function that hushes them, for when the boot is skipped. */
+function sfxBoot(){
+  if(!sndOn||!sndCtx||sndCtx.state!=='running') return ()=>{};
+  const c=sndCtx, g=c.createGain(); g.connect(sndOut); SFX.boot((...a)=>note(c,g,...a)); return ()=>g.gain.setTargetAtTime(0,c.currentTime,.02);
+}
+const SND_ICON=on=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/>${on?'<path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>':'<path d="M17 9.5l5 5M22 9.5l-5 5"/>'}</svg>`;
+function drawSound(){ const b=document.getElementById('soundBtn'); if(!b) return; b.innerHTML=SND_ICON(sndOn); b.setAttribute('aria-pressed',sndOn); b.title=sndOn?'Sounds on':'Sounds off'; }
+function toggleSound(){ sndOn=!sndOn; try{ localStorage.setItem('funance_sound',sndOn?'on':'off'); }catch(e){} drawSound(); if(sndOn) sfx('coin'); }
+// Any button without its own sound gets a soft tap. The first listener runs before the button's
+// own code and the second runs after it, so if the count hasn't moved, nothing has played yet.
+let sndBefore=0, sndBtn=null;
+document.addEventListener('click',e=>{ sndBefore=sndCount; sndBtn=e.target.closest&&e.target.closest('button,summary,[role=button]'); },true);
+document.addEventListener('click',()=>{ if(sndBtn && sndCount===sndBefore && sndBtn.id!=='soundBtn') sfx('tap'); });
+/* ============================================================
    Boot animation. The cat hops across the letters and swats the yellow dot into place: the dot
    is your money, and the name isn't finished until it is put away. bootFrame() draws one moment,
    so t (milliseconds) is the only thing that changes. It plays once per launch, any tap skips
@@ -588,12 +643,13 @@ function bootFrame(g,W,H,t,cat,dpr,fade=1){
 function bootPlay(force){
   try{ if(!force&&(sessionStorage.getItem('funance_boot')||/[?&]share=1/.test(location.search)||matchMedia('(prefers-reduced-motion:reduce)').matches)) return; sessionStorage.setItem('funance_boot','1'); }catch(e){ if(!force) return; }
   const el=document.createElement('div'); el.id='boot'; el.setAttribute('aria-hidden','true'); const cv=document.createElement('canvas'); el.append(cv); document.body.append(el);
-  let raf=0, start=0, out=0; const gone=()=>{ cancelAnimationFrame(raf); el.remove(); }, stop=setTimeout(gone,5000);   // whatever happens, it leaves
-  el.onclick=()=>{ clearTimeout(stop); gone(); };
+  let raf=0, start=0, hush=()=>{}; if(sndOn){ const c=sndReady(); if(c&&c.state!=='running') c.resume().catch(()=>{}); }
+  const gone=()=>{ cancelAnimationFrame(raf); el.remove(); }, stop=setTimeout(gone,5000);   // whatever happens, it leaves
+  el.onclick=()=>{ hush(); clearTimeout(stop); gone(); };
   const W=innerWidth, H=innerHeight, dpr=Math.min(3,devicePixelRatio||1), g=cv.getContext('2d'); cv.width=W*dpr; cv.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
   const cat=new Image(); cat.src=BOOT_CAT;
   Promise.race([Promise.allSettled([cat.decode(),document.fonts.load('700 40px Fraunces')]),new Promise(r=>setTimeout(r,700))]).then(()=>{
-    const frame=n=>{ if(!el.isConnected) return; start=start||n; const t=n-start;
+    const frame=n=>{ if(!el.isConnected) return; if(!start){ start=n; hush=sfxBoot(); } const t=n-start;
       if(t<BOOT.END+350){ bootFrame(g,W,H,Math.min(t,BOOT.END),cat,dpr); raf=requestAnimationFrame(frame); return; }
       // The name shrinks into its real place in the header while the app fades in behind it
       const p=Math.min(1,(t-BOOT.END-350)/420), e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2, m=bootFrame(g,W,H,BOOT.END,cat,dpr,1-p*2.4), h=document.querySelector('.wordmark'), b=h&&h.getBoundingClientRect();
@@ -609,6 +665,7 @@ bootPlay();
   <header>
     <div class="wordmark">Funance<span class="dot">.</span></div>
     <div class="savestate" id="saveState">saved</div>
+    <button id="soundBtn" onclick="toggleSound()" aria-label="Sounds"></button>
   </header>
 
   <!-- Month navigator -->
@@ -924,12 +981,12 @@ bootPlay();
 
   </section>
 
-  <button class="fab" id="fab" onclick="quickAdd()" aria-label="Add expense">+</button>
+  <button class="fab" id="fab" onclick="sfx('leap');quickAdd()" aria-label="Add expense">+</button>
   <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastUndo" onclick="undoDelete()">Undo</button></div>
   <nav class="tabbar" aria-label="Sections"><div class="tabs">
-    <button id="tab-home" onclick="showPage('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-    <button id="tab-spend" onclick="showPage('spend')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Spending</button>
-    <button id="tab-money" onclick="showPage('money')"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Money</button>
+    <button id="tab-home" onclick="sfx('hop',0);showPage('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button id="tab-spend" onclick="sfx('hop',2);showPage('spend')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Spending</button>
+    <button id="tab-money" onclick="sfx('hop',4);showPage('money')"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Money</button>
   </div></nav>
 
   <div id="buildStamp" style="text-align:center;font-size:12px;color:var(--muted);opacity:0.6;margin-top:14px;letter-spacing:0.5px;"></div>
@@ -999,7 +1056,8 @@ function toast(msg, before){
   document.getElementById("toast").hidden=false;
   toastTimer=setTimeout(hideToast, before?7000:3500);
 }
-function undoDelete(){ if(!undoCopy) return; state=JSON.parse(undoCopy); render(); save(); }
+function oops(msg){ sfx("no"); toast(msg); }
+function undoDelete(){ if(!undoCopy) return; sfx("undo"); state=JSON.parse(undoCopy); render(); save(); }
 
 let saveTimer=null;
 function save(){
@@ -1054,7 +1112,7 @@ function maxView(){
   const t=thisKey(), last=Object.keys(state.months).filter(k=>k>t && ['expenses','income'].some(f=>(state.months[k][f]||[]).length)).sort().pop();
   return last ? (last.slice(0,4)-t.slice(0,4))*12+(last.slice(5,7)-t.slice(5,7)) : 0;
 }
-function stepMonth(dir){ viewIndex=Math.min(viewIndex+dir, maxView()); render(); }
+function stepMonth(dir){ sfx('hop',dir>0?3:1); viewIndex=Math.min(viewIndex+dir, maxView()); render(); }
 
 function setBaseline(val){ const v=parseFloat(val); state.incomeBaseline=(isNaN(v)||v<0)?0:toLkr(v,state.baselineCur); save(); render(); }
 function setBaselineCur(val){ state.baselineCur=val; save(); render(); }
@@ -1801,6 +1859,7 @@ function qlCommit(){
     const wait=new Set(shown.filter(x=>(x.kind==='cancel'&&x.on&&!x.pick) || (x.kind==='bad'&&!x.done)).map(x=>x.smsId));
     clearSms(smsShown.filter(x=>!wait.has(x)));
   }
+  if(count) sfx('many');
   if(count) toast('Added '+ne+' expense'+(ne===1?'':'s')+(ni||nt||nc?' and '+(ni+nt+nc)+' other':'')+'.');
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
     +(acct?' · '+acct.name+' updated.':' · no account changed.'));
@@ -2119,7 +2178,7 @@ function addExpense(){
   const type=document.getElementById("expType").value;
   const acctId=document.getElementById("expAcct").value;
   const dStr=document.getElementById("expDate").value || todayISO();
-  if(!(amt>0)){ toast("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
+  if(!(amt>0)){ oops("Enter an amount first."); document.getElementById("expAmt").focus(); return; }
   const before=JSON.stringify(state);
   if(state.liquids.length && !explaining) state.lastExpAcct=acctId||null;   // next time the form opens on this account
   const isRough=spendMode==="rough";
@@ -2136,6 +2195,7 @@ function addExpense(){
   document.getElementById("expOtherCat").value="";
   setCat(state.categories[0]); document.getElementById("expType").value="One-off"; document.getElementById("expCur").value="LKR";
   render(); save();
+  sfx("swat");
   toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
 }
 
@@ -2145,7 +2205,7 @@ function addIncome(){
   const type=document.getElementById("incType").value;
   const acctId=document.getElementById("incAcct").value;
   const dStr=document.getElementById("incDate").value || todayISO();
-  if(!(amt>0)){ toast("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
+  if(!(amt>0)){ oops("Enter an amount first."); document.getElementById("incAmt").focus(); return; }
   const before=JSON.stringify(state);
   const name=type==="Other"?(document.getElementById("incOther").value.trim()||"Other"):(type||"Income");
   const d=new Date(dStr+"T12:00:00");
@@ -2156,6 +2216,7 @@ function addIncome(){
   document.getElementById("incAmt").value=""; document.getElementById("incCur").value="LKR";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
+  sfx("coin");
   toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
 }
 
@@ -2221,7 +2282,8 @@ function addGoal(){
   document.getElementById("goalName").value=""; document.getElementById("goalAmt").value=""; document.getElementById("goalCur").value="LKR";
   render(); save();
 }
-function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ g.saved=toLkr(parseFloat(val)||0,state.viewCur); render(); save(); } }
+function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ const was=g.saved||0; g.saved=toLkr(parseFloat(val)||0,state.viewCur);
+  if(g.saved>was) sfx(was<g.target&&g.saved>=g.target?'win':'coin'); render(); save(); } }
 
 /* Put back what an entry did to its account: spending returns, income leaves. If the account's
    currency was changed since, convert first. */
@@ -2263,7 +2325,7 @@ function editBox(e, field){
 function saveEdit(){
   const f=editing&&findEntry(editing.field,editing.id); if(!f){ closeEdit(); return; }
   const v=k=>document.getElementById(k).value, amt=parseFloat(v('edAmt')), field=editing.field, e=f.e;
-  if(!(amt>0)){ toast('Enter an amount first.'); document.getElementById('edAmt').focus(); return; }
+  if(!(amt>0)){ oops('Enter an amount first.'); document.getElementById('edAmt').focus(); return; }
   const before=JSON.stringify(state), old=new Date(e.date), [y,m,d]=(v('edDate')||qlDay(old)).split('-').map(Number);
   // the account only moves if the amount or the account changed: a hand-corrected balance stays put
   if(amt!==+Number(e.amount).toFixed(2) || (v('edAcct')||null)!==(e.acctId||null)){
@@ -2284,20 +2346,20 @@ function saveEdit(){
 function addMove(){
   const from=state.liquids.find(a=>a.id===document.getElementById("mvFrom").value), to=state.liquids.find(a=>a.id===document.getElementById("mvTo").value);
   const amt=parseFloat(document.getElementById("mvAmt").value);
-  if(!from||!to||from===to){ toast("Pick two different accounts."); return; }
-  if(!(amt>0)){ toast("Enter an amount first."); document.getElementById("mvAmt").focus(); return; }
+  if(!from||!to||from===to){ oops("Pick two different accounts."); return; }
+  if(!(amt>0)){ oops("Enter an amount first."); document.getElementById("mvAmt").focus(); return; }
   const before=JSON.stringify(state), lkr=toLkr(amt,from.cur||"LKR"), inAmt=+fromLkr(lkr,to.cur||"LKR").toFixed(2);
   const d=new Date((document.getElementById("mvDate").value||todayISO())+"T12:00:00"), m=ensureMonth(keyOf(d));
   from.amount=+(from.amount-amt).toFixed(2); to.amount=+(to.amount+inAmt).toFixed(2);
   (m.transfers=m.transfers||[]).push({ id:id(), name:from.name+" → "+to.name, amount:lkr, date:d.toISOString(), src:"move", fromId:from.id, toId:to.id, out:amt, in:inAmt, outCur:from.cur||"LKR", inCur:to.cur||"LKR" });
   document.getElementById("mvAmt").value="";
-  render(); save(); toast("Moved "+fmt(lkr,from.cur||"LKR")+" to "+to.name+".", before);
+  render(); save(); sfx("coin"); toast("Moved "+fmt(lkr,from.cur||"LKR")+" to "+to.name+".", before);
 }
 function removeMove(mk,rid){
   const m=state.months[mk], t=m&&(m.transfers||[]).find(x=>x.id===rid); if(!t) return;
   const before=JSON.stringify(state), back=(aid,v,cur)=>undoAcct({ acctId:aid, acctCur:cur, acctDeduct:v });
   if(t.src==="move"){ back(t.fromId,t.out,t.outCur); back(t.toId,-t.in,t.inCur); } else undoAcct(t);
-  m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); toast("Deleted.", before);
+  m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before);
 }
 function drawMoves(){
   const card=document.getElementById("moveCard"); if(!card) return;
@@ -2315,8 +2377,8 @@ function drawMoves(){
 function removeMonth(field,rid){ const m=Object.values(state.months).find(mo=>(mo[field]||[]).some(x=>x.id===rid)); if(!m) return;
   const before=JSON.stringify(state);
   undoAcct(m[field].find(x=>x.id===rid));
-  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); toast("Deleted.", before); }
-function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[key].filter(i=>i.id!==rid); render(); save(); toast("Deleted.", before); }
+  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before); }
+function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[key].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before); }
 
 function addCat(){ const name=document.getElementById("catName").value.trim();
   if(!name||state.categories.includes(name)) return; state.categories.push(name);
@@ -2654,7 +2716,7 @@ function playStory(d){
   q('.st-bars').innerHTML=scenes.map(()=>'<i></i>').join(''); const pips=[...el.querySelectorAll('.st-bars i')], HOLD=7000;
   function show(i){ if(i<0) i=0; if(i>=scenes.length) return; timers.forEach(clearTimeout); timers=[]; labs.innerHTML=''; line=null; now=i; held=0; t0=began=performance.now();
     if(i===0) S.forEach(s=>{ s.cur.o=0; }); [...B,...Object.values(F)].forEach(b=>{ if(b.cur.o) go(b,{...b.cur,o:0,c:'#ffffff'},0,300); });
-    const sc=scenes[i]; el.style.backgroundColor=sc.bg; el.classList.toggle('ink',!!sc.ink); sc.run(); pips.forEach((p,j)=>p.style.setProperty('--p',j<i?1:0)); }
+    const sc=scenes[i]; sfx(sc.end?'coin':'hop',i); el.style.backgroundColor=sc.bg; el.classList.toggle('ink',!!sc.ink); sc.run(); pips.forEach((p,j)=>p.style.setProperty('--p',j<i?1:0)); }
   function frame(n){ g.setTransform(cv.width/W,0,0,cv.height/H,0,0); g.clearRect(0,0,W,H); S.forEach(s=>{ step(s,n); paint(s); }); [...B,...Object.values(F)].forEach(s=>{ step(s,n); paint(s); });
     if(line){ g.globalAlpha=Math.min(.8,Math.max(0,(n-began-900)/900)); g.strokeStyle='#fff'; g.lineWidth=1.5; g.setLineDash(line.flat?[]:[5,5]); g.beginPath(); if(line.flat){ g.moveTo(line.x,line.y0); g.lineTo(line.x1,line.y0); } else { g.moveTo(line.x,line.y0); g.lineTo(line.x,line.y1); } g.stroke(); g.setLineDash([]); }
     g.globalAlpha=1; if(paused) t0=n-held; else held=n-t0;
@@ -3050,7 +3112,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227122325';
+const BUILD = 'funance-20261227123019';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -3507,6 +3569,7 @@ load();
 const vendorsReady=loadVendors();
 showPage((location.hash||'').slice(1) || (()=>{ try{ return sessionStorage.getItem('funance_page'); }catch(e){ return null; } })() || 'home');
 qlFromShare();
+drawSound();
 // Restore cached token — pure localStorage read, no network, no GIS, no popup.
 const _ct = getCachedToken();
 if(_ct){ driveToken = _ct; maybeWeeklyBackup(); }

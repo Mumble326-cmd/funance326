@@ -101,6 +101,13 @@ Public: other people use it too, so never break signed-out behaviour.
   `prefers-reduced-motion`, any tap ends it, and a 5 second limit removes it whatever happens.
 - `BOOT_CAT` is a 4-frame strip made from the cat art: jump, swat, sit, blink.
 
+## Sounds
+- `sfx(name)` plays a sound from `SFX`. No audio files: each one is a few notes made in the browser.
+- Any button without its own `sfx()` gets a soft tap automatically. Use `oops(msg)` when something is missing.
+- The speaker button in the header turns sounds off (localStorage `funance_sound`, this device only).
+- Browsers block sound until the first tap. An app on the home screen may play at launch, so `sfxBoot()`
+  checks first and stays silent if it isn't allowed.
+
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
   `index.html` (`BUILD`, shown in the footer) on every commit.
