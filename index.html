@@ -1168,6 +1168,11 @@ function save(){
 }
 /* Set an unreadable ledger aside. On a full phone there is no room for a second copy, so move it. */
 function keepDamaged(raw){
+  const kept=moveDamaged(raw); if(kept) try{ localStorage.setItem("ledger_v7_damaged_owner", ledgerOwner()); }catch(e){}   // whose it is: never offered to another account
+  return kept;
+}
+function dropDamaged(){ try{ ['ledger_v7_damaged','ledger_v7_damaged_owner'].forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+function moveDamaged(raw){
   try{ localStorage.setItem("ledger_v7_damaged", raw); return true; }catch(e){}
   try{ localStorage.removeItem("ledger_v7_damaged"); localStorage.removeItem("ledger_v7"); localStorage.setItem("ledger_v7_damaged", raw); return true; }
   catch(e){ try{ localStorage.setItem("ledger_v7", raw); }catch(e2){} return false; }
@@ -1393,7 +1398,7 @@ function sortShop(k,cat){
 }
 function drawSort(){
   const card=document.getElementById('sortCard'); if(!card||!state) return;
-  const list=shopsToSort(); card.hidden=!list.length; if(!list.length) return;
+  const list=shopsToSort(); card.hidden=!list.length; if(!list.length){ document.getElementById('sortList').innerHTML=''; return; }
   document.getElementById('sortCount').textContent=list.length+(list.length===1?' shop':' shops');
   document.getElementById('sortList').innerHTML=list.slice(0,6).map(x=>{
     const g=x.rule && x.rule.cat!=='Other' ? x.rule.cat : '';
@@ -2653,13 +2658,22 @@ function removeCurrency(code){
   render(); save();
 }
 function toggleRates(){ document.getElementById("ratesBox").classList.toggle("open"); }
+/* Things Reset must take with it that are not in the ledger: an old report or replay still on the page,
+   half-typed boxes, a shared bank text nobody opened, and the email of an unfinished password reset. */
+function wipeTraces(){
+  ['report','story'].forEach(k=>document.getElementById(k)?.remove());
+  hideToast(); document.getElementById('toastMsg').textContent='';
+  closeImport(); ['expName','expAmt','incAmt','incOther','impPaste','mvAmt'].forEach(k=>{ document.getElementById(k).value=''; });
+  if(!window.authHold) try{ localStorage.removeItem(RESET_ASK); }catch(e){}
+  if(window.caches) caches.open('funance-share').then(c=>c.delete('./shared')).catch(()=>{});
+}
 async function resetAll(){
   if(!confirm("Wipe everything to empty? If you are signed in, this also wipes your cloud copy. Funance keeps a copy on this phone for 30 days (see Recover an earlier copy), or until you sign out.")) return;
-  if(!await keepCopyFirst('reset')) return;
+  if(!await keepCopyFirst('reset', state, sbUser?undefined:'')) return;   // signed out: this device forgets the account below, so the copy goes with the device
   const old=state; state=seed(); applyDefaults(); ensureMonth(thisKey()); viewIndex=0; editing=null; qlClear(); render();
   if(!save()){ state=old; histCache=null; render(); return; }
   cancelClears(); applyPrivacy(); renderDriveUI();
-  try{ localStorage.removeItem('ledger_v7_damaged'); }catch(e){} clearCachedToken();
+  dropDamaged(); clearCachedToken(); wipeTraces();
   if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
   if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); }));
 }
@@ -3374,17 +3388,26 @@ function checkBackup(d, found={}){
   found.dropped=0; found.zeroed=0;
   if(!d||typeof d!=="object"||!d.months||typeof d.months!=="object"||Array.isArray(d.months)) throw new Error("Not a valid Funance backup");
   const cur=c=>/^[A-Z]{2,5}$/.test(c)?c:"LKR";
-  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x){ const n=readNumber(x[k]); if(!isFinite(n) && k==="amount") found.zeroed++; x[k]=isFinite(n)?n:0; } }); if("cur" in x) x.cur=cur(x.cur); if("note" in x){ const n=typeof x.note==="string"?cleanNote(x.note):""; if(n) x.note=n; else delete x.note; } return x; });
+  const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x){ const n=readNumber(x[k]); if(!isFinite(n) && k==="amount") found.zeroed++; x[k]=isFinite(n)?n:0; } }); if("cur" in x) x.cur=cur(x.cur); if("note" in x){ const n=typeof x.note==="string"?cleanNote(x.note):""; if(n) x.note=n; else delete x.note; }
+    if("savings" in x && x.savings!==true) delete x.savings;
+    if("time" in x && !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)) x.time=null;
+    return x; });
+  /* `day` must be a real day of the month it is filed under. An older version of Funance on another device
+     changes only `date`, so when the two are far apart `date` is the newer one. */
+  const fixDay=(x,mk)=>{ if("day" in x && !(typeof x.day==="string" && x.day.slice(0,7)===mk && qlDate(x.day.split("-").reverse().join("/"))===x.day && Math.abs(Date.parse(x.day)-new Date(x.date))<=2*864e5)) delete x.day; return x; };
   Object.keys(d.months).forEach(k=>{ const m=d.months[k];
     if(!/^\d{4}-\d{2}$/.test(k)||!m||typeof m!=="object"){ if(m) ["expenses","income","transfers"].forEach(f=>{ if(Array.isArray(m[f])) found.dropped+=m[f].length; }); delete d.months[k]; return; }
     ["expenses","income","transfers"].forEach(f=>{ if(m[f]===undefined) return; const all=Array.isArray(m[f])?m[f].length:0;
       if(Array.isArray(m[f])) m[f].forEach(x=>{ if(x&&typeof x==="object"&&!("amount" in x)) x.amount=null; });   // no amount at all would turn every total into NaN
-      m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>x.date && !isNaN(new Date(x.date))); found.dropped+=all-m[f].length; }); });
+      m[f]=list(m[f],["amount","acctDeduct","acctAdd","out","in"]).filter(x=>x.date && !isNaN(new Date(x.date))).map(x=>fixDay(x,k)); found.dropped+=all-m[f].length; }); });
   d.liquids=list(d.liquids,["amount"]); d.goals=list(d.goals,["target","saved"]);
   ["rules","aliases","cancels","cancelledKeys"].forEach(k=>{ if(k in d) d[k]=(Array.isArray(d[k])?d[k]:[]).filter(Boolean); });
   if("rules" in d) d.rules=d.rules.filter(x=>typeof x.kw==="string"&&typeof x.cat==="string");
   if("aliases" in d) d.aliases=d.aliases.filter(x=>typeof x.has==="string"&&typeof x.name==="string");
-  if("checked" in d){ const n={}; Object.entries(d.checked||{}).forEach(([k,v])=>{ if(/^\d{4}-\d{2}$/.test(k)&&Array.isArray(v)) n[k]=v.filter(x=>Number.isInteger(x)&&x>0&&x<32); }); d.checked=n; }
+  // Notes kept per month: { "2026-12": [...] }
+  const perMonth=(o,ok)=>{ const out={}; if(o && typeof o==="object") Object.keys(o).forEach(k=>{ if(/^\d{4}-\d{2}$/.test(k) && Array.isArray(o[k])) out[k]=[...new Set(o[k].filter(ok))]; }); return out; };
+  if("checked" in d) d.checked=perMonth(d.checked, n=>Number.isInteger(n)&&n>=1&&n<=31);
+  if("paidTicks" in d) d.paidTicks=perMonth(d.paidTicks, x=>typeof x==="string");
   if("balanceLog" in d) d.balanceLog=list(d.balanceLog,["from","to","explained"]);
   if("rates" in d){ const n={}; Object.entries(d.rates||{}).forEach(([k,v])=>{ if(/^[A-Z]{2,5}$/.test(k)&&Number(v)>0) n[k]=Number(v); }); n.LKR=1; d.rates=n; }
   if("viewCur" in d) d.viewCur=cur(d.viewCur); if("baselineCur" in d) d.baselineCur=cur(d.baselineCur);
@@ -3444,16 +3467,21 @@ async function snapshotLedger(reason, data=state, owner=ledgerOwner()){
 async function keepCopyFirst(reason, data, owner){
   return await snapshotLedger(reason, data, owner) || confirm('Funance could not keep a copy of the data that is about to be replaced. Carry on without one?');
 }
+/* Copies made before you had an account become yours once this device's data is in your account. */
+async function claimCopies(me){
+  try{ const mine=(await copyStore('readonly',st=>st.getAll())).filter(c=>!c.owner); if(mine.length) await copyStore('readwrite',st=>{ mine.forEach(c=>st.put({ ...c, owner:me })); }); }catch(e){}
+}
 async function dropCopies(which){   // old ones on start-up, and an account's own when it signs out
   try{ const gone=(await copyStore('readonly',st=>st.getAll())).filter(which); if(gone.length) await copyStore('readwrite',st=>{ gone.forEach(c=>st.delete(c.id)); }); }catch(e){}
 }
+function copyReader(){ return sbUser?sbUser.id:(syncMeta().userId||''); }
 async function myCopies(){
-  const me=sbUser?sbUser.id:(syncMeta().userId||'');
+  const me=copyReader();
   try{ return (await copyStore('readonly',st=>st.getAll())).filter(c=>c.owner===me && Date.now()-c.at<COPIES_MS).sort((a,b)=>b.at-a.at); }catch(e){ return []; }
 }
 async function showCopies(){
   const list=await myCopies(), when=t=>new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  let bad=null; try{ bad=localStorage.getItem('ledger_v7_damaged'); }catch(e){}
+  let bad=null; try{ const o=localStorage.getItem('ledger_v7_damaged_owner'); if(!o || o===copyReader()) bad=localStorage.getItem('ledger_v7_damaged'); }catch(e){}
   document.getElementById('copiesList').innerHTML=(list.map(c=>`<div class="set-row"><span>${esc(when(c.at))}<br><span class="meta">${esc(c.size)}, ${esc(COPY_WHY[c.reason]||'')}</span></span><button class="ghost" style="width:auto" onclick="recoverCopy(${Number(c.id)})">Use this copy</button></div>`).join('')
     || (bad?'':'<div class="hint">No earlier copies on this device.</div>'))
     + (bad?'<button class="ghost" onclick="downloadDamaged()">↓ Download the copy that could not be read</button>':'');
@@ -3506,7 +3534,7 @@ if ('serviceWorker' in navigator) {
   // can't trigger a reload loop. Cleared automatically when the app is closed.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (sessionStorage.getItem('sw-reloaded')) return;
-    if (qlRows.length || editing || new URLSearchParams(location.search).has('share') || ['expName','expAmt','incAmt','qlText'].some(x=>document.getElementById(x).value)) return;   // don't wipe what you're in the middle of
+    if (qlRows.length || editing || new URLSearchParams(location.search).has('share') || impRows.length || ['expName','expAmt','incAmt','qlText','authPass','passNew'].some(x=>document.getElementById(x).value)) return;   // don't wipe what you're in the middle of
     sessionStorage.setItem('sw-reloaded', '1');
     window.location.reload();
   });
@@ -3848,6 +3876,7 @@ async function doPush(force, base, tries=3){
     if(error && error.code!=='23505') throw error;      // 23505: another device made the row first
     if(!sbUser || sbUser.id!==me) return;
     if(error || !(data&&data.length)){ if(tries>1) return doPush(force, base, tries-1); throw new Error('your account is busy'); }
+    if(!meta.userId && hasLocalData()) await claimCopies(me);
     setSyncMeta({ userId:me, lastSyncedAt:updated_at, dirty:editNo!==sent, since:editNo!==sent?sentAt:null, pending:null });
     if(syncFail){ syncFail=''; syncMsg(''); }
     renderSyncUI(); clearWaiting(); return true;
@@ -3985,6 +4014,7 @@ async function signOut(){
   for(let i=0;i<3 && syncMeta().dirty;i++) if(!await pushNow()) break;
   const { error } = (await sb.auth.signOut())||{};
   if(error){ syncMsg('Could not sign out: '+error.message); return; }
+  try{ if(me && [null,'',me].includes(localStorage.getItem('ledger_v7_damaged_owner'))) dropDamaged(); }catch(e){}
   if(me) await dropCopies(c=>c.owner===me);   // only when YOU sign out: a dropped session must not cost you your copies
   document.getElementById('copiesCard').hidden=true;
   qlClear(); clearCachedToken();

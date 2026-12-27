@@ -116,19 +116,21 @@ const P = `"'><img data-pwn src=x onerror="window.__pwn=1"><svg data-pwn onload=
 const day = back => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-02`; };
 function hostile() {
   // Browsers ignore brackets in a date, so a "valid" date can carry markup too.
-  const e = (i, category, type, amount, on) => ({ id: P + i, name: P + i, amount, category, type, date: `${on} (${P.replace(/[()]/g, '')})`, time: P, card: P, src: P, note: P,
+  const e = (i, category, type, amount, on) => ({ id: P + i, name: P + i, amount, category, type, date: `${on} (${P.replace(/[()]/g, '')})`, day: i % 2 ? on + P : P, time: P, card: P, src: P, note: P,
     acctId: P + 'a', acctCur: P, acctDeduct: P, fx: { cur: P, amt: P }, ref: P });
   const month = on => ({ expenses: [0, 1, 2].map(i => e(i, P + 'cat', 'One-off', 20000, on)).concat([3, 4, 5, 6, 7, 8].map(i => e(i, P + 'cat', 'One-off', 300, on)), [9, 10].map(i => e(i, P + 'reg', 'Recurring', 500, on)), e(11, 'Other', P, 700, on), e(12, 'Savings', P, 700, on)),
     income: [e(20, P, 'Salary', 90000, on), e(21, P, P, 900, on)], transfers: [e(30, P, P, 100, on)] });
   return { months: { [day(0).slice(0, 7)]: month(day(0)), [day(1).slice(0, 7)]: month(day(1)), [P]: month(day(0)) }, categories: [P + 'cat', P + 'reg', 'Other', P], currencies: ['LKR', P, 'USD'], rates: { [P]: P, USD: 300 },
     viewCur: P, baselineCur: P, incomeBaseline: P, budgets: { [P + 'cat']: P, [P + 'reg']: 100 }, acctExclude: [P], payday: P, driveHint: P, quickAcct: P,
-    liquids: [{ id: P + 'a', name: P, amount: P, cur: P }, { id: P + 'b', name: P, amount: 5, cur: 'USD' }], goals: [{ id: P, name: P, target: 1000, saved: 10 }],
+    liquids: [{ id: P + 'a', name: P, amount: P, cur: P, savings: P }, { id: P + 'b', name: P, amount: 5, cur: 'USD', savings: true }], goals: [{ id: P, name: P, target: 1000, saved: 10 }],
+    checked: { [day(0).slice(0, 7)]: [P, 2, 2], [P]: [P] }, paidTicks: { [day(0).slice(0, 7)]: [P, P + 9, { a: P }], [P]: P },
     rules: [{ id: P, kw: P, cat: P, type: P }], aliases: [{ has: 'x', name: P }], cancels: [P], cancelledKeys: [P],
     balanceLog: [{ id: P, date: day(0), acctId: P, name: P, cur: P, from: 1, to: 500, by: P, explained: P }] };
 }
 /* Every screen in turn. Returns the ones where injected markup or code appeared. */
 async function tour(p, texts) {
-  const bad = [], steps = {
+  const bad = []; await p.evaluate(() => { window.__csp = []; addEventListener('securitypolicyviolation', e => __csp.push(e.violatedDirective + ' ' + e.blockedURI)); });
+  const steps = {
     home: () => showPage('home'), spending: () => showPage('spend'), edit: () => openEdit('expenses', allExpenses()[0].id), 'edit income': () => openEdit('income', viewMonth().income[0].id),
     search: () => { closeEdit(); setExpQuery('img'); }, 'no match': () => setExpQuery('<img data-pwn src=x>zz'), pie: () => { setExpQuery(''); showChart('pie'); }, trend: () => showChart('trend'), money: () => showPage('money'),
     'month report': () => buildReport(false), 'all report': () => buildReport(true), 'last month': () => { document.getElementById('report').remove(); stepMonth(-1); }, 'last month report': () => buildReport(false), 'this month': () => stepMonth(1),
@@ -143,7 +145,7 @@ async function tour(p, texts) {
   // Run every button's own code that carries hostile text.
   const fired = await p.evaluate(() => { window.confirm = () => false; window.prompt = () => null; let n = 0;
     for (const a of [...document.querySelectorAll('[onclick]')].map(b => b.getAttribute('onclick')).filter(a => a.includes('pwn'))) { n++; try { new Function(a)(); } catch {} } return n; });
-  await look('buttons');
+  await look('buttons'); assert.deepEqual(await p.evaluate(() => __csp), [], 'the page asked for something its own policy blocks');
   return { bad, fired };
 }
 const TEXTS = [P, `Purchase at ${P} for LKR 500.00 on 01/12/26 08:15 PM has been authorised`, `Purchase at ${P} for USD 5.00 on 01/12/26 has been authorised`, `Your transaction at ${P} has been cancelled`, 'LKR 50.00 credited to A/c 1'].join('\n\n');
@@ -154,6 +156,23 @@ test('a hostile backup shows as plain text on every screen', async () => {
   assert.equal(await p.evaluate(() => allExpenses().length), 26);
   const { bad, fired } = await tour(p, TEXTS);
   assert.deepEqual(bad, []); assert.ok(fired > 15, 'expected many buttons to test, got ' + fired); assert.deepEqual(p.errors, []);
+});
+
+/* An earlier copy is stored as it was, so a hostile one must be harmless when listed AND when brought back. */
+test('a hostile earlier copy shows as plain text, and so does the ledger it restores', async () => {
+  const p = await openApp(browser, site.url, { ledger }); p.on('dialog', d => d.accept());
+  const id = await p.evaluate(([data, P]) => copyStore('readwrite', s => s.add({ at: Date.now(), reason: P, owner: '', size: P, data })), [JSON.stringify(hostile()), P]);
+  await p.evaluate(() => showCopies());
+  assert.ok((await p.locator('#copiesList').textContent()).includes('data-pwn')); assert.equal(await p.locator('[data-pwn]').count(), 0);
+  await p.evaluate(i => recoverCopy(i), id); await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => allExpenses().length), 26);
+  const { bad } = await tour(p, TEXTS); assert.deepEqual(bad, []); assert.deepEqual(p.errors, []);
+});
+
+test('a hostile note about unsent changes does no harm', async () => {
+  const cloud = fakeCloud(), p = await openApp(browser, site.url, { cloud, ledger, sync: { userId: 'user-1', dirty: true, since: P, lastSyncedAt: P, pending: { user: 'user-1', at: [P] }, clear: { funance_sms: [P], funance_inbox: [P] } } });
+  await p.waitForTimeout(1200); await p.evaluate(() => { showPage('home'); drawSyncStatus(); });
+  assert.equal(await p.evaluate(() => (window.__pwn || 0) + document.querySelectorAll('[data-pwn]').length), 0); assert.deepEqual(p.errors, []);
 });
 
 test('a hostile account copy, inbox and bank texts show as plain text', async () => {
