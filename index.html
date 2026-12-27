@@ -1073,6 +1073,8 @@ function qlDay(d){ return keyOf(d)+"-"+String(d.getDate()).padStart(2,"0"); }
 function dateOf(e){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(e.day||'')) return new Date(e.date);
   const [y,m,d]=e.day.split('-').map(Number), t=/^\d{2}:\d{2}$/.test(e.time||'')?e.time.split(':').map(Number):[12,0];
+  // An older version of the app can move an entry without knowing about `day`. More than a time zone apart: believe `date`.
+  if(Math.abs(Date.UTC(y,m-1,d,12)-Date.parse(e.date))>27*36e5) return new Date(e.date);
   return new Date(y,m-1,d,t[0],t[1]);
 }
 function todayISO(){ return qlDay(new Date()); }
@@ -2637,7 +2639,8 @@ async function resetAll(){
   if(!save()){ state=old; histCache=null; render(); return; }
   cancelClears(); applyPrivacy(); renderDriveUI();
   try{ localStorage.removeItem('ledger_v7_damaged'); }catch(e){} clearCachedToken();
-  if(!sbUser) try{ localStorage.removeItem('funance_sync'); }catch(e){}   // signed out: this must not empty your cloud copy later
+  // signed out: this must not empty your cloud copy later. `was` lets Recover still find the copy just kept.
+  if(!sbUser) try{ localStorage.setItem('funance_sync', JSON.stringify({ was:ledgerOwner() })); }catch(e){}
   if(sb&&sbUser) ['funance_sms','funance_inbox'].forEach(t=>sb.from(t).delete().eq('user_id',sbUser.id).then(()=>{ checkInbox(); checkSms(); }));
 }
 
@@ -3405,7 +3408,7 @@ function copyStore(mode, work){
   });
 }
 /* Whose ledger is on this device: the account it last synced with, else whoever is signed in. */
-function ledgerOwner(){ return syncMeta().userId || (sbUser&&sbUser.id) || ''; }
+function ledgerOwner(){ const m=syncMeta(); return m.userId || (sbUser&&sbUser.id) || m.was || ''; }
 /* Resolves true once the copy is safely stored (or there was nothing to keep), false if it could not be. */
 async function snapshotLedger(reason, data=state, owner=ledgerOwner()){
   const z=ledgerSize(data); if(!z.entries && !z.accounts && !z.goals) return true;   // an empty copy must not push out a real one
@@ -3424,7 +3427,7 @@ async function dropCopies(which){   // old ones on start-up, and an account's ow
   try{ const gone=(await copyStore('readonly',st=>st.getAll())).filter(which); if(gone.length) await copyStore('readwrite',st=>{ gone.forEach(c=>st.delete(c.id)); }); }catch(e){}
 }
 async function myCopies(){
-  const me=sbUser?sbUser.id:(syncMeta().userId||'');
+  const me=sbUser?sbUser.id:ledgerOwner();
   try{ return (await copyStore('readonly',st=>st.getAll())).filter(c=>c.owner===me && Date.now()-c.at<COPIES_MS).sort((a,b)=>b.at-a.at); }catch(e){ return []; }
 }
 async function showCopies(){
@@ -3773,7 +3776,6 @@ function sbInit(){
     sbUser = session ? session.user : null; authKnown=true;
     if((sbUser && sbUser.id) !== before){
       syncBlocked = false; syncFail='';
-      if(before) setSyncMeta({ pending:null });   // another account must never inherit these
       const box=document.getElementById('syncChoice'); if(box) box.style.display='none';
       if(before && !sbUser){ qlClear(); clearCachedToken(); checkInbox(); checkSms(); checkSmsDevice(); }   // signed out, by whatever route
     }
@@ -3816,7 +3818,7 @@ async function doPush(force, base, tries=3){
       else if(meta.userId!==me){ askWhichCopy(cloud); return; }
       else if(meta.lastSyncedAt && !sameStamp(cloud.updated_at, meta.lastSyncedAt)){ askWhichCopy(cloud, 'Your account was updated on another device since this one last synced.'); return; }
     }
-    const updated_at=new Date().toISOString(), sent=editNo, sentAt=Date.now(), p=meta.pending;
+    const updated_at=new Date().toISOString(), sent=editNo, sentAt=Date.now(), p=meta.pending, stored=()=>localStorage.getItem('ledger_v7'), sentText=stored();
     if(!setSyncMeta({ pending:{ user:me, at:(p&&p.user===me?p.at:[]).concat(updated_at).slice(-20) } })) throw new Error('this phone has no room left');
     const row={ user_id:me, data:cloudPayload(), updated_at }, t=sb.from('ledgers');
     // cloud.updated_at goes back exactly as it came: rounding it to a Date would lose digits and never match
@@ -3824,7 +3826,10 @@ async function doPush(force, base, tries=3){
     if(error && error.code!=='23505') throw error;      // 23505: another device made the row first
     if(!sbUser || sbUser.id!==me) return;
     if(error || !(data&&data.length)){ if(tries>1) return doPush(force, base, tries-1); throw new Error('your account is busy'); }
-    setSyncMeta({ userId:me, lastSyncedAt:updated_at, dirty:editNo!==sent, since:editNo!==sent?sentAt:null, pending:null });
+    // Edited meanwhile, here or in a second tab? (Tabs share the stored ledger, but not editNo.) Then there is more to send.
+    const more=editNo!==sent || stored()!==sentText;
+    setSyncMeta({ userId:me, lastSyncedAt:updated_at, dirty:more, since:more?sentAt:null, pending:null });
+    if(more){ clearTimeout(pushTimer); pushTimer=setTimeout(()=>pushNow(), 2000); }
     if(syncFail){ syncFail=''; syncMsg(''); }
     renderSyncUI(); clearWaiting(); return true;
   }catch(e){ if(sbUser && sbUser.id===me) syncFailed(e); }
@@ -3856,7 +3861,7 @@ function applyCloud(row){
     load();          // re-applies defaults, then renders
   }catch(e){         // a damaged cloud copy never replaces a good local one
     if(mine) localStorage.setItem('ledger_v7', mine); state=null; load();
-    syncMsg('Your account copy could not be read or stored, so this device kept its own.'); return false;
+    syncFail='Your account copy could not be read or stored, so this device kept its own.'; syncMsg(syncFail); syncChanged(); return false;
   }finally{ pulling = false; }
   renderDriveUI();
   setSyncMeta({ userId: sbUser.id, lastSyncedAt: row.updated_at, dirty:false, since:null, pending:null }); syncFail=''; notStored=0;
@@ -3875,7 +3880,7 @@ async function syncNow(){
     if(ownUpload(cloud)) await pushNow();                 // our own upload got there, only its reply was lost
     else if(meta.userId === sbUser.id){
       // This device has synced with this account before.
-      if(meta.dirty) await pushNow();                     // unsent local edits (pushNow checks for conflicts)
+      if(meta.dirty || !cloud) await pushNow();           // unsent local edits, or the account lost its row (pushNow checks for conflicts)
       else if(cloudHas && !sameStamp(cloud.updated_at, meta.lastSyncedAt) && !editing){   // changed elsewhere
         const edits=editNo;
         // Normally nothing is lost here, the account already had this copy. If most of it is suddenly gone, keep one.
