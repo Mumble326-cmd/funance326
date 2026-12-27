@@ -79,6 +79,11 @@ Public: other people use it too, so never break signed-out behaviour.
 - `explainGap()` turns the gap into an entry on no account, because the balance is already right.
 - `state.aliases` holds the owner's own renames for bank names. Never hard-code those.
 
+## PDF report
+- `buildReport()` writes a separate document into `#report`; the print styles hide the app and show
+  only that. New cards on screen do NOT appear in the PDF unless added to `reportMonth()` or `reportAll()`.
+- The browser's own "Save as PDF" makes the file. `document.title` becomes the file name.
+
 ## Versioning (automated)
 - `.githooks/pre-commit` stamps `funance-YYYYMMDDHHMMSS` into BOTH `sw.js` (`CACHE`) and
   `index.html` (`BUILD`, shown in the footer) on every commit.

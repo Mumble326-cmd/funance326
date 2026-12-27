@@ -422,18 +422,52 @@
   .fx-pill.paid { background:rgba(47,208,127,0.14); color:var(--accent); }
   .fx-pill.due { background:rgba(224,189,122,0.14); color:var(--gold); }
 
+  /* The PDF. It is its own document (#report, built by buildReport), not the app screen:
+     printing hides the whole app and shows only the report. */
+  #report { display:none; }
+  @page { size:A4; margin:15mm 14mm 16mm;
+    @bottom-left { content:"Funance"; font:8pt 'Spline Sans Mono',monospace; color:#66736d; }
+    @bottom-right { content:counter(page) " / " counter(pages); font:8pt 'Spline Sans Mono',monospace; color:#66736d; } }
   @media print {
-    .tabbar, .fab, .toast { display:none !important; }
-    .page[hidden] { display:block !important; }
-    body { background:#fff; color:#111; max-width:none; padding:0; }
-    .no-print, .add-form, .entry-form, .mode-toggle, .footer-actions, .rates, .cur-pick, .x, .savestate, .chart-tabs, .monthnav button { display:none !important; }
-    .card, .hero, .undertop .mini { border:1px solid #ccc; background:#fff; box-shadow:none; page-break-inside:avoid; }
-    .hero .big, .hero .big.negative { color:#111; }
-    .card h2, .card .hint, .entry-row .meta { color:#555; }
-    .cat-head .ctot, .undertop .mini .v.goal { color:#444; }
-    .wordmark .dot { color:#111; }
-    .acct-row .acct-name, .acct-row .acct-amt, .acct-row select { border:none; background:transparent; color:#111; }
-    .monthnav .mlabel { font-size:18px; }
+    html, body { background:#fff !important; }
+    body { color:#16211c; max-width:none; margin:0; padding:0; }
+    body > *:not(#report) { display:none !important; }
+    #report { display:block; font:8.5pt/1.45 var(--mono); font-variant-numeric:tabular-nums;
+      -webkit-print-color-adjust:exact; print-color-adjust:exact; }   /* exact = keep the bars' colour */
+    #report h1 { font:600 25pt/1.1 var(--display); letter-spacing:-0.4pt; }
+    #report h2 { font:600 12.5pt/1.2 var(--display); margin:0 0 6pt; break-after:avoid; }
+    #report p { max-width:125mm; }
+    #report .soft { color:#5d6963; }
+    #report .over { color:#a93a28; }
+    #report .r-top { display:flex; justify-content:space-between; align-items:flex-end; padding-bottom:8pt; border-bottom:1.5pt solid #16211c; }
+    #report .r-top .soft { text-align:right; font-size:8pt; }
+    #report .r-lead { font:400 12.5pt/1.4 var(--display); margin:11pt 0 13pt; }
+    #report .r-figs { display:grid; grid-template-columns:repeat(3,1fr); margin-bottom:17pt; }
+    #report .r-figs > div + div { border-left:.6pt solid #c9d1cc; padding-left:12pt; }
+    #report .r-figs b { display:block; font:600 19pt/1.2 var(--display); }
+    #report .r-sec { margin-bottom:17pt; break-inside:avoid; }
+    #report .r-two { display:grid; grid-template-columns:1fr 1fr; gap:0 11mm; }
+    #report table { width:100%; border-collapse:collapse; }
+    #report th { font-weight:400; color:#5d6963; font-size:7.5pt; text-align:left; padding:0 0 3pt; }
+    #report td { padding:3.6pt 0; border-top:.5pt solid #dce2de; vertical-align:middle; }
+    #report th.n, #report td.n { text-align:right; white-space:nowrap; padding-left:9pt; }
+    #report tr { break-inside:avoid; }
+    #report tfoot td { border-top:1pt solid #16211c; font-weight:600; }
+    #report .r-bar { position:relative; height:7pt; background:#eaefec; }
+    #report .r-bar i { position:absolute; left:0; top:0; bottom:0; background:#0e7c46; }
+    #report .r-bar u { position:absolute; top:-2pt; bottom:-2pt; width:1.2pt; background:#16211c; }   /* budget mark */
+    #report .r-trend { display:flex; gap:9pt; align-items:flex-end; }
+    #report .r-trend > div { flex:1; text-align:center; font-size:7.5pt; }
+    #report .r-trend i { display:block; background:#a9cdb9; margin:2pt 0 3pt; }
+    #report .r-trend .on i { background:#0e7c46; }
+    #report .r-trend .on { font-weight:600; }
+    #report .r-new { break-before:page; }
+    #report .r-days { columns:2; column-gap:11mm; }
+    #report .r-day { break-inside:avoid; margin-bottom:6pt; }
+    #report .r-day > div { display:flex; gap:6pt; padding:.7pt 0; font-size:8pt; line-height:1.35; }
+    #report .r-day > div:first-child { font-weight:600; border-bottom:.6pt solid #16211c; margin-bottom:1.5pt; }
+    #report .r-day span:first-child { flex:1; min-width:0; overflow-wrap:anywhere; }
+    #report .r-day span:last-child { white-space:nowrap; }
   }
 
   /* Phones: 16px fields (iPhones zoom in on anything smaller), room for the currency name */
@@ -771,8 +805,8 @@
   </div>
 
   <div class="footer-actions no-print">
-    <button class="ghost" onclick="printMonth()">↓ PDF — this month</button>
-    <button class="ghost" onclick="printAll()">↓ PDF — everything</button>
+    <button class="ghost" onclick="printMonth()">↓ PDF of this month</button>
+    <button class="ghost" onclick="printAll()">↓ PDF of all months</button>
     <button class="ghost" onclick="downloadJSON()">↓ JSON backup</button>
     <button class="ghost" onclick="importJSON()">↑ Restore backup</button>
     <button class="ghost" onclick="downloadSnapshot()">↓ HTML snapshot</button>
@@ -2210,8 +2244,107 @@ function downloadJSON(){ const a=document.createElement("a");
 function downloadSnapshot(){ const html="<!DOCTYPE html>\n"+document.documentElement.outerHTML;
   const blob=new Blob([html],{type:"text/html"}); const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download="ledger_snapshot.html"; a.click(); URL.revokeObjectURL(a.href); }
-function printMonth(){ window.print(); }
-function printAll(){ alert("Tip: the PDF shows the month you're viewing. For a full record, use JSON backup."); window.print(); }
+
+/* ============================================================
+   PDF report. buildReport() writes a separate document into #report, and the print
+   styles show only that. The browser's "Save as PDF" does the rest, so no library is needed.
+   Every number is worked out from the ledger here, never copied from the screen.
+   ============================================================ */
+function printMonth(){ printReport(false); }
+function printAll(){ printReport(true); }
+function printReport(all){
+  if(state.privacyMode && !confirm('Your figures are hidden on screen, but the PDF will show them. Continue?')) return;
+  buildReport(all);
+  document.title='Funance '+(all?'all months':labelOf(viewKey()));   // becomes the file name
+  window.print();
+}
+// Printing from the browser's own menu gets the month report too.
+window.addEventListener('beforeprint',()=>{ if(document.title==='Funance' && state) buildReport(false); });
+window.addEventListener('afterprint',()=>setTimeout(()=>{ document.title='Funance'; },1000));
+
+function rNum(lkr){ const c=state.viewCur; return Math.abs(fromLkr(lkr,c)).toLocaleString('en-GB',{minimumFractionDigits:c==='LKR'?0:2,maximumFractionDigits:c==='LKR'?0:2}); }
+function rSigned(lkr){ return (lkr<0?'−':'')+rNum(lkr); }
+function rHead(title, sub){ return `<div class="r-top"><h1>${esc(title)}</h1><div class="soft">${sub}<br>All amounts in ${esc(state.viewCur)}</div></div>`; }
+function rFigs(inn, out){ const left=inn-out;
+  return `<div class="r-figs"><div><span class="soft">Money in</span><b>${inn?rNum(inn):'None logged'}</b></div>
+    <div><span class="soft">Money out</span><b>${rNum(out)}</b></div>
+    <div><span class="soft">${left<0&&inn?'Overspent by':'Left over'}</span><b class="${left<0&&inn?'over':''}">${inn?rNum(left):'n/a'}</b></div></div>`; }
+/* Every entry of a month, day by day. */
+function rDays(m){
+  const days=dict(), add=(e,inn)=>{ const k=qlDay(new Date(e.date)); (days[k]=days[k]||[]).push({...e,inn}); };
+  (m.expenses||[]).forEach(e=>add(e,false)); (m.income||[]).forEach(e=>add(e,true));
+  return '<div class="r-days">'+Object.keys(days).sort().map(k=>{
+    const out=sumAmt(days[k].filter(e=>!e.inn));
+    const d=new Date(+k.slice(0,4),k.slice(5,7)-1,+k.slice(8)).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+    return `<div class="r-day"><div><span>${d}</span><span>${out?rNum(out):''}</span></div>`+
+      days[k].sort((a,b)=>b.inn-a.inn||b.amount-a.amount).map(e=>`<div><span>${e.rough?'~ ':''}${esc(e.name||'Rough estimate')} <span class="soft">${esc(e.inn?'money in':e.category)}</span></span><span>${e.inn?'+':''}${rNum(e.amount)}</span></div>`).join('')+'</div>';
+  }).join('')+'</div>';
+}
+function buildReport(all){
+  let el=document.getElementById('report');
+  if(!el){ el=document.createElement('div'); el.id='report'; document.body.append(el); }
+  el.innerHTML=all?reportAll():reportMonth();
+}
+function reportMonth(){
+  const vk=viewKey(), m=state.months[vk]||{}, ex=m.expenses||[], isNow=vk===thisKey(), today=new Date();
+  const out=sumAmt(ex), inn=sumAmt(m.income), name=labelOf(vk), monthName=name.split(' ')[0];
+  // A month still running is compared with the same day last month, not with the whole of it.
+  const pk=keyFromIndex(viewIndex-1), hasPrev=((state.months[pk]||{}).expenses||[]).length>0;
+  const now=catSpendTo(vk), prev=catSpendTo(pk,isNow?today.getDate():null);
+  const prevOut=Object.values(prev).reduce((a,b)=>a+b,0), diff=out-prevOut, prevName=labelOf(pk).split(' ')[0];
+  const head=rHead(name, isNow?'Up to '+today.toLocaleDateString('en-GB',{day:'numeric',month:'long'}):'Full month');
+  if(!ex.length && !inn) return head+'<p class="r-lead">Nothing logged this month.</p>';
+
+  const cats=Object.keys(now).sort((a,b)=>now[b]-now[a]), top=cats[0];
+  const lead=!ex.length?'No spending logged this month.':
+    `${esc(top)} took the most, ${Math.round(now[top]/out*100)}% of what you spent.`+
+    (hasPrev?` In total you spent ${rNum(diff)} ${diff<0?'less':'more'} than ${isNow?'by this point in':'in'} ${prevName}.`:'');
+
+  const scale=Math.max(1,...cats.map(c=>Math.max(now[c],budgetOf(c)))), anyBud=cats.some(c=>budgetOf(c));
+  const catRows=cats.map(c=>{ const b=budgetOf(c), d=now[c]-(prev[c]||0);
+    return `<tr><td style="width:24%">${esc(c)}</td><td><div class="r-bar"><i style="width:${now[c]/scale*100}%"></i>${b?`<u style="left:${b/scale*100}%"></u>`:''}</div></td>
+      <td class="n">${rNum(now[c])}</td><td class="n soft">${Math.round(now[c]/out*100)}%</td>
+      ${hasPrev?`<td class="n">${Math.round(d)?(d>0?'+':'−')+rNum(d):'same'}</td>`:''}
+      ${anyBud?`<td class="n ${b&&now[c]>b?'over':'soft'}">${b?(now[c]>b?rNum(now[c]-b)+' over':rNum(b-now[c])+' left'):''}</td>`:''}</tr>`; }).join('');
+
+  const keys=[-5,-4,-3,-2,-1,0].map(i=>keyFromIndex(viewIndex+i)).filter(k=>((state.months[k]||{}).expenses||[]).length);
+  const tot=keys.map(k=>sumAmt(state.months[k].expenses)), hi=Math.max(1,...tot);
+  const trend=keys.length<2?'':`<div class="r-sec"><h2>Spending by month</h2><div class="r-trend">`+
+    keys.map((k,i)=>`<div class="${k===vk?'on':''}">${rNum(tot[i])}<i style="height:${Math.max(1,tot[i]/hi*62)}pt"></i>${shortLabel(k)}${k===thisKey()?' so far':''}</div>`).join('')+'</div></div>';
+
+  // Same shop under different bank names counts as one place.
+  const places=dict(); ex.filter(e=>!isFixedExp(e)).forEach(e=>{ const n=canonName(e.name)||'Rough estimate', k=shopKey(n)||n;
+    const p=places[k]||(places[k]={n,c:0,t:0}); p.c++; p.t+=e.amount; });
+  const list=Object.values(places).sort((a,b)=>b.t-a.t).slice(0,8);
+  const fixed=ex.filter(isFixedExp).sort((a,b)=>b.amount-a.amount), fx=sumAmt(fixed), few=fixed.slice(0,8), rest=fixed.slice(8);
+  const tbl=(title,cols,rows,foot)=>`<div class="r-sec"><h2>${title}</h2><table><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody>${foot||''}</table></div>`;
+  const two=(list.length?tbl('Where you spent most','<th>Place</th><th class="n">Times</th><th class="n">Total</th>',
+      list.map(p=>`<tr><td>${esc(p.n)}</td><td class="n soft">${p.c}</td><td class="n">${rNum(p.t)}</td></tr>`).join('')):'')+
+    (fixed.length?tbl('Regular costs','<th>Cost</th><th class="n">Paid</th>',
+      few.map(e=>`<tr><td>${esc(canonName(e.name))}</td><td class="n">${rNum(e.amount)}</td></tr>`).join('')+(rest.length?`<tr><td class="soft">${rest.length} more</td><td class="n">${rNum(sumAmt(rest))}</td></tr>`:''),
+      `<tfoot><tr><td>${Math.round(fx/out*100)}% of spending</td><td class="n">${rNum(fx)}</td></tr></tfoot>`):'');
+
+  return head+`<p class="r-lead">${lead}</p>`+rFigs(inn,out)+
+    (cats.length?tbl('Where it went',`<th>Category</th><th style="width:32%">${anyBud?'Black line marks the budget':''}</th><th class="n">Spent</th><th class="n">Share</th>${hasPrev?`<th class="n">vs ${isNow?'same day, ':''}${shortLabel(pk)}</th>`:''}${anyBud?'<th class="n">Budget</th>':''}`,catRows):'')+
+    trend+`<div class="r-two">${two}</div>`+
+    `<div class="r-new"><h2>Every entry in ${monthName}</h2>${rDays(m)}</div>`;
+}
+function reportAll(){
+  const has=k=>['expenses','income'].some(f=>(state.months[k][f]||[]).length);
+  const keys=Object.keys(state.months).filter(has).sort();
+  if(!keys.length) return rHead('All months','')+'<p class="r-lead">Nothing logged yet.</p>';
+  const row=keys.map(k=>({k,inn:sumAmt(state.months[k].income),out:sumAmt(state.months[k].expenses)}));
+  const inn=row.reduce((s,x)=>s+x.inn,0), out=row.reduce((s,x)=>s+x.out,0), hi=Math.max(1,...row.map(x=>x.out));
+  const cat=dict(); keys.forEach(k=>Object.entries(catSpendTo(k)).forEach(([c,v])=>{ cat[c]=(cat[c]||0)+v; }));
+  const cats=Object.keys(cat).sort((a,b)=>cat[b]-cat[a]), ch=Math.max(1,...Object.values(cat));
+  const bar=(v,m)=>`<div class="r-bar"><i style="width:${v/m*100}%"></i></div>`;
+  return rHead('All months',labelOf(keys[0])+(keys.length>1?' to '+labelOf(keys[keys.length-1]):''))+'<div style="height:13pt"></div>'+rFigs(inn,out)+
+    `<div class="r-sec" style="break-inside:auto"><h2>Month by month</h2><table><thead><tr><th>Month</th><th style="width:32%">Spending</th><th class="n">In</th><th class="n">Out</th><th class="n">Left over</th></tr></thead><tbody>`+
+    row.map(x=>`<tr><td style="width:24%">${labelOf(x.k)}</td><td>${bar(x.out,hi)}</td><td class="n">${x.inn?rNum(x.inn):''}</td><td class="n">${rNum(x.out)}</td><td class="n ${x.inn&&x.inn<x.out?'over':''}">${x.inn?rSigned(x.inn-x.out):''}</td></tr>`).join('')+'</tbody></table></div>'+
+    (cats.length?`<div class="r-sec" style="break-inside:auto"><h2>By category</h2><table><thead><tr><th>Category</th><th style="width:32%"></th><th class="n">Total</th><th class="n">Share</th><th class="n">Per month</th></tr></thead><tbody>`+
+    cats.map(c=>`<tr><td style="width:24%">${esc(c)}</td><td>${bar(cat[c],ch)}</td><td class="n">${rNum(cat[c])}</td><td class="n soft">${Math.round(cat[c]/out*100)}%</td><td class="n">${rNum(cat[c]/keys.length)}</td></tr>`).join('')+'</tbody></table></div>':'')+
+    keys.slice().reverse().map(k=>`<div class="r-new"><h2>Every entry in ${labelOf(k)}</h2>${rDays(state.months[k])}</div>`).join('');
+}
 
 async function refreshRates(){
   const btn=document.getElementById("refreshBtn"); btn.textContent="↻ fetching…";
@@ -2590,7 +2723,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227095930';
+const BUILD = 'funance-20261227103120';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
