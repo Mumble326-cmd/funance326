@@ -247,3 +247,22 @@ test('an entry moved by an older version of the app follows its new date', () =>
   assert.equal(app.run("qlDay(dateOf({date:'2026-11-03T06:30:00.000Z',day:'2026-12-10'}))"), '2026-11-03');
   process.env.TZ = 'Pacific/Kiritimati'; assert.equal(app.run("qlDay(dateOf({date:'2026-12-09T10:05:00.000Z',day:'2026-12-10',time:'00:05'}))"), '2026-12-10'); process.env.TZ = HOME;
 });
+/* ---- Gaps found by planting bugs ---- */
+test('a cancelled payment gives its money back, once, and the same text stays out', () => {
+  app.run("qlRender=()=>{}; qlMsg=()=>{}; hideToast=()=>{}; 0");
+  const text = 'Purchase at TEST RIDES for LKR 700.00 on 15/12/26 08:00 AM has been authorised on your debit card ending #0000.', parse = t => { fill({ qlText: t }); app.run('qlParse()'); return app.run('qlRows'); };
+  parse(text); app.run('qlCommit()'); assert.equal(bal()[0], 99300);
+  parse(text + '\n\nYOUR TRANSACTION AT TEST RIDES ON YOUR CARD ENDING WITH 0000 HAS BEEN CANCELLED.');
+  app.run("qlRows.filter(r=>r.kind==='cancel').forEach(r=>{ if(!r.pick) r.pick=qlCancelOptions(r).find(o=>o.v[0]==='e').v; }); qlCommit()");
+  assert.equal(bal()[0], 100000); assert.equal(app.run('allExpenses().length'), 0);
+  assert.equal(parse(text)[0].dup, true);
+});
+test('today and last month follow the phone, just after midnight and on the 31st', () => {
+  now('2026-12-31T00:20:00+05:30'); assert.equal(app.run('todayISO()'), '2026-12-31'); assert.equal(app.run('keyFromIndex(-1)'), '2026-11');
+  now('2027-03-31T12:00:00+05:30'); assert.equal(app.run('keyFromIndex(-1)'), '2027-02'); assert.equal(app.run('keyFromIndex(-13)'), '2026-02');
+});
+test('budgets, rates, goals and shown amounts keep their numbers', () => {
+  set({ budgets: { Food: 5000 }, goals: [{ id: 'g', name: 'Trip', target: 90000, saved: 0 }], viewCur: 'USD' });
+  assert.equal(app.call('budgetOf', 'Food'), 5000); app.run("setRate('USD',0)"); assert.equal(app.run('state.rates.USD'), 300);
+  app.run("setGoalSaved('g',10)"); assert.equal(app.run('state.goals[0].saved'), 3000); assert.match(app.call('fmt', 3000, 'USD'), /^USD 10$/);
+});
