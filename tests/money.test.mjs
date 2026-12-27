@@ -243,3 +243,7 @@ test('the hook refuses broken JavaScript, and still works without node', () => {
     const c = r.commit({ FUNANCE_NODE: 'no-such-node' }); assert.equal(c.status, 0, c.stderr); assert.match(c.stderr + c.stdout, /skipp/i);
   } finally { r.done(); }
 });
+test('an entry moved by an older version of the app follows its new date', () => {
+  assert.equal(app.run("qlDay(dateOf({date:'2026-11-03T06:30:00.000Z',day:'2026-12-10'}))"), '2026-11-03');
+  process.env.TZ = 'Pacific/Kiritimati'; assert.equal(app.run("qlDay(dateOf({date:'2026-12-09T10:05:00.000Z',day:'2026-12-10',time:'00:05'}))"), '2026-12-10'); process.env.TZ = HOME;
+});
