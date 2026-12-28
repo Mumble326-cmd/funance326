@@ -1,6 +1,6 @@
 /* Funance service worker — offline support.
    Cache version is bumped automatically by .githooks/pre-commit on every commit. */
-const CACHE = 'funance-20261228021328';
+const CACHE = 'funance-20261228162528';
 const SHARE = 'funance-share';   // holds one shared text until the page picks it up
 const SLOW = 2000;               // after this long, open the saved copy instead of a blank screen
 const ASSETS = [                 // nice to have offline. The page itself is saved separately in install.

@@ -14,6 +14,8 @@ const db = createClient(
 const ALERTS = [
   /\b(?:purchase|transaction)\s+at\s.+\shas\s+been\s+\w+/is,                    // authorised, cancelled, declined, reversed
   /\bcash\s+withdrawal\s+(?:of\s+)?(?:LKR|Rs\.?)\s*\d/i,
+  /\bwithdrawal\s+at\s.+?\sfor\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+\s+on\s+\d/is,            // cash machine, "Withdrawal at ..."
+  /(?:LKR|Rs\.?)\s*[\d,.]+\s+(?:debited|credited)\s+(?:to|from)\s+Ac\s*No\b/i,          // HNB, money out or in
   /\bCRM\s+deposit\s+at\s+\d/i,
   /\bcredit\s+for\s+(?:LKR|Rs\.?)\s*\d/i,
   /(?:LKR|Rs\.?)\s*[\d,.]+\s+(?:has\s+been\s+|is\s+)?credited\s+to\b/i,
@@ -22,6 +24,8 @@ const ALERTS = [
 const isAlert = (t: string) => ALERTS.some((rx) => rx.test(t));
 const CODE = /\bOTP\d*\b|one[\s-]?time|pass ?code|\bPIN\b|\bTAC\b|\b(?:verification|security|authentication|authori[sz]ation|login|confirmation|activation|approval|reset)\s+code|\bcode\b[^.\d]{0,20}\d{4,8}(?!\d)|(?<!\d)\d{4,8}\s[^.\d]{0,30}\bcode\b|\b(?:use|enter|type|key\s+in|input)\s+(?:the\s+number\s+)?[:"'#]?(?:\d{4,8}|\d{3}[\s-]\d{3})(?![\d-]|[.,]\d)(?!\s+(?:as|when|if)\b)|(?<![\d,.]|\b(?:call|dial|contact|on|ref|reference|no|LKR|Rs)[.:#\s]*)(?:\d{6}|\d{3}[\s-]\d{3})\s+to\s+(?:\w+\s+){0,2}(?:authori[sz]e|approve|confirm|verify|complete|proceed|log\s?in|sign\s?in)\b/i;
 function givesCode(t: string) {
+  // HNB ends every text with "*DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 011...". Also a warning.
+  t = t.replace(/\bdo\s+not\s+share\s+account\s+details\s*\/\s*OTP\b/gi,' ');
   // "Never share your OTP" is a warning, not a code. Only cut when there is no number in it.
   t = t.replace(/[^.!\n\d]*\b(?:never|not|don['’]?t)\b[^.!\n\d]*\b(?:share|disclose|reveal|ask)\b[^.!\n\d]*(?=[.!\n]|$)/gi, " ");
   // In a finished transaction, a shop called "One Time Store" is just a name.

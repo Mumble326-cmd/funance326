@@ -72,6 +72,8 @@ Public: other people use it too, so never break signed-out behaviour.
 - `connectSms()` makes the token in the browser. Only its SHA-256 is stored (`funance_devices`).
 - `checkSms()` shows waiting texts on Home, `reviewSms()` feeds them to Quick log, and
   `clearSms()` deletes them after Add all. The function can only add waiting texts.
+- ComBank and HNB texts are understood. HNB rows carry `bank:'HNB'`, and `rowAcctId()` sends them to the
+  account with "HNB" in its name. With no such account, no balance changes.
 
 ## Auto-tagging and shops
 - `matchRule()` order: what you taught it (`state.rules`), bank fees and ATM cash, the same shop
