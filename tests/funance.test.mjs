@@ -81,6 +81,62 @@ test('two pasted texts stay two entries', () => {
   assert.equal(app.call('qlSplit', buy('CAFE ONE', '100.00') + '\n' + buy('CAFE TWO', '200.00')).length, 2);
 });
 
+/* ---- Cash machines and HNB ---- */
+const cash = 'Withdrawal at TEST BANK MAIN ST LK for LKR 3,000.00 on 05/03/26 01:52 PM from card ending #0000.';
+const hnb = (way, amount, reason, time = '07:39:49') =>
+  `LKR ${amount} ${way} to Ac No:00100XXXXX00 on 05/03/26 ${time} Reason:${reason} Bal:LKR 10.00 Protect from scams *DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 0110000000`;
+
+test('"Withdrawal at" is cash from a machine', () => {
+  const r = app.call('parseComBankSMS', cash);
+  assert.deepEqual([r.type, r.atm, r.merchant, r.amount, r.date, r.time, r.card], ['expense', true, 'ATM TEST BANK MAIN ST', 3000, '2026-03-05', '13:52', '0000']);
+});
+
+test('a declined withdrawal is not spending', () => {
+  assert.equal(app.call('parseComBankSMS', cash.replace('from card', 'has been declined on card')).type, 'void');
+});
+
+test('HNB money out is spending, named by its reason', () => {
+  const r = app.call('parseComBankSMS', hnb('debited', '2,000.00', 'MB:rent March'));
+  assert.deepEqual([r.type, r.merchant, r.amount, r.date, r.time, r.bank], ['expense', 'rent March', 2000, '2026-03-05', '07:39', 'HNB']);
+});
+
+test('HNB money in is a deposit, and interest is income', () => {
+  const a = app.call('parseComBankSMS', hnb('credited', '2,000.00', 'CEFT-MYSELF'));
+  const b = app.call('parseComBankSMS', hnb('credited', '1.50', '00100XXXXX00:Int.Pd:01-02-2026 to 28-02-2026'));
+  assert.deepEqual([a.type, a.merchant, a.date, a.flow], ['transfer', 'MYSELF', '2026-03-05', undefined]);
+  assert.deepEqual([b.merchant, b.amount, b.flow], ['Interest', 1.5, 'income']);
+});
+
+test('HNB texts pasted on lines one after another stay separate', () => {
+  const lines = [cash, hnb('debited', '2,000.00', 'MB:rent'), hnb('credited', '2,000.00', 'CEFT-MYSELF')];
+  assert.deepEqual(app.call('qlSplit', lines.join('\n')), lines);
+});
+
+test('HNB texts use the HNB account, or none, never another bank', () => {
+  const liquids = [{ id: 'a', name: 'Main', amount: 5000 }, { id: 'b', name: 'HNB Savings', amount: 9000 }];
+  app.setState({ months: {}, liquids });
+  assert.equal(app.call('rowAcctId', { bank: 'HNB' }), 'b');
+  assert.equal(app.call('rowAcctId', {}), 'a');
+  app.setState({ months: {}, liquids: liquids.slice(0, 1) });
+  assert.equal(app.call('rowAcctId', { bank: 'HNB' }), null);
+});
+
+test('adding both kinds moves the right balances', () => {
+  app.setState({ months: {}, liquids: [{ id: 'a', name: 'Main', amount: 5000 }, { id: 'b', name: 'HNB Savings', amount: 9000 }] });
+  app.run(`globalThis.sfx ??= () => {}; sb=null; qlParse([${JSON.stringify(cash)}, ${JSON.stringify(hnb('debited', '2,000.00', 'MB:rent'))}].map((text,i)=>({id:i+1,text,day:'2026-03-06',at:'2026-03-06T00:00:00Z'}))); qlCommit();`);
+  assert.deepEqual(app.run('state.liquids.map(a=>a.amount)'), [2000, 7000]);
+  assert.equal(app.run("state.months['2026-03'].expenses.length"), 2);
+});
+
+test('the SMS function keeps these texts and still drops login codes', () => {
+  // Runs the real filter from the function, with its type labels taken off.
+  const src = read('supabase/functions/sms/index.ts');
+  const js = src.slice(src.indexOf('const ALERTS'), src.indexOf('const MAX_WAITING')).replace(/\((t): string\)/g, '($1)');
+  const keeps = new Function(js + '; return t => isAlert(t) && !givesCode(t);')();
+  for (const t of [cash, hnb('debited', '2,000.00', 'MB:rent'), hnb('credited', '2,000.00', 'CEFT-MYSELF'), buy('TEST CAFE', '500.00')]) assert.equal(keeps(t), true, t);
+  for (const t of ['Your OTP is 123456 *DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 0110000000', 'OTP 123456 for LKR 2,000.00 debited from Ac No:00100XXXXX00 *DO NOT SHARE ACCOUNT DETAILS /OTP*', 'Lunch at 1?']) assert.equal(keeps(t), false, t);
+});
+
 /* ---- Duplicates ---- */
 test('the same purchase twice has the same key, a different time does not', () => {
   const e = { amount: 500, date: '2026-03-05', time: '13:08', name: 'Test Cafe' };
@@ -106,7 +162,7 @@ test('login codes are spotted, and "never share your OTP" is not one', () => {
 });
 
 test('the app and the SMS function use the same code filter', () => {
-  const rules = src => ['one[\\s-]?time', 'never|not|don', 'has\\s+been\\s)'].map(p => src.split('\n').find(l => l.includes(p) && l.includes('/'))?.match(/\/.*\/[gimsuy]*/)?.[0]);
+  const rules = src => ['one[\\s-]?time', 'account\\s+details', 'never|not|don', 'has\\s+been\\s)'].map(p => src.split('\n').find(l => l.includes(p) && l.includes('/'))?.match(/\/.*\/[gimsuy]*/)?.[0]);
   const a = rules(read('index.html')), b = rules(read('supabase/functions/sms/index.ts'));
   assert.ok(a.every(Boolean), 'filter not found in index.html');
   assert.deepEqual(a, b);

@@ -1536,19 +1536,22 @@ const QL={
   cancel:/transaction\s+at\s+(.+?)\s+(?:(?:on\s+(?:your\s+)?(?:\w+\s+){0,2}card|for\s+(?:LKR|Rs\.?|[A-Z]{3})\s*[\d,.]+|on\s+\d).*?)?has\s+been\s+cancel+ed/i,
   // Purchase at <MERCHANT> for LKR 1,000.00 on 01/01/26 08:15 PM ... card ending #1234
   // Same shape for foreign charges: ... for USD 10.00 on 01/01/26 02:30 PM
-  purchase:/purchase\s+at\s+(.+?)\s+for\s+(LKR|Rs\.?|[A-Z]{3})\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
+  // Withdrawal at <ATM> LK for LKR 1,000.00 on 01/01/26 01:00 PM from card ending #1234   (cash machine)
+  purchase:/(?:purchase|withdrawal)\s+at\s+(.+?)\s+for\s+(LKR|Rs\.?|[A-Z]{3})\s*([\d,]+(?:\.\d{1,2})?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
   // 1,234.00 LKR at <MERCHANT> on 01/01/26
   alt:/([\d,]+(?:\.\d{1,2})?)\s*LKR\s+at\s+(.+?)\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?/i,
   // Cash withdrawal LKR 10,000.00 at <LOCATION> [on 01/01/26 10:00 AM]
   atm:/cash\s+withdrawal\s+(?:of\s+)?(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+at\s+(.+?)(?=\s+on\s+\d|\s+from\s|\s+using\s|\.\s|\.?$)(?:\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?)?/i,
   // CRM Deposit at 10:00 for Rs. 5,000.00   (no date in the SMS: today)
   crm:/CRM\s+Deposit\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s+for\s+(?:Rs\.?|LKR)\s*([\d,]+(?:\.\d{1,2})?)/i,
+  // HNB: LKR 1,000.00 debited to Ac No:00100XXXXX00 on 01/01/26 07:30:00 Reason:MB:rent Bal:LKR 5.00 ...
+  hnb:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(debited|credited)\s+(?:to|from)\s+Ac\s*No\s*:?\s*[\dX*]+\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\d{1,2}:\d{2})(?::\d{2})?\s+Reason\s*:\s*(.*?)\s*Bal\s*:/i,
   // LKR 5,000.00 credited to A/c ...
   credit:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:has\s+been\s+|is\s+)?credited\s+to/i,
   card:/card\s*(?:no\.?\s*|number\s*)?(?:ending)?\s*(?:with\s+|in\s+)?#?\s*[xX*]*(\d{4})\b/i,
 };
 // A new line starting with one of these is always a new message, even without a blank line.
-const QL_START=/^(?:purchase\s+at|crm\s+deposit|your\s+transaction|cash\s+withdrawal)\b/i;
+const QL_START=/^(?:purchase\s+at|crm\s+deposit|your\s+transaction|(?:cash\s+)?withdrawal|(?:LKR|Rs\.?)\s*[\d,.]+\s+(?:debited|credited))\b/i;
 function qlNum(s){ return parseFloat(String(s).replace(/,/g,'')); }
 function qlDate(s){ const [d,m,y]=String(s).split('/').map(Number); if(!(m>=1&&m<=12&&d>=1&&d<=31)) return null;
   return (y<100?2000+y:y)+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
@@ -1562,11 +1565,19 @@ function qlTitle(s){ const c=canonName(s); if(c!==s) return c;
   return String(s).toLowerCase().replace(/(^|[\s(\-\/])\S/g,ch=>ch.toUpperCase()).slice(0,40); }
 /* Does this text hand over a login or approval code? Keep the same as supabase/functions/sms/index.ts. */
 function givesCode(t){
+  // HNB ends every text with "*DO NOT SHARE ACCOUNT DETAILS /OTP* Hotline 011...". Also a warning.
+  t=t.replace(/\bdo\s+not\s+share\s+account\s+details\s*\/\s*OTP\b/gi,' ');
   // "Never share your OTP" is a warning, not a code. Only cut when there is no number in it.
   t=t.replace(/[^.!\n\d]*\b(?:never|not|don['’]?t)\b[^.!\n\d]*\b(?:share|disclose|reveal|ask)\b[^.!\n\d]*(?=[.!\n]|$)/gi,' ');
   // In a finished transaction, a shop called "One Time Store" is just a name.
   t=t.replace(/\b(?:purchase|transaction)\s+at\s.+?\s(?=(?:for\s+[A-Z]{2,3}\b|on\s+your\b).*\shas\s+been\s)/is,' ');
   return QL.code.test(t);
+}
+/* HNB's "Reason" field: drop the channel ("MB:", "CEFT-") and any account number, keep the words. */
+function hnbReason(s){
+  const t=String(s||'');
+  if(/\bInt\.?\s*Pd\b/i.test(t)) return 'Interest';
+  return t.replace(/[\dX*]{8,}:?/g,' ').replace(/^\s*(?:MB|IB|CEFT|SLIPS)\s*[:\-]\s*/i,'').replace(/\s+/g,' ').trim();
 }
 function parseComBankSMS(text, today=todayISO()){
   const raw=String(text||'').slice(0,1500).replace(/\s+/g,' ').trim();
@@ -1579,7 +1590,8 @@ function parseComBankSMS(text, today=todayISO()){
   if((m=raw.match(QL.purchase)) && qlDate(m[4]) && ok(qlNum(m[3]))){
     if(qlVoid(raw,m[1])) return { type:'void', raw };
     const cur=/^(LKR|Rs)/i.test(m[2])?'LKR':m[2].toUpperCase(), amt=qlNum(m[3]);
-    const row={ type:'expense', merchant:qlMerchant(m[1]), amount:amt, date:qlDate(m[4]), time:qlTime(m[5]), card, raw };
+    const atm=/^withdrawal/i.test(m[0]);
+    const row={ type:'expense', merchant:(atm?'ATM ':'')+qlMerchant(m[1]), ...(atm?{atm}:{}), amount:amt, date:qlDate(m[4]), time:qlTime(m[5]), card, raw };
     if(cur!=='LKR'){
       const rate=state.rates[cur];
       if(!(rate>0)) return { type:'norate', cur, raw };       // never guess a rate
@@ -1593,6 +1605,11 @@ function parseComBankSMS(text, today=todayISO()){
     return qlVoid(raw,m[2]) ? { type:'void', raw } : { type:'expense', merchant:'ATM '+qlMerchant(m[2]), atm:true, amount:qlNum(m[1]), date:(m[3]&&qlDate(m[3]))||today, time:qlTime(m[4]), card, raw };
   if((m=raw.match(QL.crm)) && ok(qlNum(m[2])))
     return { type:'transfer', merchant:'Cash deposit (CRM)', amount:qlNum(m[2]), date:today, time:qlTime(m[1]), card:null, raw };
+  if((m=raw.match(QL.hnb)) && qlDate(m[3]) && ok(qlNum(m[1]))){
+    const out=/^debited/i.test(m[2]), why=hnbReason(m[5]);
+    return { type:out?'expense':'transfer', merchant:why||(out?'HNB payment':'Deposit'), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]),
+      card:null, bank:'HNB', dated:true, ...(!out&&why==='Interest'?{flow:'income'}:{}), raw };
+  }
   if((m=raw.match(QL.credit)) && ok(qlNum(m[1])))
     return { type:'transfer', merchant:'Deposit', amount:qlNum(m[1]), date:today, time:null, card:null, raw };
   return null;
@@ -1678,7 +1695,7 @@ function sameUntimed(row, used){
 }
 /* A deposit text for money you already logged as income or a move into that account. */
 function loggedDeposit(row, used){
-  const aid=quickAcctId();
+  const aid=rowAcctId(row);
   const hit=Object.values(state.months).flatMap(mo=>[...(mo.income||[]),...(mo.transfers||[])]).find(e=>!used.has(e.id) && !(e.time&&row.time) && (e.src==='move'?e.toId:e.acctId)===aid
     && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(new Date(e.date)))-Date.parse(row.date))<=864e5);
   if(hit) used.add(hit.id); return hit||null;
@@ -1694,6 +1711,13 @@ function hasAcct(aid){ return state.liquids.some(a=>a.id===aid); }
 function acctOptions(){ return state.liquids.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''); }
 /* Which account new spending comes from. Never chosen: your first account. Chosen: that one. */
 function quickAcctId(){ return state.quickAcct===undefined ? ((state.liquids[0]||{}).id||null) : state.quickAcct; }
+/* A text that names its bank goes to the account with that bank in its name ("HNB Savings").
+   No such account: no balance changes, rather than taking it from the wrong one. */
+function rowAcctId(r){
+  if(!r.bank) return quickAcctId();
+  const has=a=>(' '+cleanName(a.name)+' ').includes(' '+r.bank.toLowerCase()+' '), q=state.liquids.find(a=>a.id===quickAcctId());
+  return q&&has(q) ? q.id : ((state.liquids.find(has)||{}).id||null);
+}
 function defaultAcct(){
   if(hasAcct(state.lastExpAcct)) return state.lastExpAcct;
   if(hasAcct(state.quickAcct)) return state.quickAcct;
@@ -1727,7 +1751,7 @@ function qlParse(sms){
     if(r && r.type==='void'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'Declined, reversed or refunded, so nothing to add. '+p.slice(0,120), done:true }); return; }
     if(r && r.type==='norate'){ qlRows.push({ i:qlRows.length, kind:'bad', raw:'No '+r.cur+' rate yet. Add it in Money > Currency, then parse again. '+p.slice(0,90), smsId:sms?sms[n].id:null }); return; }
     if(!r){ qlRows.push({ i:qlRows.length, kind:'bad', raw:p.slice(0,140), smsId:sms?sms[n].id:null }); return; }
-    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null, smsId:sms?sms[n].id:null, at:sms?sms[n].at:null };
+    const row={ i:qlRows.length, kind:r.type, merchant:r.merchant, amount:r.amount, date:r.date, time:r.time, card:r.card, src:r.typed?'typed':'sms', on:true, dup:false, fx:r.fx||null, smsId:sms?sms[n].id:null, at:sms?sms[n].at:null, bank:r.bank||null, dated:!!r.dated };
     if(r.type==='expense'){
       const rule=matchRule(r.merchant,true);
       row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
@@ -1735,7 +1759,7 @@ function qlParse(sms){
       row.unsure=!r.cat && !rule;
       row.cat=r.cat?qlCatName(r.cat):row.suggested;
       row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
-    } else if(r.type==='transfer'){ row.name=r.merchant; row.flow='transfer'; }
+    } else if(r.type==='transfer'){ row.name=r.bank?qlTitle(r.merchant):r.merchant; row.flow=r.flow||'transfer'; }
     else { row.name=r.merchant; row.pick=''; }
     if(r.type!=='cancel'){
       const k=qlKey(row), like=seen.has(k)?row
@@ -1803,9 +1827,9 @@ function qlRender(){
   const catOpts=c=>(c==null||state.categories.includes(c)?state.categories:[...state.categories,c])
     .map(x=>`<option value="${esc(x)}"${x===c?' selected':''}>${esc(x)}${state.categories.includes(x)?'':' (new)'}</option>`).join('');
   const amt=(r,sign)=>`<span class="a ${sign==='+'?'in':'out'}">${sign}LKR ${Number(r.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</span>`;
-  const when=r=>[r.date?dayLabel(r.date):'', r.time||'', r.card?'card #'+r.card:'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
+  const when=r=>[r.date?dayLabel(r.date):'', r.time||'', r.card?'card #'+r.card:'', r.bank?acctNote(r):'', r.src==='typed'?'typed':'', r.fx?r.fx.cur+' '+r.fx.amt.toFixed(2)+' at your rate of '+(+toLkr(1,r.fx.cur).toFixed(2)):''].filter(Boolean).join(' · ');
+  const acctNote=r=>{ const a=state.liquids.find(x=>x.id===rowAcctId(r)); return a?a.name:'no '+r.bank+' account in Funance, so no balance changes'; };
   const chk=r=>`<input type="checkbox" ${r.on?'checked':''} onchange="qlTick(${r.i},this.checked)" aria-label="Include">`;
-  const noAcct=!hasAcct(quickAcctId());
   el.innerHTML=qlRows.map(r=>{
     if(r.kind==='bad') return `<div class="ql-card off"><span></span><span class="m">${r.done?'Nothing to add':"Couldn't read this one"}<span class="ql-badge bad">skipped</span></span><span></span><div class="note">${esc(r.raw)}</div></div>`;
     const cls='ql-card'+(r.dup?' dup':'')+(r.on?'':' off');
@@ -1816,7 +1840,7 @@ function qlRender(){
       ${r.why||r.unsure?`<div class="meta why">${esc(r.unsure?'Funance remembers your pick':'Tagged: '+r.why)}</div>`:''}
       ${noteInput('qlRows',r)}</div>`;
     if(r.kind==='transfer') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}</span>${amt(r,'+')}
-      <div class="meta">${esc(when(r))} · no date in SMS, using today${noAcct?' · pick a "Log to" account or a transfer changes nothing':''}</div>
+      <div class="meta">${esc(when(r))}${r.dated?'':' · no date in SMS, using today'}${!r.bank&&!hasAcct(rowAcctId(r))?' · pick a "Log to" account or a transfer changes nothing':''}</div>
       <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select>
       ${noteInput('qlRows',r)}</div>`;
     const opts=qlCancelOptions(r);
@@ -1831,7 +1855,7 @@ function qlRemoveExisting(rid){
 }
 function qlCommit(){
   const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'), count=qlAddCount(); if(!count && !smsShown.length) return;
-  const acct=state.liquids.find(a=>a.id===quickAcctId())||null;
+  const touched=new Set();
   const skip=new Set(), already=new Set(qlExistingKeys()); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
   pick.filter(r=>r.kind==='cancel' && r.pick && r.pick!=='none').forEach(r=>{
@@ -1845,6 +1869,7 @@ function qlCommit(){
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
     const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}), ...withNote(r.note) };
+    const acct=state.liquids.find(a=>a.id===rowAcctId(r)); if(acct) touched.add(acct.name);
     applyAcct(base, acct?acct.id:null, r.kind==='expense'?'out':'in');
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
@@ -1867,7 +1892,7 @@ function qlCommit(){
   if(count) sfx('many');
   if(count) toast('Added '+ne+' expense'+(ne===1?'':'s')+(ni||nt||nc?' and '+(ni+nt+nc)+' other':'')+'.');
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
-    +(acct?' · '+acct.name+' updated.':' · no account changed.'));
+    +(touched.size?' · '+[...touched].join(' and ')+' updated.':' · no account changed.'));
 }
 /* ---- Bank SMS sent by the phone itself (public.funance_sms) ----
    MacroDroid posts each bank text to the "sms" edge function, which parks it for your user id.
@@ -3129,7 +3154,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261227233722';
+const BUILD = 'funance-20261228142934';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
