@@ -90,6 +90,29 @@ Public: other people use it too, so never break signed-out behaviour.
 - `reportSplit()` defines Spent, Kept, Saved and Left over. Savings are not spending. `liquids[].savings`
   marks a savings account.
 - `state.paidTicks` = {month: [shop key]}. A tick clears "still to come" and never changes a total.
+- `askIfPaid()` asks if the money already left. "No" logs the cost with `answerPaid()`, "Yes" only ticks.
+
+## Payday and balances you set
+- A balance you type wins over anything older. `settled(e)` is true for an entry made before the last one
+  for its account, and `undoAcct()` then leaves the balance alone. `beforeSet()` does the same for old texts,
+  which are saved with `acctKept:true`. A cancellation that ARRIVES later still refunds.
+- `enteredAt()` reads the time out of the entry's id, because `id()` starts with it. Don't change that format.
+- `payPeriod()` = the stretch from one payday to the next. `salaryFor()` accepts a salary up to 10 days early,
+  if it is at least half the one before, so a bonus doesn't count. `paydayDay()` is the usual day, not the last.
+- `waitingTexts()` counts unchecked bank texts in the payday figure through `qlRead()`, the same code as Quick
+  log. It logs nothing and must put `qlRows` back.
+- `parked()`: savings can pass through another account on the way out (the owner's seetu does). Money moved there
+  since payday is not taken off twice. Such an account must NOT be marked as a savings account.
+- A deposit text at another bank defaults to "Moved from" the spending account (`moveFrom()`), because that
+  bank sends no text for money going out.
+- Wording: "has to last until", never "to spend". A figure shouldn't read like permission.
+
+## Keep some first (beta)
+- `state.plan` = {off, months:{ "2027-01":{keep, what, skip, moved} }}, one per payday month. `planStep()` picks
+  the card: ask, set, move or done. `planDue()` leaves unmoved money out of the payday figure.
+- Funance can't move money. `planMoved()` only records a move made in the bank app. Those entries carry
+  `plan:true`, so `regularCosts()` never mistakes them for a regular saving.
+- No streaks, tips or category budgets here: the owner dropped them on purpose.
 - `qlAutoCancel()` matches a cancellation only when every possible charge has the same price, tag, month
   and account. Otherwise it asks.
 - Undo after Add all lasts 10 seconds. `window.undoUntil` holds back deleting the bank texts until then.

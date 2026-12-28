@@ -575,6 +575,9 @@
   @media (max-width:379px){ .undertop { grid-template-columns:repeat(2,minmax(0,1fr)); } .undertop .mini:last-child { grid-column:1/-1; } .ql-card .a { grid-column:2/-1; text-align:left; } }
   /* Until payday */
   .payday .big-line { font-family:var(--display); font-size:22px; font-weight:600; line-height:1.25; }
+  .plan-form { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } .plan-form .wide { grid-column:1/-1; }
+  .plan-off { background:none; border:0; padding:10px 0 0; min-height:0; font-size:13px; color:var(--muted); text-decoration:underline; }
+  .fx-ask { display:block; } .fx-ask .acts { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
   .payday .sub { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
   .payday .set { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); } .payday .set input { width:72px; padding:6px 8px; }
 </style>
@@ -783,6 +786,9 @@ bootPlay();
     <div class="sub" id="paydaySub"></div>
   </div>
 
+  <!-- Beta: decide what to keep before payday -->
+  <div class="card payday" id="planCard" hidden></div>
+
   <!-- Under-top: income + spent this month + goals -->
   <div class="undertop">
     <div class="mini"><div class="l">Income this month</div><div class="v" style="color:var(--accent)" id="incomeMini">—</div><div class="s" id="incomeMiniSub">this month</div></div>
@@ -884,7 +890,7 @@ bootPlay();
   <!-- Fixed costs -->
   <div class="card">
     <h2><span>Fixed costs <span class="scope-tag">this month</span></span><span class="card-sum" id="fixedSum"></span></h2>
-    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) from last month. Paid one but didn't log it? Tap Mark paid. It changes no totals or balances.</div>
+    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) from last month. Paid one but didn't log it? Tap Mark paid.</div>
     <div class="fx-sum" id="fixedSummary"></div>
     <div id="fixedList"></div>
   </div>
@@ -934,6 +940,7 @@ bootPlay();
     <h2><span>Savings targets <span class="scope-tag">all months</span></span></h2>
     <div class="hint">Progress toward each goal.</div>
     <div id="goalList"></div>
+    <button class="ghost" id="planOn" hidden onclick="planOff(false)">Ask me before payday what to keep (beta)</button>
     <div class="add-form">
       <input type="text" id="goalName" aria-label="Goal name" placeholder="Goal (Holiday)">
       <input type="number" id="goalAmt" aria-label="Target amount" inputmode="decimal" placeholder="Target">
@@ -1617,10 +1624,11 @@ function markChecked(rows){
 /* A fresh statement knows the real balance. Offer it, never set it silently. */
 function offerBalance(last){
   const a=state.liquids.find(x=>x.id===quickAcctId()), el=document.getElementById('impPreview');
-  if(!last || !a || (a.cur||'LKR')!=='LKR' || Date.now()-Date.parse(last.date)>7*864e5 || Math.abs(a.amount-last.bal)<0.01) return;
+  if(!last || !a || (a.cur||'LKR')!=='LKR' || Date.now()-Date.parse(last.date)>7*864e5 || Math.abs(a.amount-last.bal-loggedSince(a.id,last.date))<0.01) return;
+  const since=loggedSince(a.id,last.date), to=+(last.bal+since).toFixed(2);
   const b=document.createElement('button'); b.className='full'; b.style.marginTop='10px';
-  b.textContent='Set '+a.name+' to '+fmt(last.bal,'LKR')+' (statement, '+dayLabel(last.date)+')';
-  b.onclick=()=>{ el.innerHTML=''; correctBalance(a.id, last.bal, 'statement'); };
+  b.textContent='Set '+a.name+' to '+fmt(to,'LKR')+' (statement, '+dayLabel(last.date)+(since?', plus what you logged since':'')+')';
+  b.onclick=()=>{ el.innerHTML=''; correctBalance(a.id, to, 'statement', new Date(bankTime(last.date,'23:59')).toISOString()); };
   el.appendChild(b);
 }
 function impCommit(){
@@ -1673,12 +1681,14 @@ const QL={
   crm:/CRM\s+Deposit\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s+for\s+(?:Rs\.?|LKR)\s*([\d,]+(?:\.\d{1,2})?)/i,
   // HNB: LKR 1,000.00 debited to Ac No:00100XXXXX00 on 01/01/26 07:30:00 Reason:MB:rent Bal:LKR 5.00 ...
   hnb:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(debited|credited)\s+(?:to|from)\s+Ac\s*No\s*:?\s*[\dX*]+\s+on\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\d{1,2}:\d{2})(?::\d{2})?\s+Reason\s*:\s*(.*?)\s*Bal\s*:/i,
+  // Credit for Rs. 5,000.00 to 1234567890 at 14:14 at SOME BRANCH   (no date in the SMS: the day it arrived)
+  creditFor:/^credit\s+for\s+(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)(?:\s+to\s+[\dX*]+)?(?:\s+at\s+(\d{1,2}:\d{2}(?:\s*[AP]M)?))?(?:\s+at\s+([^.]{2,60}))?/i,
   // LKR 5,000.00 credited to A/c ...
   credit:/(?:LKR|Rs\.?)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:has\s+been\s+|is\s+)?credited\s+to/i,
   card:/card\s*(?:no\.?\s*|number\s*)?(?:ending)?\s*(?:with\s+|in\s+)?#?\s*[xX*]*(\d{4})\b/i,
 };
 // A new line starting with one of these is always a new message, even without a blank line.
-const QL_START=/^(?:purchase\s+at|crm\s+deposit|your\s+transaction|(?:cash\s+)?withdrawal|(?:LKR|Rs\.?)\s*[\d,.]+\s+(?:debited|credited))\b/i;
+const QL_START=/^(?:purchase\s+at|crm\s+deposit|credit\s+for|your\s+transaction|(?:cash\s+)?withdrawal|(?:LKR|Rs\.?)\s*[\d,.]+\s+(?:debited|credited))\b/i;
 function qlNum(s){ return parseFloat(String(s).replace(/,/g,'')); }
 function qlDate(s){ const [d,m,y]=String(s).split('/').map(Number); if(!(m>=1&&m<=12&&d>=1&&d<=31)) return null;
   const yy=y<100?2000+y:y; if(d>new Date(yy,m,0).getDate()) return null;   // no 31 February
@@ -1738,6 +1748,9 @@ function parseComBankSMS(text, today=todayISO()){
     return { type:out?'expense':'transfer', merchant:why||(out?'HNB payment':'Deposit'), amount:qlNum(m[1]), date:qlDate(m[3]), time:qlTime(m[4]),
       card:null, bank:'HNB', dated:true, ...(!out&&why==='Interest'?{flow:'income'}:{}), raw };
   }
+  if((m=raw.match(QL.creditFor)) && ok(qlNum(m[1])))
+    if(qlVoid(raw,m[3]||' ')) return { type:'void', raw }; else
+    return { type:'transfer', merchant:'Deposit'+(m[3]?' · '+qlTitle(m[3].trim()):''), amount:qlNum(m[1]), date:today, time:qlTime(m[2]), card:null, raw };
   if((m=raw.match(QL.credit)) && ok(qlNum(m[1])))
     return { type:'transfer', merchant:'Deposit', amount:qlNum(m[1]), date:today, time:null, card:null, raw };
   return null;
@@ -1838,7 +1851,7 @@ function sameUntimed(row, used){
 function loggedDeposit(row, used){
   const aid=rowAcctId(row);
   const hit=Object.values(state.months).flatMap(mo=>[...(mo.income||[]),...(mo.transfers||[])]).find(e=>!used.has(e.id) && !(e.time&&row.time) && (e.src==='move'?e.toId:e.acctId)===aid
-    && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(dateOf(e)))-Date.parse(row.date))<=864e5);
+    && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(dateOf(e)))-Date.parse(row.date))<=(e.src==='move'?3:1)*864e5);
   if(hit) used.add(hit.id); return hit||null;
 }
 function allExpenses(){ return Object.values(state.months).flatMap(mo=>mo.expenses||[]); }
@@ -1884,6 +1897,25 @@ function qlCleanMd(text){
 function qlParse(sms){
   const pieces=sms ? sms.map(x=>x.text) : qlSplit(qlCleanMd(document.getElementById('qlText').value));
   smsShown=sms ? sms.map(x=>x.id) : [];
+  const otp=qlRead(pieces, sms);
+  const good=qlRows.filter(r=>r.kind!=='bad').length, bad=qlRows.length-good, dups=qlRows.filter(r=>r.dup).length;
+  qlMsg(!qlRows.length&&!otp ? 'Nothing to parse yet.'
+    : [good+' parsed', dups?dups+' possible duplicate'+(dups>1?'s':'')+' (unticked)':'', bad?bad+" couldn't parse":'', otp?otp+' OTP ignored':''].filter(Boolean).join(' · '));
+  qlRender();
+}
+/* Money arriving in another of your accounts usually came from the one you spend from, and that bank
+   sends no text for it. Returns that account, or null. */
+function moveFrom(r){ const to=rowAcctId(r), a=state.liquids.find(x=>x.id===quickAcctId()); return r.bank && a && to && to!==a.id && hasRate(a.cur||'LKR') ? a : null; }
+/* A deposit near payday, at least half your last salary, while this payday's isn't logged. Only a guess:
+   the card still shows it, and you can change it. */
+function looksLikeSalary(r){
+  const last=salaries()[0]; if(!last || r.amount<last.amount/2) return false;
+  const day=new Date(r.date+'T12:00:00'), near=[onDay(day.getFullYear(),day.getMonth(),paydayDay()), onDay(day.getFullYear(),day.getMonth()+1,paydayDay())]
+    .find(p=>day>p-EARLY && day-p<EARLY);
+  return !!near && !salaryFor(near);
+}
+/* Turn texts into rows: tags, repeats, cancellations. Fills qlRows, draws nothing, returns the OTPs dropped. */
+function qlRead(pieces, sms){
   const seen=new Set(qlExistingKeys().concat(state.cancelledKeys||[])), used=new Set();
   let otp=0; qlRows=[];
   pieces.forEach((p,n)=>{
@@ -1900,7 +1932,7 @@ function qlParse(sms){
       row.unsure=!r.cat && !rule;
       row.cat=r.cat?qlCatName(r.cat):row.suggested;
       row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
-    } else if(r.type==='transfer'){ row.name=r.bank?qlTitle(r.merchant):r.merchant; row.flow=r.flow||'transfer'; }
+    } else if(r.type==='transfer'){ row.name=r.bank?qlTitle(r.merchant):r.merchant; row.flow=r.flow||(looksLikeSalary(row)?'salary':moveFrom(row)?'move':'transfer'); }
     else { row.name=r.merchant; row.pick=''; }
     if(r.type!=='cancel'){
       const k=qlKey(row), like=seen.has(k)?row
@@ -1912,10 +1944,21 @@ function qlParse(sms){
     qlRows.push(row);
   });
   qlAutoCancel();
-  const good=qlRows.filter(r=>r.kind!=='bad').length, bad=qlRows.length-good, dups=qlRows.filter(r=>r.dup).length;
-  qlMsg(!qlRows.length&&!otp ? 'Nothing to parse yet.'
-    : [good+' parsed', dups?dups+' possible duplicate'+(dups>1?'s':'')+' (unticked)':'', bad?bad+" couldn't parse":'', otp?otp+' OTP ignored':''].filter(Boolean).join(' · '));
-  qlRender();
+  return otp;
+}
+/* Bank texts you haven't checked yet still left your account, so the payday figure counts them. This
+   reads them the way Quick log would and logs nothing. Returns { sum, salary }. */
+function waitingTexts(aid){
+  const list=smsHeld.filter(x=>!toClear.funance_sms.includes(x.id)); if(!list.length) return { sum:0, salary:false };
+  const keep=qlRows; let rows;
+  try{ qlRead(list.map(x=>x.text), list.map(x=>({ id:x.id, day:bankDay(Date.parse(x.received_at)), at:x.received_at }))); rows=qlRows; } finally { qlRows=keep; }
+  const gone=new Set(rows.filter(r=>r.kind==='cancel'&&r.pick).map(r=>r.pick)), mine=r=>r.on && !r.dup && rowAcctId(r)===aid && !beforeSet(r,aid);
+  const out=sumAmt(rows.filter(r=>r.kind==='expense' && mine(r) && !gone.has('b:'+r.i)));
+  const back=rows.filter(r=>r.kind==='cancel' && r.pick && r.pick!=='none').reduce((t,r)=>{
+    if(r.pick[0]==='b'){ const x=rows[+r.pick.slice(2)]; return x && rowAcctId(x)===aid && beforeSet(x,aid) && Date.parse(r.at)>balanceSetAt(aid) ? t+x.amount : t; }
+    const f=findEntry('expenses',r.pick.split(':')[2]);
+    return f && f.e.acctId===aid && (!settled(f.e) || Date.parse(r.at)>balanceSetAt(aid)) ? t+f.e.amount : t; },0);
+  return { sum:Math.max(0,out-back), salary:rows.some(r=>r.kind==='transfer' && mine(r) && r.flow==='salary') };
 }
 /* Entries a cancellation could refer to: same merchant word, same card when both are known.
    SMS sit next to the purchase they cancel, so this paste's entries come first, nearest first;
@@ -2000,7 +2043,7 @@ function qlRender(){
       ${noteInput('qlRows',r)}</div>`;
     if(r.kind==='transfer') return `<div class="${cls}">${chk(r)}<span class="m">${esc(r.name)}${dup}</span>${amt(r,'+')}
       <div class="meta">${esc(when(r))}${r.dated?'':' · no date in SMS, using today'}${!r.bank&&!hasAcct(rowAcctId(r))?' · pick a "Log to" account or a transfer changes nothing':''}</div>
-      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type"><option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option></select>
+      <select onchange="qlRows[${r.i}].flow=this.value" aria-label="Deposit type">${moveFrom(r)?`<option value="move"${r.flow==='move'?' selected':''}>Moved from ${esc(moveFrom(r).name)}</option>`:''}<option value="transfer"${r.flow==='transfer'?' selected':''}>My own money</option><option value="income"${r.flow==='income'?' selected':''}>Income</option><option value="salary"${r.flow==='salary'?' selected':''}>Salary</option></select>
       ${noteInput('qlRows',r)}</div>`;
     const opts=qlCancelOptions(r).filter(o=>!qlRows.some(x=>x!==r && x.kind==='cancel' && x.pick===o.v));   // one ride, one cancellation
     return `<div class="${cls}">${chk(r)}<span class="m">Cancelled: ${esc(qlTitle(r.name))}${r.pick||!opts.length?'':'<span class="ql-badge bad">pick one</span>'}</span><span></span>
@@ -2010,36 +2053,51 @@ function qlRender(){
     + (!qlAddCount() && qlRows.every(r=>r.left) ? `<button class="ghost full" style="margin-top:12px" onclick="qlClear();checkSms()">Close for now</button>`
     : `<button class="full" style="margin-top:12px" onclick="qlCommit()">${qlAddCount()||!smsShown.length?`Add all (${qlAddCount()})`:'Nothing to add, clear these'}</button>`);
 }
-function qlRemoveExisting(rid){
+/* at = when the cancellation arrived. The bank gives the money back then, so a balance you set before
+   that still needs the refund. One you set afterwards already has it. */
+function qlRemoveExisting(rid, at){
   const f=findEntry('expenses',rid); if(!f) return false;
-  undoAcct(f.e); state.months[f.mk].expenses=state.months[f.mk].expenses.filter(x=>x!==f.e); return true;
+  const e=f.e, set=balanceSetAt(e.acctId);
+  if(settled(e) && at>set){ const a=state.liquids.find(x=>x.id===e.acctId), v=a&&hasRate(a.cur||'LKR')?fromLkr(e.amount,a.cur||'LKR'):0; if(a) a.amount=+(a.amount+v).toFixed(2); }
+  else undoAcct(e); state.months[f.mk].expenses=state.months[f.mk].expenses.filter(x=>x!==f.e); return true;
 }
+/* Did this text's payment happen before you last set that account's balance? No clock time: assume not. */
+function beforeSet(r, aid){ return !!r.time && bankTime(r.date,r.time)<balanceCovers(aid); }
 function qlCommit(){
   const shown=qlRows, pick=qlRows.filter(r=>r.on && r.kind!=='bad'), count=qlAddCount(); if(!count && !smsShown.length) return;
   const before=JSON.stringify(state), undo={ rows:shown, sms:smsShown, text:document.getElementById('qlText').value };
-  const touched=new Set();
+  const touched=new Set(), held=new Set();
   const skip=new Set(), already=new Set(qlExistingKeys()); let ne=0, ni=0, nt=0, nc=0;
   // Cancellations first: one can cancel an entry from this same paste.
   pick.filter(r=>r.kind==='cancel' && r.pick && r.pick!=='none').forEach(r=>{
     const [k,a,b]=r.pick.split(':'), gone=k==='b'?qlRows[+a]:(f=>f&&{...f.e,date:qlDay(dateOf(f.e))})(findEntry('expenses',b));
     if(gone) state.cancelledKeys=(state.cancelledKeys||[]).concat(qlKey(gone)).slice(-200);            // if that text is sent again, it stays out
     if(r.at||r.t) state.cancels=(state.cancels||[]).concat({ s:shopKey(r.merchant), at:r.at||new Date(r.t).toISOString() }).slice(-50);
-    if(k==='b'){ skip.add(+a); nc++; } else if(qlRemoveExisting(b)) nc++;
+    if(k==='b'){ skip.add(+a); nc++; const aid=rowAcctId(gone), acc=state.liquids.find(x=>x.id===aid);   // that balance had the ride, not the refund
+      if(acc && hasRate(acc.cur||'LKR') && r.at && beforeSet(gone,aid) && Date.parse(r.at)>balanceSetAt(aid)) acc.amount=+(acc.amount+fromLkr(gone.amount,acc.cur||'LKR')).toFixed(2); } else if(qlRemoveExisting(b, r.at?Date.parse(r.at):r.t)) nc++;
   });
   pick.forEach(r=>{
     if(r.kind==='cancel' || skip.has(r.i) || (!r.dup && already.has(qlKey(r)))) return;
     const [y,mo,d]=r.date.split('-').map(Number), [hh,mm]=(r.time||'12:00').split(':').map(Number);
     const dt=new Date(y,mo-1,d,hh,mm), m=ensureMonth(keyOf(dt));
     const base={ id:id(), name:r.name, amount:r.amount, date:dt.toISOString(), day:r.date, time:r.time||null, card:r.card||null, src:r.src, ...(r.fx?{fx:r.fx}:{}), ...withNote(r.note) };
-    const acct=state.liquids.find(a=>a.id===rowAcctId(r)); if(acct) touched.add(acct.name);
-    applyAcct(base, acct?acct.id:null, r.kind==='expense'?'out':'in');
+    const acct=state.liquids.find(a=>a.id===rowAcctId(r)); if(acct && !beforeSet(r,acct.id)) touched.add(acct.name);
+    const out=r.kind==='expense';
+    if(acct && beforeSet(r, acct.id)){ Object.assign(base,{ acctId:acct.id, acctCur:acct.cur||'LKR', acctKept:true, [out?'acctDeduct':'acctAdd']:0 }); held.add(acct.id); }
+    else applyAcct(base, acct?acct.id:null, out?'out':'in');
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
       m.expenses.push({ ...base, category:r.cat, type:r.type, rough:false });
       if(r.picked && (r.cat!==r.suggested || r.cat==='Other')) learnRule(r.merchant, r.cat, r.type);
       ne++;
     } else {
-      if(r.flow==='income'){ m.income.push({ ...base, type:'Other' }); ni++; }
+      const src=r.flow==='move'&&acct?moveFrom(r):null;
+      if(src){   // take it off the account it came from too, unless a balance you set already shows that
+        const seen=beforeSet(r,src.id), out=+fromLkr(r.amount,src.cur||'LKR').toFixed(2); if(!seen){ src.amount=+(src.amount-out).toFixed(2); touched.add(src.name); } else held.add(src.id);
+        const add=base.acctKept?0:base.acctAdd; ['acctId','acctCur','acctAdd','acctKept'].forEach(k=>delete base[k]);
+        (m.transfers=m.transfers||[]).push({ ...base, name:src.name+' → '+acct.name, src:'move', fromId:src.id, toId:acct.id, out:seen?0:out, in:add, outCur:src.cur||'LKR', inCur:acct.cur||'LKR' }); nt++;
+      }
+      else if(r.flow==='income'||r.flow==='salary'){ m.income.push({ ...base, type:r.flow==='salary'?'Salary':'Other' }); ni++; }
       else { if(!m.transfers) m.transfers=[]; m.transfers.push(base); nt++; }   // moves money into the account, not income
     }
   });
@@ -2055,6 +2113,7 @@ function qlCommit(){
   if(count) sfx('many');
   if(count) toast('Added '+ne+' expense'+(ne===1?'':'s')+(ni||nt||nc?' and '+(ni+nt+nc)+' other':'')+'.'+(open?' '+open:''), before, undo);
   qlMsg('Added '+[ne+' expense'+(ne===1?'':'s'), ni?ni+' income':'', nt?nt+' transfer'+(nt===1?'':'s'):'', nc?nc+' cancelled removed':''].filter(Boolean).join(', ')
+    +[...held].map(keptNote).join('')
     +(touched.size?' · '+[...touched].join(' and ')+' updated.':' · no account changed.')+(open?' '+open:''));
   if(undo.sms.length){
     // Done with everything added or unticked. A text we couldn't read goes back to the card on Home.
@@ -2075,18 +2134,19 @@ function qlBringBack(add){
    MacroDroid posts each bank text to the "sms" edge function, which parks it for your user id.
    RLS lets you only read and delete your own. They go through the same Quick log cards, and
    nothing is added until you tap Add all. */
-let smsRows=[], smsShown=[];
+let smsRows=[], smsShown=[], smsHeld=[];   // smsHeld = every text not logged yet, even while its card is open
 async function checkSms(){
   const card=document.getElementById('smsCard');
-  if(!sb||!sbUser){ smsRows=[]; if(card) card.hidden=true; return; }
+  if(!sb||!sbUser){ smsRows=[]; smsHeld=[]; if(card) card.hidden=true; return; }
   const { data, error } = await sb.from('funance_sms').select('id,text,received_at').order('received_at');
   if(error) return;                      // offline: keep whatever is on screen
+  smsHeld=data||[];
   smsRows=(data||[]).filter(x=>!smsShown.includes(x.id) && !toClear.funance_sms.includes(x.id));
   if(card){ card.hidden=!smsRows.length; document.getElementById('smsCount').textContent=smsRows.length+' bank text'+(smsRows.length===1?'':'s'); }
   // Only cancellations left: count those with a logged purchase they could mean. With none, nothing is counted wrongly.
   const cancels=smsRows.map(x=>parseComBankSMS(x.text)||{});
   window.unmatchedCancels=cancels.every(x=>x.type==='cancel') ? cancels.filter(x=>qlCancelOptions(x).some(o=>o.v[0]==='e')).length : 0;
-  syncChanged();
+  drawPayday(); syncChanged();
 }
 function reviewSms(){
   if(!smsRows.length) return;
@@ -2237,11 +2297,11 @@ function drawMonthInsights(){
   const more=deltas.filter(x=>x.d>0).sort((a,b)=>b.d-a.d).slice(0,3);
   const dim=new Date(+vk.slice(0,4),+vk.slice(5,7),0).getDate(), scale=isNow?dim/Math.max(day,1):1;
   const trim=!cov.enough?[]:Object.keys(nowC).filter(flex).map(c=>{
-      const proj=nowC[c]*scale, avg=avgC[c]||0, bud=budgetOf(c);
+      const once=sumAmt(ex.filter(e=>e.category===c&&e.amount>=BIG)), proj=once+(nowC[c]-once)*scale, avg=avgC[c]||0, bud=budgetOf(c);
       const over=Math.max(avg?proj-avg:0, bud?proj-bud:0);
       return {c,proj,avg,bud,over:isNow?Math.min(over,proj-nowC[c]):over}; })   // you can only save what isn't spent yet
     .filter(x=>x.over>1000).sort((a,b)=>b.over-a.over).slice(0,3);
-  const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=15000).sort((a,b)=>b.amount-a.amount).slice(0,3);
+  const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=BIG).sort((a,b)=>b.amount-a.amount).slice(0,3);
   const spent=ex.filter(e=>e.category!=='Savings'), fixed=sumAmt(spent.filter(isFixedExp)), all=sumAmt(spent), flexAmt=all-fixed;
   const vs=isNow?'this point last month':'last month';
   const li=t=>`<li>${t}</li>`;
@@ -2272,13 +2332,25 @@ function drawFixedCosts(){
     ?`Usually <b>${fmt(total,cur)}</b> a month · <b>${fmt(sum(c=>c.logged),cur)}</b> logged so far · <b>${fmt(sum(c=>c.paid?0:c.left),cur)}</b> still to come`:'';
   if(!list.length){ el.innerHTML='<div class="empty">Tag rent, savings, phone and subscriptions as Recurring or Subscription and they appear here.</div>'; return; }
   const th=d=>d+(['th','st','nd','rd'][(d%10<4&&Math.floor(d/10)!==1)?d%10:0]);
-  el.innerHTML=list.map(c=>`<div class="fx-row"><span>${esc(c.name)}<span class="sub">${esc(c.cat)} · usually around the ${th(c.day)}${c.ticked&&!c.done?' · ticked, not logged':c.logged&&!c.done?' · <b>'+fmt(c.left,cur)+'</b> left':''}</span></span>
+  el.innerHTML=list.map(c=>c.k===askPaid&&!c.paid?`<div class="fx-row fx-ask"><span>${esc(c.name)}: has <b>${fmt(c.left,cur)}</b> already come off ${esc((state.liquids.find(a=>a.id===quickAcctId())||{name:'your balance'}).name)}?</span>
+      <span class="acts"><button onclick="answerPaid(${jsq(c.k)},true)">No, take it off</button><button class="ghost" onclick="answerPaid(${jsq(c.k)},false)">Yes, just tick it</button></span></div>`:`<div class="fx-row"><span>${esc(c.name)}<span class="sub">${esc(c.cat)} · usually around the ${th(c.day)}${c.ticked&&!c.done?' · ticked, not logged':c.logged&&!c.done?' · <b>'+fmt(c.left,cur)+'</b> left':''}</span></span>
       <span class="amt">${fmt(c.amount,cur)}</span>
-      ${c.done?'<span class="fx-pill paid">✓ paid</span>':`<button class="fx-pill fx-tick ${c.ticked?'paid':'due'}" aria-pressed="${c.ticked}" aria-label="${esc(c.name)} is paid" onclick="togglePaid(${jsq(c.k)})">${c.ticked?'✓ paid':'Mark paid'}</button>`}</div>`).join('');
+      ${c.done?'<span class="fx-pill paid">✓ paid</span>':`<button class="fx-pill fx-tick ${c.ticked?'paid':'due'}" aria-pressed="${c.ticked}" aria-label="${esc(c.name)} is paid" onclick="${c.ticked?'togglePaid':'askIfPaid'}(${jsq(c.k)})">${c.ticked?'✓ paid':'Mark paid'}</button>`}</div>`).join('');
 }
 /* The paid tick: "this month's is paid", even if you never logged it. It is a note beside the ledger,
    state.paidTicks = { "2026-12": ["test landlord"] }, so it can't change a total or a balance. */
 function ticksFor(mk){ const t=state.paidTicks, l=t && typeof t==='object' && Object.hasOwn(t,mk) ? t[mk] : null; return Array.isArray(l)?l:[]; }
+/* Ticking alone makes the payday figure go up, which is only true once the money has left. So ask. */
+let askPaid=null;
+function askIfPaid(k){ askPaid=k; render(); }
+function answerPaid(k, takeOff){
+  const c=regularCosts().find(x=>x.k===k); askPaid=null; if(!c){ render(); return; }
+  if(!takeOff){ togglePaid(k); return; }
+  const aid=quickAcctId(); if(!needRate(acctCurOf(aid))) return;
+  const before=JSON.stringify(state), e={ id:id(), name:c.name, amount:c.left, category:c.cat, type:'Recurring', rough:false, date:new Date().toISOString(), day:todayISO() };
+  applyAcct(e, aid, 'out'); ensureMonth(thisKey()).expenses.push(e);
+  render(); save(); sfx('coin'); toast('Logged '+c.name+', '+fmt(c.left,'LKR')+'.', before);
+}
 function togglePaid(k){
   const mk=thisKey(), was=ticksFor(mk), now=was.includes(k)?was.filter(x=>x!==k):[...was,k];
   if(!state.paidTicks || typeof state.paidTicks!=='object' || Array.isArray(state.paidTicks)) state.paidTicks={};
@@ -2308,6 +2380,7 @@ function setBudget(cat){
 }
 
 /* ---- Pace: where this month is heading (current month only) ---- */
+const BIG=15000;   // a fridge isn't a daily habit: forecasts count buys this big once
 const FIXED_CATS=['Rent','Savings','Phone','Subscriptions'];
 function isFixedExp(e){ return e.type==='Recurring'||e.type==='Subscription'||FIXED_CATS.includes(e.category); }
 /* ---- Until payday ----
@@ -2315,8 +2388,24 @@ function isFixedExp(e){ return e.type==='Recurring'||e.type==='Subscription'||FI
    left. Rounded on purpose: it's a guide, not a target to spend up to. */
 function paydayDay(){
   if(state.payday>=1 && state.payday<=31) return state.payday;
-  const sal=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary')).sort((a,b)=>dateOf(b)-dateOf(a))[0];
-  return sal ? dateOf(sal).getDate() : 1;
+  // The day most of your last six salaries came on, so one early salary doesn't move your payday.
+  const days=salaries().slice(0,6).map(e=>dateOf(e).getDate()), n=d=>days.filter(x=>x===d).length;
+  return days.length ? days.slice().sort((a,b)=>n(b)-n(a) || days.lastIndexOf(b)-days.lastIndexOf(a))[0] : 1;
+}
+function salaries(){ return Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary')).sort((a,b)=>dateOf(b)-dateOf(a)); }
+const EARLY=10*864e5;   // salary up to this long before payday is that payday's salary
+/* The salary for one payday, if it is logged. A bonus tagged Salary is not it: it has to be at least
+   half of the one before. */
+function salaryFor(payday, now=new Date()){
+  const all=salaries().filter(e=>qlDay(dateOf(e))<=qlDay(now)), from=payday-EARLY, prev=all.find(e=>dateOf(e)<=from);
+  return all.find(e=>dateOf(e)>from && (!prev || e.amount>=prev.amount/2)) || null;
+}
+/* Which stretch of money you are in: from one payday to the next. Salary in early starts the next one. */
+function payPeriod(now=new Date()){
+  const next=nextPayday(now), lastDay=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(salaryFor(next,now)) return { start:next, end:nextPayday(next), paid:true };
+  let start=onDay(lastDay.getFullYear(),lastDay.getMonth(),paydayDay()); if(start>lastDay) start=onDay(lastDay.getFullYear(),lastDay.getMonth()-1,paydayDay());
+  return { start, end:next, paid:!!salaryFor(start,now) };
 }
 function nextPayday(from=new Date()){
   const day=paydayDay(), at=(y,m)=>onDay(y,m,day);
@@ -2329,28 +2418,134 @@ function dueBefore(next){
   const t=new Date(), on=(c,add)=>onDay(t.getFullYear(),t.getMonth()+add,c.day);
   return regularCosts().reduce((s,c)=>s+(on(c,1)<next&&!c.ahead ? c.amount : !c.paid&&on(c,0)<next ? c.left : 0),0);
 }
-/* Payday came and went in the last week but no salary is logged. */
-function salaryLate(){
-  const inc=Object.values(state.months).flatMap(m=>(m.income||[]).filter(e=>e.type==='Salary').map(dateOf)); if(!inc.length) return false;
-  const t=new Date(), y=t.getFullYear(), m=t.getMonth(), last=[onDay(y,m,paydayDay()),onDay(y,m-1,paydayDay())].find(d=>d<=t);
-  return t-last<7*864e5 && !inc.some(d=>d>last-5*864e5);
+/* Payday has come, you have logged salaries before, and this one isn't in yet. */
+function salaryLate(){ const p=payPeriod(); return !p.paid && salaries().some(e=>dateOf(e)<=p.start-EARLY) && Date.now()-p.start<21*864e5; }
+/* Savings that pass through another account, like a seetu paid from HNB: you move the money there first and
+   it leaves a few days later. Meanwhile it has already left the account you spend from, so don't take it off
+   twice. Only counts what you moved since this payday, is still sitting there, and is owed as Savings. */
+function parked(spend){
+  const from=payPeriod().start-EARLY, owed=regularCosts().reduce((s,c)=>s+(c.cat==='Savings'&&!c.paid?c.left:0),0); if(!owed) return 0;
+  const moves=Object.values(state.months).flatMap(m=>m.transfers||[]).filter(t=>t.src==='move'&&!t.plan&&t.fromId===spend&&dateOf(t)>=from);
+  const held=state.liquids.filter(a=>a.id!==spend&&a.savings!==true&&hasRate(a.cur||'LKR'))
+    .reduce((s,a)=>s+Math.min(Math.max(0,toLkr(Number(a.amount)||0,a.cur||'LKR')), sumAmt(moves.filter(t=>t.toId===a.id))),0);
+  return Math.min(owed,held);
 }
 function untilPayday(){
   const a=state.liquids.find(x=>x.id===quickAcctId())||state.liquids[0]; if(!a) return null;
-  const t=new Date(), next=nextPayday(t), days=Math.round((next-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
+  const t=new Date(), next=payPeriod(t).end, days=Math.round((next-new Date(t.getFullYear(),t.getMonth(),t.getDate()))/864e5);
   if(!hasRate(a.cur||'LKR')) return null;   // no rate, no honest answer: noRateNote() says why on Home
-  const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=dueBefore(next);
-  return { acct:a.name, days, next, cash, due, free:cash-due };
+  const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=Math.max(0,dueBefore(next)-parked(a.id)), wait=waitingTexts(a.id), keep=planDue();
+  return { acct:a.name, days, next, cash, due, wait, keep, free:cash-due-wait.sum-keep };
 }
+function logSalary(){ showPage('spend'); const t=document.getElementById('incType'); t.value='Salary'; toggleOtherInc('Salary'); const a=document.getElementById('incAmt'); a.scrollIntoView({block:'center'}); a.focus(); }
 function setPayday(v){ const n=parseInt(v,10); if(n>=1&&n<=31){ state.payday=n; render(); save(); } else drawPayday(); }
 function drawPayday(){
   const card=document.getElementById('paydayCard'); if(!card) return;
   const p=viewIndex===0?untilPayday():null; card.hidden=!p; if(!p) return;
   const cur=state.viewCur, step=toLkr(cur==='LKR'?500:5,cur), about=v=>fmt(Math.floor(v/step)*step,cur), left=p.days+(p.days===1?' day':' days');
   document.getElementById('paydayWhen').textContent=p.next.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+left;
-  document.getElementById('paydayBig').textContent=p.free<0 ? 'Short by '+fmt(-p.free,cur) : p.days>7 ? 'About '+about(p.free/p.days*7)+' a week to spend' : 'About '+about(p.free)+' to spend in '+left;
-  document.getElementById('paydaySub').innerHTML='<b>'+fmt(p.cash,cur)+'</b> in '+esc(p.acct)+(p.due?', minus <b>'+fmt(p.due,cur)+'</b> of regular costs due before then.':'. No regular costs due before then.')+(salaryLate()?'<br>Has your salary arrived? Log it to update this.':'');
+  const big=document.getElementById('paydayBig'), sub=document.getElementById('paydaySub'), until=p.next.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  const late=salaryLate(), arrived=late&&p.wait.salary;
+  if(late){   // the old balance has to stretch to nowhere sensible, so ask for the one thing that fixes it
+    big.textContent=arrived?'Your salary text is here. Check and add it.':'Payday. Log your salary first.';
+    sub.innerHTML=arrived?'Then this shows how much has to last until '+until+'.':`<button class="ghost" style="margin-top:8px" onclick="logSalary()">Log salary</button>`;
+  } else {
+    big.textContent=p.free<0 ? 'Short by '+fmt(-p.free,cur)+' until '+until : about(p.free)+' has to last until '+until;
+    const less=[p.due?'<b>'+fmt(p.due,cur)+'</b> of regular costs':'', p.wait.sum?'<b>'+fmt(p.wait.sum,cur)+'</b> in texts you haven\'t checked':'', p.keep?'<b>'+fmt(p.keep,cur)+'</b> you\'re keeping':''].filter(Boolean);
+    sub.innerHTML='<b>'+fmt(p.cash,cur)+'</b> in '+esc(p.acct)+(less.length?', minus '+less.join(less.length>2?', ':' and ')+'.':'. No regular costs due before then.')
+      +(p.free>0&&p.days>7?'<br>That is about <b>'+about(p.free/p.days*7)+'</b> a week. Anything left carries over.':'');
+  }
   const d=document.getElementById('paydayDay'); if(document.activeElement!==d) d.value=paydayDay();
+}
+/* ---- Keep some first (beta) ----
+   Saving goes better when you decide before the money arrives. From 3 days before payday Home asks how
+   much to keep and for what. Once your salary is in, it asks you to move that first. Funance can't move
+   money, so you do that in your bank app and tick it here.
+     state.plan = { off, months:{ "2027-01":{ keep, what, skip, moved } } }, one per payday month. */
+const PLAN_ASK=3*864e5;
+function planFor(key){ const m=state.plan&&state.plan.months; return m && Object.hasOwn(m,key) ? m[key] : null; }
+function planStep(now=new Date()){
+  if(state.plan&&state.plan.off) return null;
+  const p=payPeriod(now), key=keyOf(p.start), mine=planFor(key), nextKey=keyOf(p.end), next=planFor(nextKey);
+  if(p.end-now<=PLAN_ASK && !next) return { step:'ask', key:nextKey, payday:p.end };
+  if(p.end-now<=PLAN_ASK && next && !next.skip) return { step:'set', key:nextKey, ...next };
+  if(mine && !mine.skip) return { step:mine.moved?'done':p.paid?'move':'set', key, ...mine };
+  if(!mine && now-p.start<7*864e5) return { step:'ask', key, payday:p.start };
+  return null;
+}
+/* Kept money that hasn't been moved yet is still in the account, so the payday figure leaves it out. */
+function planDue(){ const p=payPeriod(), m=planFor(keyOf(p.start)); return !(state.plan&&state.plan.off) && p.paid && m && !m.skip && !m.moved ? m.keep : 0; }
+function savePlan(key, v){
+  const before=JSON.stringify(state); if(!state.plan||typeof state.plan!=='object') state.plan={}; state.plan.months={ ...(state.plan.months||{}), [key]:v };
+  render(); save(); return before;
+}
+function setPlan(key){
+  const amt=parseFloat(document.getElementById('planAmt').value), what=cleanNote(document.getElementById('planWhat').value).slice(0,40);
+  if(!(amt>0)){ oops('Enter how much you want to keep.'); document.getElementById('planAmt').focus(); return; }
+  const before=savePlan(key,{ keep:amt, what }); sfx('coin'); toast('Set. You keep '+fmt(amt,'LKR')+(what?' for '+what:'')+'.', before);
+}
+function skipPlan(key){ const before=savePlan(key,{ skip:true }); toast('Skipped this month.', before); }
+function planOff(off){ const before=JSON.stringify(state); state.plan={ ...(state.plan||{}), off }; if(!off) delete state.plan.off; render(); save(); toast(off?'Off. Turn it back on under Goals.':'On.', before); }
+/* You deleted the move, so nothing was kept after all: the card asks again and the goal goes back. */
+function unplan(e){
+  const m=e&&typeof e.plan==='string'&&planFor(e.plan); if(!m||!m.moved) return;
+  const g=planGoal(m); if(g) g.saved=Math.max(0,(g.saved||0)-m.keep); delete m.moved;
+}
+function planGoal(m){ return m.what ? state.goals.find(g=>g.name.trim().toLowerCase()===m.what.toLowerCase()) : null; }
+/* You moved it in your bank app. Record it: into another account here, or as savings that left Funance. */
+let planAsk=null;   // { key, to } while asking whether the balance already shows it
+function planDone(key){
+  const from=quickAcctId()||(state.liquids[0]||{}).id, sal=salaryFor(payPeriod().start), to=document.getElementById('planTo').value;
+  if(sal && balanceSetAt(from)>enteredAt(sal)){ planAsk={ key, to }; drawPlan(); return; }   // you set it after payday, so only you know
+  planMoved(key, false, to);
+}
+function planMoved(key, already, toId){
+  const m=planFor(key), from=state.liquids.find(a=>a.id===quickAcctId())||state.liquids[0], to=state.liquids.find(a=>a.id===toId); planAsk=null; if(!m||!from) return;
+  if(!needRate(from.cur||'LKR') || (to&&!needRate(to.cur||'LKR'))) return;
+  const before=JSON.stringify(state), now=new Date(), day=todayISO(), mo=ensureMonth(thisKey()), goal=planGoal(m);
+  if(to){ const out=already?0:+fromLkr(m.keep,from.cur||'LKR').toFixed(2), inn=+fromLkr(m.keep,to.cur||'LKR').toFixed(2);
+    from.amount=+(from.amount-out).toFixed(2); to.amount=+(to.amount+inn).toFixed(2);
+    (mo.transfers=mo.transfers||[]).push({ id:id(), name:from.name+' → '+to.name, amount:m.keep, date:now.toISOString(), day, src:'move', plan:key, fromId:from.id, toId:to.id, out, in:inn, outCur:from.cur||'LKR', inCur:to.cur||'LKR', ...withNote(m.what) });
+  } else { const e={ id:id(), name:m.what||'Savings', amount:m.keep, category:'Savings', type:'One-off', rough:false, plan:key, date:now.toISOString(), day };
+    if(!state.categories.includes('Savings')) state.categories.push('Savings'); if(already) Object.assign(e,{ acctId:from.id, acctCur:from.cur||'LKR', acctKept:true, acctDeduct:0 }); else applyAcct(e, from.id, 'out'); mo.expenses.push(e); }
+  if(goal) goal.saved=(goal.saved||0)+m.keep;
+  state.plan.months[key]={ ...m, moved:now.toISOString() };
+  render(); save(); sfx('win'); toast(fmt(m.keep,'LKR')+' kept'+(m.what?' for '+m.what:'')+'.', before);
+}
+/* One line from your own month, shown while you decide. Silent when the month is half logged. */
+function planLesson(){
+  const key=thisKey(); if(!loggedDays(key).enough) return '';
+  const h=rHabit(reportSplit(key)); if(!h) return '';
+  return `<div class="sub">This month: ${h.n} ${esc(h.c)} ${h.thing}s, <b>${fmt(h.t,state.viewCur)}</b>. ${h.skip} fewer next month keeps about <b>${fmt(h.win,state.viewCur)}</b>.</div>`;
+}
+function drawPlan(){
+  const card=document.getElementById('planCard'); if(!card) return;
+  const s=viewIndex===0&&state.liquids.length?planStep():null, open=document.activeElement&&card.contains(document.activeElement); card.hidden=!s; if(!s){ card.innerHTML=''; return; }
+  if(open && s.step==='ask' && card.dataset.key===s.key) return;   // don't wipe what you're typing
+  card.dataset.key=s.key;
+  const cur=state.viewCur, forIt=s.what?' for '+esc(s.what):'', head=t=>`<h2><span>${t}</span><span class="card-sum">beta</span></h2>`;
+  if(s.step==='ask'){
+    const usual=regularCosts().filter(c=>c.cat==='Savings').reduce((t,c)=>t+c.amount,0);
+    const last=Object.entries((state.plan&&state.plan.months)||{}).sort().map(x=>x[1]).filter(m=>m.keep).pop(), days=Math.ceil((s.payday-Date.now())/864e5);
+    card.innerHTML=head('Keep some first')+`<div class="big-line">${payPeriod().paid&&days<=PLAN_ASK/864e5&&keyOf(payPeriod().start)===s.key?'Your salary is in. ':days>0?'Payday is in '+days+(days===1?' day':' days')+'. ':''}How much do you want to keep?</div>${usual?`<div class="sub">On top of your usual <b>${fmt(usual,cur)}</b> of savings.</div>`:''}${planLesson()}
+      <div class="plan-form"><input type="number" id="planAmt" inputmode="decimal" placeholder="Amount (LKR)" aria-label="Amount to keep in LKR" value="${last?+last.keep:''}">
+      <input id="planWhat" maxlength="40" list="planGoals" placeholder="What for?" aria-label="What is it for" value="${last?esc(last.what||''):''}"><datalist id="planGoals">${state.goals.map(g=>`<option value="${esc(g.name)}">`).join('')}</datalist>
+      <button onclick="setPlan(${jsq(s.key)})">Keep it</button><button class="ghost" onclick="skipPlan(${jsq(s.key)})">Not this month</button></div>
+      <button class="plan-off" onclick="planOff(true)">Stop asking</button>`;
+  } else if(s.step==='set'){
+    card.innerHTML=head('Keep some first')+`<div class="big-line">You're keeping ${fmt(s.keep,cur)}${forIt}</div><div class="sub">When your salary lands, move it before you spend.</div>`;
+  } else if(s.step==='move' && planAsk && planAsk.key===s.key){
+    const a=state.liquids.find(x=>x.id===quickAcctId())||state.liquids[0];
+    card.innerHTML=head('Keep some first')+`<div class="big-line">Has ${fmt(s.keep,cur)} already come off ${esc(a.name)} here?</div><div class="sub">It shows <b>${fmt(toLkr(a.amount,a.cur||'LKR'),cur)}</b>, and you set that yourself after payday.</div>
+      <div class="plan-form"><button onclick="planMoved(${jsq(s.key)},true,planAsk.to)">Yes, it has</button><button class="ghost" onclick="planMoved(${jsq(s.key)},false,planAsk.to)">No, take it off</button></div>`;
+  } else if(s.step==='move'){
+    const from=quickAcctId()||(state.liquids[0]||{}).id, others=state.liquids.filter(a=>a.id!==from), best=(others.find(a=>a.savings===true)||{}).id;
+    card.innerHTML=head('Keep some first')+`<div class="big-line">Your salary is in. Move ${fmt(s.keep,cur)}${forIt} now</div><div class="sub">Do it in your bank app, then tap the button. Funance can't move money.</div>
+      <div class="plan-form"><select id="planTo" class="wide" aria-label="Where it goes">${others.map(a=>`<option value="${esc(a.id)}"${a.id===best?' selected':''}>To ${esc(a.name)}</option>`).join('')}<option value=""${best?'':' selected'}>Somewhere not in Funance</option></select>
+      <button onclick="planDone(${jsq(s.key)})">I've moved it</button><button class="ghost" onclick="skipPlan(${jsq(s.key)})">Not this month</button></div>`;
+  } else {
+    const g=planGoal(s); card.innerHTML=head('Keep some first')+`<div class="sub"><b>${fmt(s.keep,cur)}</b> kept${forIt}.${g?` ${fmt(g.saved||0,cur)} of ${fmt(g.target,cur)} so far.`:''}</div>`;
+  }
 }
 /* Costs that repeat every month, worked out from last month:
      amount = a usual month (all its parts added up) · logged = paid so far this month · left = the rest
@@ -2359,7 +2554,7 @@ function drawPayday(){
 function regularCosts(){
   const total=l=>sumAmt(l), near=(x,y,by)=>Math.abs(x-y)<=y*by;
   const month=i=>{ const g=dict();
-    ((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(isFixedExp).forEach(e=>{ const k=shopKey(e.name)||e.name; (g[k]=g[k]||[]).push(e); });
+    ((state.months[keyFromIndex(i)]||{}).expenses||[]).filter(e=>isFixedExp(e)&&!e.plan).forEach(e=>{ const k=shopKey(e.name)||e.name; (g[k]=g[k]||[]).push(e); });
     Object.values(g).forEach(l=>l.sort((x,y)=>dateOf(x)-dateOf(y))); return g; };
   const now=month(0), last=month(-1), m2=month(-2), m3=month(-3), ticks=ticksFor(thisKey()), out=[];
   // Rent tagged One-off is still rent. Another One-off counts only once it has come back: a new phone isn't monthly.
@@ -2375,7 +2570,7 @@ function regularCosts(){
   // Nothing logged last month, only ticked: still a monthly cost. Go back to the last month that has it.
   ticksFor(keyFromIndex(-1)).forEach(k=>{ if(last[k]||base[k]) return;
     for(let i=2;i<=12;i++){ const m=i===2?m2:month(-i); if(m[k]){ if(monthly(k,m[k])) base[k]=m[k]; return; } if(!ticksFor(keyFromIndex(-i)).includes(k)) return; } });
-  let moved=Math.max(0,sumAmt(savingMoves(thisKey())));   // savings made with Move money, shared out below
+  let moved=Math.max(0,sumAmt(savingMoves(thisKey()).filter(t=>!t.plan)));   // savings made with Move money, shared out below
   const fresh=Object.keys(now).filter(k=>!base[k] && monthly(k,now[k])), renamed=new Set();
   Object.keys(base).forEach(k=>{
     const l=base[k], amount=usual(l, l===last[k]?m2[k]:m3[k]), mine=now[k]||[];
@@ -2398,7 +2593,7 @@ function monthPace(){
   const now=new Date(), day=now.getDate(), dim=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
   const ex=(m.expenses||[]).filter(e=>e.category!=='Savings');   // savings are kept, not spent
   const fixed=sumAmt(ex.filter(isFixedExp));
-  const flex=ex.filter(e=>!isFixedExp(e)), BIG=15000;   // a fridge isn't a daily habit: count big buys once
+  const flex=ex.filter(e=>!isFixedExp(e));
   const variable=sumAmt(flex.filter(e=>e.amount<BIG)), big=sumAmt(flex.filter(e=>e.amount>=BIG));
   const earned=sumAmt(m.income);
   const base=Math.max(earned, state.incomeBaseline||0);
@@ -2439,7 +2634,7 @@ function addExpense(){
   const lkr=toLkr(amt,cur);
   const mk=keyOf(d); ensureMonth(mk);
   const e={ id:id(), name, amount:lkr, category:cat, type, rough:isRough, date:d.toISOString(), day:dStr };
-  applyAcct(e, acctId, 'out'); state.months[mk].expenses.push(e); noteExplained(cur, amt, acctId);
+  const old=keepIfOld(e,acctId,dStr,'acctDeduct'); if(!old) applyAcct(e, acctId, 'out'); state.months[mk].expenses.push(e); noteExplained(cur, amt, acctId);
   if(!state.categories.includes(cat)) state.categories.push(cat);
   if(nameRaw && catTouched && cat!==suggested) learnRule(nameRaw, cat, type);
   catTouched=false; suggested=null; document.getElementById('tagHint').textContent='';
@@ -2448,7 +2643,7 @@ function addExpense(){
   setCat(state.categories[0]); document.getElementById("expType").value="One-off"; document.getElementById("expCur").value="LKR";
   render(); save();
   sfx("swat");
-  toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
+  toast((mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".")+(old?keptNote(acctId):""), before);
 }
 
 function addIncome(){
@@ -2465,12 +2660,12 @@ function addIncome(){
   const lkr=toLkr(amt,cur);
   const mk=keyOf(d); ensureMonth(mk);
   const e={ id:id(), name, amount:lkr, type, date:d.toISOString(), day:dStr };
-  applyAcct(e, acctId, 'in'); state.months[mk].income.push(e); noteExplained(cur, amt, acctId);
+  const old=keepIfOld(e,acctId,dStr,'acctAdd'); if(!old) applyAcct(e, acctId, 'in'); state.months[mk].income.push(e); noteExplained(cur, amt, acctId);
   document.getElementById("incAmt").value=""; document.getElementById("incCur").value="LKR";
   document.getElementById("incOther").value=""; document.getElementById("incOther").style.display="none";
   render(); save();
   sfx("coin");
-  toast(mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".", before);
+  toast((mk!==viewKey()?"Saved to "+labelOf(mk)+".":"Added "+name+", "+fmt(lkr,"LKR")+".")+(old?keptNote(acctId):""), before);
 }
 
 /* Mutations — continuous */
@@ -2489,11 +2684,11 @@ function setAcctAmt(rid,val){ const n=parseFloat(val); if(isNaN(n)) render(); el
 /* ---- Balance changes ----
    You type what the bank really says. Funance keeps a note of the date, both numbers and the
    gap: money that moved without being logged. The note travels with your ledger. */
-function correctBalance(rid, to, by){
+function correctBalance(rid, to, by, asOf){
   const a=state.liquids.find(i=>i.id===rid); if(!a) return;
   const from=Number(a.amount)||0; to=+Number(to).toFixed(2); if(Math.abs(to-from)<0.005) return;
   const before=JSON.stringify(state);
-  (state.balanceLog=state.balanceLog||[]).push({ id:id(), date:new Date().toISOString(), acctId:a.id, name:a.name, cur:a.cur||'LKR', from, to, by });
+  (state.balanceLog=state.balanceLog||[]).push({ id:id(), date:new Date().toISOString(), acctId:a.id, name:a.name, cur:a.cur||'LKR', from, to, by, ...(asOf&&asOf<new Date().toISOString()?{asOf}:{}) });
   state.balanceLog=state.balanceLog.slice(-300);
   a.amount=to; render(); save(); toast(a.name+' set to '+(a.cur||'LKR')+' '+to.toLocaleString()+'.', before);
 }
@@ -2526,7 +2721,8 @@ function drawBalanceLog(){
     return `<div class="bal-row"><div><span class="nm">${esc(b.name)}</span><span class="meta">${new Date(b.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}${b.by==='statement'?' · from a statement':''}</span></div>
       <div class="amts">${esc(b.cur)} ${n(b.from,b.cur)} → <b>${n(b.to,b.cur)}</b></div>
       <div class="gap">${g<1?'All explained':`${esc(b.cur)} ${n(g,b.cur)} ${less?'less':'more'} than Funance expected`}</div>
-      ${g<1?'':`<button class="ghost" onclick="explainGap(${jsq(b.id)})">${less?'What was it?':'Where from?'}</button>`}</div>`; }).join('');
+      ${g<1?'':less?`<button class="ghost" onclick="explainGap(${jsq(b.id)})">What was it?</button>`
+        :'<div class="gap">A card charge the bank dropped can do this. Wait for your statement, and don\'t log it as income.</div>'}</div>`; }).join('');
 }
 /* A new currency changes what the number is worth, not the number itself. One wrong tap could turn
    100,000 rupees into 30 million, so it asks first and can be undone. */
@@ -2552,10 +2748,45 @@ function setGoalSaved(gid,val){ const g=state.goals.find(x=>x.id===gid); if(g){ 
   if(g.saved>was) sfx(was<g.target&&g.saved>=g.target?'win':'coin'); render(); save(); } }
 
 function acctCurOf(aid){ const a=state.liquids.find(x=>x.id===aid); return a?(a.cur||'LKR'):'LKR'; }
+/* ---- A balance you set wins over anything older ----
+   Typing in what the bank says already covers every payment made before that moment. So removing or
+   changing an older entry must not move that balance again, or a cancelled ride is refunded twice.
+     acctKept = logged after you set the balance, for a payment from before it: it never moved the account
+     acctAt   = when an entry with an old kind of id was made, kept if you change its date */
+function lastSet(aid){ return (state.balanceLog||[]).filter(b=>b.acctId===aid).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))[0]; }
+function balanceSetAt(aid){ const b=lastSet(aid); return b?Date.parse(b.date)||0:0; }
+/* What that balance already covers. A statement can be a few days old, so it only covers up to its last day. */
+function balanceCovers(aid){ const b=lastSet(aid); return b?Date.parse(b.asOf||b.date)||0:0; }
+function enteredAt(e){
+  if(e.acctAt) return Date.parse(e.acctAt)||0;
+  return timedId(e) || dateOf(e).getTime();
+}
+function timedId(e){   // id() starts with the time it was made. Older imports have random ids: 0
+  const t=/^[a-z0-9]{13,16}$/.test(e.id||'') ? parseInt(e.id.slice(0,8),36) : NaN;
+  return t>Date.UTC(2025,0,1) && t<Date.now()+864e5 ? t : 0;
+}
+function settled(e){
+  if(!e.acctId) return false; if(e.acctKept===true) return true;
+  const b=lastSet(e.acctId); if(!b || enteredAt(e)>=(Date.parse(b.date)||0)) return false;
+  return !(b.asOf && dateOf(e)>Date.parse(b.asOf));   // set from a statement: later entries were taken off on top of it
+}
+/* Something you forgot, from a day before you set the balance: log it, but that balance already has it. */
+function keepIfOld(e, aid, day, field){
+  if(!aid || !hasAcct(aid) || !balanceCovers(aid) || day>=qlDay(new Date(balanceCovers(aid)))) return false;
+  Object.assign(e,{ acctId:aid, acctCur:acctCurOf(aid), acctKept:true, [field]:0 }); return true;
+}
+/* What you logged on an account after a day, as one number: money out is negative. */
+function loggedSince(aid, day){
+  const late=e=>entryDay(e)>day, all=f=>Object.values(state.months).flatMap(m=>m[f]||[]).filter(late);
+  return all('expenses').concat(all('income')).filter(e=>e.acctId===aid).reduce((t,e)=>t+(e.acctAdd||0)-(e.acctDeduct||0),0)
+    + all('transfers').reduce((t,e)=>t+(e.src==='move' ? (e.toId===aid?e.in||0:0)-(e.fromId===aid?e.out||0:0) : e.acctId===aid?(e.acctAdd||0)-(e.acctDeduct||0):0),0);
+}
+function keptNote(aid){ const a=state.liquids.find(x=>x.id===aid), t=balanceSetAt(aid);
+  return a&&t ? ' '+a.name+' stays the same, because you set it on '+dayLabel(qlDay(new Date(t)))+'.' : ''; }
 /* Put back what an entry did to its account: spending returns, income leaves. If the account's
    currency was changed since, convert first. Returns false if a missing rate makes that impossible. */
 function undoAcct(e){
-  const a=state.liquids.find(x=>x.id===e.acctId); if(!a) return;
+  const a=state.liquids.find(x=>x.id===e.acctId); if(!a || settled(e)) return;
   let v=(e.acctDeduct||0)-(e.acctAdd||0); if(!v) return;
   const now=a.cur||'LKR', was=e.acctCur||now; if(was!==now) v=fromLkr(toLkr(v,was),now); if(isNaN(v)) return false;
   a.amount=+(a.amount+v).toFixed(2);
@@ -2607,19 +2838,23 @@ function saveEdit(){
   if(!(amt>0)){ oops('Enter an amount first.'); document.getElementById('edAmt').focus(); return; }
   const before=JSON.stringify(state), old=dateOf(e), shown=qlDay(old), day=v('edDate')||shown, moved=amt!==+Number(e.amount).toFixed(2) || (v('edAcct')||null)!==(e.acctId||null);
   if(moved && [acctCurOf(v('edAcct')), acctCurOf(e.acctId), hasAcct(e.acctId)&&e.acctCur||'LKR'].some(c=>!needRate(c))) return;
+  let kept='';
   // the account only moves if the amount or the account changed: a hand-corrected balance stays put
   if(moved){
-    const was={...e}, k=field==='income'?'acctAdd':'acctDeduct'; undoAcct(e); e.amount=amt; applyAcct(e, v('edAcct'), field==='income'?'in':'out');
-    const a=state.liquids.find(x=>x.id===e.acctId);   // same account: scale what was taken, so a newer exchange rate doesn't creep in
+    const was={...e}, k=field==='income'?'acctAdd':'acctDeduct', to=v('edAcct')||null, made=enteredAt(e); undoAcct(e); e.amount=amt;
+    if(to && made<balanceSetAt(to)){ e.acctId=to; e.acctCur=acctCurOf(to); e[k]=0; e.acctKept=true; kept=keptNote(to); }   // that balance already covers it
+    else { delete e.acctKept; applyAcct(e, to, field==='income'?'in':'out'); }
+    const a=e.acctKept?null:state.liquids.find(x=>x.id===e.acctId);   // same account: scale what was taken, so a newer exchange rate doesn't creep in
     if(a && was.acctId===a.id && was.acctCur===e.acctCur && was.amount){ const nv=(was[k]||0)*amt/was.amount; a.amount=+(a.amount+(field==='income'?1:-1)*(nv-e[k])).toFixed(2); e[k]=nv; } }
   let mk=f.mk;
-  if(day!==shown){ const [y,m,d]=day.split('-').map(Number); e.date=new Date(y,m-1,d,old.getHours(),old.getMinutes()).toISOString(); e.day=day; mk=day.slice(0,7); }   // date untouched: the entry stays where it is
+  if(day!==shown){ if(e.acctId && !timedId(e)) e.acctAt=new Date(enteredAt(e)).toISOString();   // an old id says nothing about when, so remember it
+    const [y,m,d]=day.split('-').map(Number); e.date=new Date(y,m-1,d,old.getHours(),old.getMinutes()).toISOString(); e.day=day; mk=day.slice(0,7); }   // date untouched: the entry stays where it is
   if(mk!==f.mk){ state.months[f.mk][field]=state.months[f.mk][field].filter(x=>x!==e); const to=ensureMonth(mk); to[field].push(e); }
   const cat=field==='expenses'?v('edCat'):null, name=v('edName').trim(); e.type=v('edType')||e.type;
   const n=cat && cat!==e.category ? retag(e, cat) : 0;   // same shop everywhere, and remembered
   if(name) e.name=name;
   const note=cleanNote(v('edNote')); if(note) e.note=note; else delete e.note;
-  editing=null; render(); save(); toast(n>1?`Saved. ${n} ${e.name} entries are now ${cat}.`:mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.', before); focusEntry(e.id);
+  editing=null; render(); save(); toast(n>1?`Saved. ${n} ${e.name} entries are now ${cat}.`:(mk!==f.mk?'Saved to '+labelOf(mk)+'.':'Saved.')+kept, before); focusEntry(e.id);
 }
 
 /* A move takes money out of one account and puts it in another. The amount is typed in the
@@ -2639,9 +2874,9 @@ function addMove(){
 }
 function removeMove(mk,rid){
   const m=state.months[mk], t=m&&(m.transfers||[]).find(x=>x.id===rid); if(!t) return;
-  const before=JSON.stringify(state), back=(aid,v,cur)=>{ if(undoAcct({ acctId:aid, acctCur:cur, acctDeduct:v })===false) ok=false; }; let ok=true;
+  const before=JSON.stringify(state), back=(aid,v,cur)=>{ if(undoAcct({ id:t.id, date:t.date, day:t.day, acctId:aid, acctCur:cur, acctDeduct:v })===false) ok=false; }; let ok=true;
   if(t.src==="move"){ back(t.fromId,t.out,t.outCur); back(t.toId,-t.in,t.inCur); } else ok=undoAcct(t)!==false;
-  m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); sfx("drop"); toast(ok?"Deleted.":"Deleted, but one balance was not changed, because a currency rate is missing. Check your accounts.", before);
+  unplan(t); m.transfers=m.transfers.filter(x=>x.id!==rid); render(); save(); sfx("drop"); toast(ok?"Deleted.":"Deleted, but one balance was not changed, because a currency rate is missing. Check your accounts.", before);
 }
 function drawMoves(){
   const card=document.getElementById("moveCard"); if(!card) return;
@@ -2658,8 +2893,8 @@ function drawMoves(){
 /* Removal: an entry in a month, then an account or goal. */
 function removeMonth(field,rid){ const m=Object.values(state.months).find(mo=>(mo[field]||[]).some(x=>x.id===rid)); if(!m) return;
   const before=JSON.stringify(state);
-  const back=undoAcct(m[field].find(x=>x.id===rid))!==false;
-  m[field]=m[field].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast(back?"Deleted.":"Deleted. The account balance was not changed, because a currency rate is missing.", before); }
+  const gone=m[field].find(x=>x.id===rid), kept=settled(gone)?keptNote(gone.acctId):'', back=undoAcct(gone)!==false;
+  unplan(gone); m[field]=m[field].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast(back?"Deleted."+kept:"Deleted. The account balance was not changed, because a currency rate is missing.", before); }
 function remove(key,rid){ const before=JSON.stringify(state); state[key]=state[key].filter(i=>i.id!==rid); render(); save(); sfx("drop"); toast("Deleted.", before); }
 
 function addCat(){ const name=document.getElementById("catName").value.trim();
@@ -3133,7 +3368,7 @@ function render(){
   drawRules();
 
   // continuous
-  drawAccounts(); drawBalanceLog(); drawMoves(); drawGoals(); drawSort(); drawPayday();
+  drawAccounts(); drawBalanceLog(); drawMoves(); drawGoals(); drawSort(); drawPayday(); drawPlan();
   document.getElementById("liquidsSum").textContent=fmt(sumLkr(state.liquids),cur);
 
   // HERO: total cash now — filtered by acctExclude
@@ -3290,6 +3525,7 @@ function drawAccounts(){
 
 function drawGoals(){
   const el=document.getElementById("goalList"); const cur=state.viewCur;
+  const pb=document.getElementById('planOn'); if(pb) pb.hidden=!(state.plan&&state.plan.off);
   if(!state.goals.length){ el.innerHTML=`<div class="empty">No goals.</div>`; return; }
   el.innerHTML=state.goals.map(g=>{
     const saved=g.saved||0; const pct=g.target>0?Math.min(100,(saved/g.target)*100):0;
@@ -3440,6 +3676,10 @@ function checkBackup(d, found={}){
   const perMonth=(o,ok)=>{ const out={}; if(o && typeof o==="object") Object.keys(o).forEach(k=>{ if(/^\d{4}-\d{2}$/.test(k) && Array.isArray(o[k])) out[k]=[...new Set(o[k].filter(ok))]; }); return out; };
   if("checked" in d) d.checked=perMonth(d.checked, n=>Number.isInteger(n)&&n>=1&&n<=31);
   if("paidTicks" in d) d.paidTicks=perMonth(d.paidTicks, x=>typeof x==="string");
+  if("plan" in d){ const p=d.plan&&typeof d.plan==="object"&&!Array.isArray(d.plan)?d.plan:{}, out={};
+    Object.entries(p.months&&typeof p.months==="object"?p.months:{}).forEach(([k,v])=>{ if(!/^\d{4}-\d{2}$/.test(k)||!v||typeof v!=="object") return;
+      if(v.skip===true) out[k]={ skip:true }; else if(Number(v.keep)>0) out[k]={ keep:Number(v.keep), what:typeof v.what==="string"?cleanNote(v.what).slice(0,40):"", ...(isNaN(Date.parse(v.moved))?{}:{ moved:v.moved }) }; });
+    d.plan={ ...(p.off===true?{ off:true }:{}), months:out }; }
   if("balanceLog" in d) d.balanceLog=list(d.balanceLog,["from","to","explained"]);
   if("rates" in d){ const n={}; Object.entries(d.rates||{}).forEach(([k,v])=>{ if(/^[A-Z]{2,5}$/.test(k)&&Number(v)>0) n[k]=Number(v); }); n.LKR=1; d.rates=n; }
   if("viewCur" in d) d.viewCur=cur(d.viewCur); if("baselineCur" in d) d.baselineCur=cur(d.baselineCur);
@@ -3555,7 +3795,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261228162528';
+const BUILD = 'funance-20261228235131';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

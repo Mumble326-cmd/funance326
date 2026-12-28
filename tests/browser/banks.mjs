@@ -24,16 +24,17 @@ const start = () => {
 };
 const amounts = p => p.evaluate(() => state.liquids.map(a => a.amount));
 
+// The 500 that arrives at HNB is money moved from Main, so it leaves Main too.
 test('ATM and HNB texts reach the right accounts, and Undo puts everything back', async () => {
   const { cloud } = start(), page = await openApp(browser, site.url, { cloud });
   await page.waitForFunction(() => smsRows.length === 4);
   await page.evaluate(() => reviewSms());
   assert.deepEqual(await page.evaluate(() => qlRows.map(r => r.kind)), ['expense', 'expense', 'transfer', 'transfer']);
   await page.evaluate(() => qlCommit());
-  assert.deepEqual(await amounts(page), [7000, 7501.5]);
+  assert.deepEqual(await amounts(page), [6500, 7501.5]);
   assert.match(await page.textContent('#qlStatus'), /Main and HNB Savings updated/);
   await page.evaluate(() => qlCommit());                       // tapping again adds nothing twice
-  assert.deepEqual(await amounts(page), [7000, 7501.5]);
+  assert.deepEqual(await amounts(page), [6500, 7501.5]);
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Undo').click());
   assert.deepEqual(await amounts(page), [10000, 9000]);
   assert.equal(await page.evaluate(() => qlRows.length), 4);
@@ -48,7 +49,7 @@ test('after Undo has passed, the ledger is uploaded and the texts are cleared', 
   await page.evaluate(() => { reviewSms(); qlCommit(); });
   for (let i = 0; i < 60 && cloud.tables.funance_sms.length; i++) await page.waitForTimeout(500);
   assert.equal(cloud.tables.funance_sms.length, 0);
-  assert.deepEqual(cloud.tables.ledgers[0].data.liquids.map(a => a.amount), [7000, 7501.5]);
+  assert.deepEqual(cloud.tables.ledgers[0].data.liquids.map(a => a.amount), [6500, 7501.5]);
   assert.deepEqual(page.errors, []);
   await page.context().close();
 });

@@ -15,7 +15,7 @@ test('ticking a fixed cost clears it, survives a reload and reaches the account'
   const read = () => p.evaluate(() => ({ sum: document.getElementById('fixedSummary').textContent, big: document.getElementById('leftBig').textContent, spent: document.getElementById('cashMini').textContent }));
   await p.locator('#tab-money').click();
   const was = await read(); assert.match(was.sum, /LKR 40,000 still to come/);
-  const tick = p.locator('.fx-tick'); assert.equal(await tick.getAttribute('aria-pressed'), 'false'); await tick.click();
+  const tick = p.locator('.fx-tick'); assert.equal(await tick.getAttribute('aria-pressed'), 'false'); await tick.click(); await p.getByRole('button', { name: 'Yes, just tick it' }).click();
   const now = await read(); assert.match(now.sum, /LKR 0 still to come/); assert.deepEqual([now.big, now.spent], [was.big, was.spent]);
   await p.waitForTimeout(3000); assert.deepEqual(Object.values(cloud.tables.ledgers[0].data.paidTicks), [['test landlord']]);
   await p.reload(); await p.waitForTimeout(400); assert.equal(await p.locator('.fx-tick').getAttribute('aria-pressed'), 'true');
