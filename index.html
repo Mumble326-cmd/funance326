@@ -577,7 +577,8 @@
   .payday .big-line { font-family:var(--display); font-size:22px; font-weight:600; line-height:1.25; }
   .plan-form { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } .plan-form .wide { grid-column:1/-1; }
   .plan-off { background:none; border:0; padding:10px 0 0; min-height:0; font-size:13px; color:var(--muted); text-decoration:underline; }
-  .fx-ask { display:block; } .fx-ask .acts { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  #fixedList .fx-row:not(.fx-ask) { display:grid; grid-template-columns:minmax(0,1fr) auto auto 32px; gap:6px; align-items:center; }
+  .fx-end { background:none; border:0; color:var(--muted); width:32px; min-width:0; min-height:44px; padding:0; margin:0; font-size:16px; } .fx-ask { display:block; } .fx-ask .acts { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
   .payday .sub { font-size:13px; color:var(--muted); margin-top:4px; line-height:1.5; }
   .payday .set { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:var(--muted); } .payday .set input { width:72px; padding:6px 8px; }
 </style>
@@ -727,7 +728,7 @@ bootPlay();
   <!-- Quick log: paste ComBank SMS (or type "uber 467"), check the cards, add all -->
   <details class="card ql" id="qlCard">
     <summary><h2><span>Quick log</span><span class="scope-tag">paste bank SMS</span></h2></summary>
-    <textarea id="qlText" placeholder="Paste bank SMS here (one or many), or type lines like: uber 467 · fridge 90000 shopping" aria-label="Paste bank SMS"></textarea>
+    <textarea id="qlText" placeholder="Paste bank SMS or a transfer receipt, or type lines like: uber 467 · fridge 90000 shopping" aria-label="Paste bank SMS"></textarea>
     <div class="ql-acct"><label for="qlAcct">Log to</label><select id="qlAcct" onchange="qlSetAcct(this.value)"></select></div>
     <div class="imp-tools"><button onclick="qlParse()">Parse</button><button class="ghost" onclick="qlClear()">Clear</button></div>
     <div class="imp-status" id="qlStatus" role="status"></div>
@@ -890,7 +891,7 @@ bootPlay();
   <!-- Fixed costs -->
   <div class="card">
     <h2><span>Fixed costs <span class="scope-tag">this month</span></span><span class="card-sum" id="fixedSum"></span></h2>
-    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) from last month. Paid one but didn't log it? Tap Mark paid.</div>
+    <div class="hint">Built from your Recurring and Subscription entries (rent, savings, phone, subscriptions) from last month. Paid one but didn't log it? Tap Mark paid. Finished with one for good, like a last instalment? Tap ×.</div>
     <div class="fx-sum" id="fixedSummary"></div>
     <div id="fixedList"></div>
   </div>
@@ -1717,10 +1718,49 @@ function hnbReason(s){
   if(/\bInt\.?\s*Pd\b/i.test(t)) return 'Interest';
   return t.replace(/[\dX*]{8,}:?/g,' ').replace(/^\s*(?:MB|IB|CEFT|SLIPS)\s*[:\-]\s*/i,'').replace(/\s+/g,' ').trim();
 }
+/* ---- Bank transfer receipts ----
+   Copied from the ComBank app or its e-receipt PDF. Two shapes: every label first and then every value,
+   or label and value in pairs. Account numbers are read only to find where the name ends, never kept. */
+const RC={
+  is:/\bbeneficiary\s+name\b/i,
+  labels:['Bank Reference Number','Sender[’\']?s Account Number','Sender[’\']?s Name','Transfer Amount','Transfer Currency','Commission','Purpose of Payment','Beneficiary Name','Beneficiary Account Number','Beneficiary[’\']?s Account Narration','Transaction Date\\/Time','Payment Date','Bank\\/Branch Name','Status'],
+  bad:/\b(fail(?:ed|ure)?|reject(?:ed)?|declined|cancel+ed|revers(?:ed|al)|pending|scheduled|unsuccessful)\b/i,
+  purpose:/^.{0,40}?\b(?:payments?|transfers?|expenses|maintenance|settlements?|remittances?|repayments?|savings)\s+(?=\S)/i
+};
+function isReceipt(t){ return RC.is.test(t) && /\btransfer\s+amount\b/i.test(t); }
+function parseReceipt(raw){
+  if(!isReceipt(raw)) return null;
+  const at=RC.labels.map(l=>{ const m=raw.match(new RegExp(l,'i')); return m?{ from:m.index, to:m.index+m[0].length }:null; });
+  const val=i=>{ if(!at[i]) return ''; const next=Math.min(...at.filter(x=>x&&x.from>=at[i].to).map(x=>x.from), raw.length); return raw.slice(at[i].to,next).replace(/^[\s:]+|\s+$/g,''); };
+  const pairs=/\d/.test(val(3)), money=/(?:(?:LKR|Rs\.?)\s*)?(\d[\d,]*\.\d{2})(?:\s*(?:LKR|Rs\.?))?/gi;
+  const body=pairs?raw:raw.slice(Math.max(...at.filter(Boolean).map(x=>x.to)));
+  const when=(pairs?val(10):body).match(/(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}:\d{2}\s*(?:[AP]M)?)/i), sums=[...body.matchAll(money)];
+  let amount, fee, name, why, status, bank, from;
+  if(pairs){
+    amount=qlNum((val(3).match(/[\d,]+(?:\.\d+)?/)||['0'])[0]); fee=qlNum((val(5).match(/[\d,]+(?:\.\d+)?/)||['0'])[0]);
+    if(!/^(LKR|Rs)?/i.test(val(4)) || /\b(?!LKR)[A-Z]{3}\b/.test(val(4))) return { type:'void', raw };
+    name=val(7); why=val(9); status=val(13); bank=val(12); from=val(2);
+  } else {
+    if(!when||!sums.length) return null;
+    const fees=sums[1]&&sums[1].index<when.index?sums[1]:null, last=fees||sums[0], mid=body.slice(last.index+last[0].length,when.index).trim();
+    amount=qlNum(sums[0][1]); fee=fees?qlNum(fees[1]):0;
+    const m=mid.match(/^(.*?)\s+([\dX*-]{6,})\s*(.*)$/i); if(!m) return null;
+    name=m[1].replace(/^(?:LKR|Rs\.?)\s+/i,'').replace(RC.purpose,''); why=m[3];
+    from=body.slice(0,sums[0].index); bank=body.slice(when.index+when[0].length); status=bank;
+  }
+  if(RC.bad.test(status)) return { type:'void', raw };
+  if(!when || !(amount>0) || !name) return null;
+  const words=x=>new Set(cleanName(x).split(' ').filter(w=>w.length>2)), mine=[...words(name)].filter(w=>words(from).has(w)).length>=2;   // sent to yourself
+  const hnb=/\b(?:HNB|Hatton\s+National)\b/i.test(bank), own=mine&&hnb&&state.liquids.some(a=>/\bHNB\b/i.test(a.name));
+  const base={ amount, date:qlDate(when[1].replace(/\/\d\d(\d\d)$/,'/$1')), time:qlTime(when[2]), card:null, fee:fee>0?fee:0, note:cleanNote(why), raw };
+  if(!base.date) return null;
+  return own ? { ...base, type:'transfer', merchant:'To HNB', bank:'HNB', dated:true } : { ...base, type:'expense', merchant:name.replace(/\s+/g,' ').trim().slice(0,40), person:true };
+}
 function parseComBankSMS(text, today=todayISO()){
   const raw=String(text||'').slice(0,1500).replace(/\s+/g,' ').trim();
   if(!raw) return null;
   if(givesCode(raw)) return { type:'skip', raw:'' };          // never keep a login or approval code
+  if(isReceipt(raw)) return parseReceipt(raw);
   const shop=raw.match(QL.purchase), cm=(shop?raw.replace(shop[1],' '):raw).match(QL.card), card=cm?cm[1]:null;
   const ok=a=>a>0;
   let m;
@@ -1775,6 +1815,8 @@ function qlParseOne(s){ return parseComBankSMS(s) || parseTypedLine(s); }
    the previous one (SMS often wrap) unless it clearly starts a new message. */
 function qlSplit(text){
   const out=[];
+  // A copied receipt is one message, however many lines or blank lines it came as.
+  if(isReceipt(String(text||''))) return String(text).replace(/\s+/g,' ').split(/(?=\bBank Reference Number\b)/i).map(x=>x.trim()).filter(Boolean);
   String(text||'').replace(/\r/g,'').split(/\n\s*\n/).forEach(block=>{
     const lines=block.split('\n').map(l=>l.trim()).filter(Boolean);
     let cur='';
@@ -1850,7 +1892,7 @@ function sameUntimed(row, used){
 /* A deposit text for money you already logged as income or a move into that account. */
 function loggedDeposit(row, used){
   const aid=rowAcctId(row);
-  const hit=Object.values(state.months).flatMap(mo=>[...(mo.income||[]),...(mo.transfers||[])]).find(e=>!used.has(e.id) && !(e.time&&row.time) && (e.src==='move'?e.toId:e.acctId)===aid
+  const hit=Object.values(state.months).flatMap(mo=>[...(mo.income||[]),...(mo.transfers||[])]).find(e=>!used.has(e.id) && !(e.time&&row.time&&!(e.src==='move'&&Math.abs(dateOf(e)-bankTime(row.date,row.time))<=36e5)) && (e.src==='move'?e.toId:e.acctId)===aid
     && Number(e.amount).toFixed(2)===Number(row.amount).toFixed(2) && Math.abs(Date.parse(qlDay(dateOf(e)))-Date.parse(row.date))<=(e.src==='move'?3:1)*864e5);
   if(hit) used.add(hit.id); return hit||null;
 }
@@ -1929,11 +1971,14 @@ function qlRead(pieces, sms){
       const rule=matchRule(r.merchant,true);
       row.name=r.atm?'ATM · '+qlTitle(r.merchant.slice(4)):qlTitle(r.merchant);
       row.suggested=rule?rule.cat:'Other'; row.why=r.cat?'':(rule?rule.why:'');
-      row.unsure=!r.cat && !rule;
+      if(r.person){   // a person isn't a shop: what the money was for decides the tag
+        const w=r.note&&matchRule(r.note,true); row.suggested=w?w.cat:'Other'; row.why=w?'from your narration':''; row.person=true; }
+      row.unsure=!r.cat && !(r.person?row.suggested!=='Other':rule);
       row.cat=r.cat?qlCatName(r.cat):row.suggested;
-      row.type=r.atm?'Cash':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
+      row.type=r.atm?'Cash':r.person?'One-off':(rule&&rule.type&&EXPENSE_TYPES.includes(rule.type)?rule.type:'One-off');
     } else if(r.type==='transfer'){ row.name=r.bank?qlTitle(r.merchant):r.merchant; row.flow=r.flow||(looksLikeSalary(row)?'salary':moveFrom(row)?'move':'transfer'); }
     else { row.name=r.merchant; row.pick=''; }
+    if(r.note) row.note=r.note;
     if(r.type!=='cancel'){
       const k=qlKey(row), like=seen.has(k)?row
         : row.fx ? allExpenses().find(e=>!e.fx && sameFxCharge(row,e))
@@ -1942,6 +1987,10 @@ function qlRead(pieces, sms){
       seen.add(k);
     }
     qlRows.push(row);
+    if(r.fee){   // the bank's statement lists the fee on its own line, so log it that way
+      const f={ i:qlRows.length, kind:'expense', merchant:'Transfer fee', name:'Transfer fee', amount:r.fee, date:r.date, time:r.time, card:null, src:'sms', on:!row.dup, dup:row.dup, like:row.dup?row.like:'', fx:null, smsId:row.smsId, at:row.at, bank:null, dated:true, cat:'Bills', suggested:'Bills', why:'', type:'One-off', person:true };
+      if(!f.dup && seen.has(qlKey(f))){ f.dup=true; f.on=false; } seen.add(qlKey(f)); qlRows.push(f);
+    }
   });
   qlAutoCancel();
   return otp;
@@ -2088,7 +2137,7 @@ function qlCommit(){
     if(r.kind==='expense'){
       if(!state.categories.includes(r.cat)) state.categories.push(r.cat);   // e.g. "Eating out" on first use
       m.expenses.push({ ...base, category:r.cat, type:r.type, rough:false });
-      if(r.picked && (r.cat!==r.suggested || r.cat==='Other')) learnRule(r.merchant, r.cat, r.type);
+      if(r.picked && !r.person && (r.cat!==r.suggested || r.cat==='Other')) learnRule(r.merchant, r.cat, r.type);
       ne++;
     } else {
       const src=r.flow==='move'&&acct?moveFrom(r):null;
@@ -2335,7 +2384,8 @@ function drawFixedCosts(){
   el.innerHTML=list.map(c=>c.k===askPaid&&!c.paid?`<div class="fx-row fx-ask"><span>${esc(c.name)}: has <b>${fmt(c.left,cur)}</b> already come off ${esc((state.liquids.find(a=>a.id===quickAcctId())||{name:'your balance'}).name)}?</span>
       <span class="acts"><button onclick="answerPaid(${jsq(c.k)},true)">No, take it off</button><button class="ghost" onclick="answerPaid(${jsq(c.k)},false)">Yes, just tick it</button></span></div>`:`<div class="fx-row"><span>${esc(c.name)}<span class="sub">${esc(c.cat)} · usually around the ${th(c.day)}${c.ticked&&!c.done?' · ticked, not logged':c.logged&&!c.done?' · <b>'+fmt(c.left,cur)+'</b> left':''}</span></span>
       <span class="amt">${fmt(c.amount,cur)}</span>
-      ${c.done?'<span class="fx-pill paid">✓ paid</span>':`<button class="fx-pill fx-tick ${c.ticked?'paid':'due'}" aria-pressed="${c.ticked}" aria-label="${esc(c.name)} is paid" onclick="${c.ticked?'togglePaid':'askIfPaid'}(${jsq(c.k)})">${c.ticked?'✓ paid':'Mark paid'}</button>`}</div>`).join('');
+      ${c.done?'<span class="fx-pill paid">✓ paid</span>':`<button class="fx-pill fx-tick ${c.ticked?'paid':'due'}" aria-pressed="${c.ticked}" aria-label="${esc(c.name)} is paid" onclick="${c.ticked?'togglePaid':'askIfPaid'}(${jsq(c.k)})">${c.ticked?'✓ paid':'Mark paid'}</button>`}
+      <button class="fx-end" aria-label="${esc(c.name)} is finished, stop counting it" title="Finished paying this" onclick="endCost(${jsq(c.k)})">×</button></div>`).join('');
 }
 /* The paid tick: "this month's is paid", even if you never logged it. It is a note beside the ledger,
    state.paidTicks = { "2026-12": ["test landlord"] }, so it can't change a total or a balance. */
@@ -2350,6 +2400,17 @@ function answerPaid(k, takeOff){
   const before=JSON.stringify(state), e={ id:id(), name:c.name, amount:c.left, category:c.cat, type:'Recurring', rough:false, date:new Date().toISOString(), day:todayISO() };
   applyAcct(e, aid, 'out'); ensureMonth(thisKey()).expenses.push(e);
   render(); save(); sfx('coin'); toast('Logged '+c.name+', '+fmt(c.left,'LKR')+'.', before);
+}
+/* A cost that is over, like the last instalment. state.ended = { shop key: "2026-12" }, the month you said so.
+   It stops counting from then on, past months keep it, and paying it again in a later month brings it back. */
+function ended(k){
+  const t=state.ended, m=t && typeof t==='object' && Object.hasOwn(t,k) ? t[k] : null; if(!m) return false;
+  return !Object.keys(state.months).some(x=>x>m && (state.months[x].expenses||[]).some(e=>(shopKey(e.name)||e.name)===k));
+}
+function endCost(k){
+  const c=regularCosts().find(x=>x.k===k); if(!c) return;
+  const before=JSON.stringify(state); state.ended={ ...(state.ended||{}), [k]:thisKey() };
+  render(); save(); toast(c.name+' is finished. It won\'t count from now on.', before);
 }
 function togglePaid(k){
   const mk=thisKey(), was=ticksFor(mk), now=was.includes(k)?was.filter(x=>x!==k):[...was,k];
@@ -2572,7 +2633,7 @@ function regularCosts(){
     for(let i=2;i<=12;i++){ const m=i===2?m2:month(-i); if(m[k]){ if(monthly(k,m[k])) base[k]=m[k]; return; } if(!ticksFor(keyFromIndex(-i)).includes(k)) return; } });
   let moved=Math.max(0,sumAmt(savingMoves(thisKey()).filter(t=>!t.plan)));   // savings made with Move money, shared out below
   const fresh=Object.keys(now).filter(k=>!base[k] && monthly(k,now[k])), renamed=new Set();
-  Object.keys(base).forEach(k=>{
+  Object.keys(base).filter(k=>!ended(k)).forEach(k=>{
     const l=base[k], amount=usual(l, l===last[k]?m2[k]:m3[k]), mine=now[k]||[];
     const alias=mine.length?null:fresh.find(n=>!renamed.has(n) && now[n][0].category===l[0].category && near(total(now[n]),amount,.02));   // same cost under a new name
     if(alias) renamed.add(alias);
@@ -2581,7 +2642,7 @@ function regularCosts(){
     const done=early1[k] || logged>=amount*0.9, ticked=ticks.includes(k);
     out.push({ k, name:canonName(l[0].name), cat:l[0].category, amount, day:dateOf(l[0]).getDate(), logged, left:Math.max(0,amount-logged), done, ticked, paid:done||ticked, ahead:early(now[k],l) });
   });
-  fresh.filter(k=>!renamed.has(k)).forEach(k=>{ const l=now[k], amount=usual(l);
+  fresh.filter(k=>!renamed.has(k)&&!ended(k)).forEach(k=>{ const l=now[k], amount=usual(l);
     out.push({ k, name:canonName(l[0].name), cat:l[0].category, amount, day:dateOf(l[0]).getDate(), logged:total(l), left:0, done:true, ticked:false, paid:true, ahead:early(l) }); });
   return out;
 }
@@ -3675,6 +3736,7 @@ function checkBackup(d, found={}){
   // Notes kept per month: { "2026-12": [...] }
   const perMonth=(o,ok)=>{ const out={}; if(o && typeof o==="object") Object.keys(o).forEach(k=>{ if(/^\d{4}-\d{2}$/.test(k) && Array.isArray(o[k])) out[k]=[...new Set(o[k].filter(ok))]; }); return out; };
   if("checked" in d) d.checked=perMonth(d.checked, n=>Number.isInteger(n)&&n>=1&&n<=31);
+  if("ended" in d) d.ended=Object.fromEntries(Object.entries(d.ended&&typeof d.ended==="object"&&!Array.isArray(d.ended)?d.ended:{}).filter(([k,v])=>k!=="__proto__"&&/^\d{4}-\d{2}$/.test(v)));
   if("paidTicks" in d) d.paidTicks=perMonth(d.paidTicks, x=>typeof x==="string");
   if("plan" in d){ const p=d.plan&&typeof d.plan==="object"&&!Array.isArray(d.plan)?d.plan:{}, out={};
     Object.entries(p.months&&typeof p.months==="object"?p.months:{}).forEach(([k,v])=>{ if(!/^\d{4}-\d{2}$/.test(k)||!v||typeof v!=="object") return;
@@ -3795,7 +3857,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20261228235131';
+const BUILD = 'funance-20261229092115';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -89,3 +89,12 @@ test('a goal name is shown as text, never run', async () => {
   const p = await open('2026-12-29T09:00:00+05:30', { ledger: ledger({ plan: { months: { '2027-01': { keep: 5, what: '<img src=x onerror=window.bad=1>' } } } }) });
   assert.match(await p.locator('#planCard').textContent(), /<img src=x/); assert.equal(await p.evaluate(() => window.bad), undefined);
 });
+test('paste a transfer receipt, and finish an instalment with one tap', async () => {
+  const p = await open('2026-12-28T20:00:00+05:30', { ledger: ledger() });
+  await p.evaluate(() => { document.getElementById('qlText').closest('details').open = true; });
+  await p.locator('#qlText').fill("Bank Reference Number Sender’s Account Number Sender's Name Transfer Amount Transfer Currency Commission Purpose of Payment Beneficiary Name Beneficiary Account Number Beneficiary's Account Narration Transaction Date/Time Payment Date Bank/Branch Name Status [e-Receipt Reference 00A0] T0001 11***22 MR TEST PERSON 3,000.00 LKR 25.00 LKR Other Payments Test Friend 100200300400 movie 28/12/2026 09:07 AM 28-12-26 Test Trust Bank Completed");
+  await p.evaluate(() => qlParse()); await p.locator('#qlRows, #qlList').first().scrollIntoViewIfNeeded().catch(() => {}); await shot(p, '8-receipt');
+  await p.getByRole('button', { name: /Add all/ }).click(); assert.equal(await p.evaluate(() => state.liquids[0].amount), 76975);
+  await p.evaluate(() => showPage('money')); await shot(p, '9-fixed'); await p.getByRole('button', { name: /Test landlord is finished/ }).click();
+  assert.equal(await p.locator('.fx-end').count(), 0); assert.deepEqual(p.errors, []);
+});

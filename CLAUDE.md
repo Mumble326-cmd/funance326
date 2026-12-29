@@ -107,6 +107,11 @@ Public: other people use it too, so never break signed-out behaviour.
   bank sends no text for money going out.
 - Wording: "has to last until", never "to spend". A figure shouldn't read like permission.
 
+- `parseReceipt()` reads a ComBank transfer receipt copied as text, in either label order. The fee becomes its own
+  entry, because the statement lists it separately. Account numbers must never be saved. A transfer to a person is
+  tagged by its narration and never teaches a rule. One sent to yourself at HNB is a move.
+- `state.ended` = {shop key: month} for a cost that is finished, like a last instalment. Paying it later undoes that.
+
 ## Keep some first (beta)
 - `state.plan` = {off, months:{ "2027-01":{keep, what, skip, moved} }}, one per payday month. `planStep()` picks
   the card: ask, set, move or done. `planDue()` leaves unmoved money out of the payday figure.
