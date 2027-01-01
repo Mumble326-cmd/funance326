@@ -134,6 +134,12 @@ Public: other people use it too, so never break signed-out behaviour.
 - `explainGap()` turns the gap into an entry on no account, because the balance is already right.
 - `state.aliases` holds the owner's own renames for bank names. Never hard-code those.
 
+## Play this month (the replay)
+- Each square is one payment. Tapping a square, label, day or month opens one panel (`panel()`), and `trail` is the way
+  back. The replay waits while it is open. `zones` are bigger tap areas, checked before the squares.
+- Names and notes in a panel go through `esc()`. Buttons carry an index into `T`, never text.
+- The skip buttons change `skipN` for this viewing only. Nothing is saved.
+
 ## PDF report
 - `buildReport()` writes a separate document into `#report`; the print styles hide the app and show
   only that. New cards on screen do NOT appear in the PDF unless added to `reportMonth()` or `reportAll()`.
