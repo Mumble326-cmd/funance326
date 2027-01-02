@@ -18,8 +18,8 @@ const open = async (back = 0, ledger = made()) => { const context = await browse
 const num = t => Number(t.replace(/[^\d.−-]/g, '').replace('−', '-')), sum = a => a.reduce((x, y) => x + y, 0);
 
 test('every step adds up to the number you tapped: month, tag, shop, payment', async () => {
-  const p = await open(-1); await p.locator('#chartView g[aria-label^="December"]').tap();
-  assert.equal(await p.big(), 190000, 'the bar: 30 x 2,000 + 90,000 + 40,000, savings left out'); assert.equal(sum(await p.rows()), 190000);
+  const p = await open(-1); await p.locator('#chartView .tl-head[aria-label^="December"]').tap();
+  assert.equal(await p.big(), 190000, 'the month: 30 x 2,000 + 90,000 + 40,000, savings left out'); assert.equal(sum(await p.rows()), 190000);
   await p.locator('#peek .sh-row', { hasText: 'Transport' }).tap(); assert.equal(await p.big(), 40000); assert.equal(sum(await p.rows()), 40000);
   assert.match(await p.sheet(), /November: 20 for[\s\S]*20,000/);
   await p.locator('#peek .sh-row', { hasText: 'Acme Cabs' }).tap(); assert.equal(await p.big(), 40000); assert.equal((await p.rows()).length, 20);
@@ -45,14 +45,14 @@ test('a shop name, tag or note can never run code', async () => {
   await p.locator('#peek .sh-row').first().tap(); assert.match(await p.sheet(), /<b>Bad<\/b> Cafe[\s\S]*onerror/); assert.equal(await p.locator('#peek img').count(), 0); assert.equal(await p.evaluate(() => window.__bad), undefined);
 });
 test('hidden figures stay blurred in the panel', async () => {
-  const p = await open(-1); await p.evaluate(() => togglePrivacy()); await p.locator('#chartView g[aria-label^="December"]').tap(); await p.locator('#peek .sh-row', { hasText: 'Transport' }).tap();
+  const p = await open(-1); await p.evaluate(() => togglePrivacy()); await p.locator('#chartView .tl-head[aria-label^="December"]').tap(); await p.locator('#peek .sh-row', { hasText: 'Transport' }).tap();
   for (const s of ['.sh-amt', '.sh-row b', '.m']) assert.match(await p.locator('#peek ' + s).first().evaluate(el => getComputedStyle(el).filter), /blur/, s);
 });
 test('looking changes nothing, Edit opens the right entry and Open goes to that month', async () => {
-  const p = await open(), was = await p.evaluate(() => JSON.stringify(state.months)); await p.locator('#chartView g[aria-label^="December"]').tap();
+  const p = await open(), was = await p.evaluate(() => JSON.stringify(state.months)); await p.locator('#chartView .tl-head[aria-label^="December"]').tap();
   await p.locator('#peek .sh-row', { hasText: 'Shopping' }).tap(); await p.locator('#peek .sh-row').first().tap(); assert.equal(await p.evaluate(() => JSON.stringify(state.months)), was);
   await p.click('#peek >> text=Edit or add a note'); assert.equal(await p.locator('#edName').inputValue(), 'Acme Fridge'); assert.equal(await p.evaluate(() => viewKey()), '2026-12');
-  await p.evaluate(() => { closeEdit(); viewIndex = 0; render(); showPage('home'); }); await p.locator('#chartView g[aria-label^="November"]').tap(); await p.click('#peek >> text=Open November');
+  await p.evaluate(() => { closeEdit(); viewIndex = 0; render(); showPage('home'); }); await p.locator('#chartView .tl-head[aria-label^="November"]').tap(); await p.click('#peek >> text=Open November');
   assert.equal(await p.evaluate(() => viewKey()), '2026-11'); assert.equal(await p.locator('#peek[open]').count(), 0);
   await p.locator('.mini', { hasText: 'Income' }).tap(); await p.locator('#peek .sh-row').first().tap(); await p.click('#peek >> text=Edit or add a note'); assert.equal(await p.locator('#edName').inputValue(), 'Salary');
 });

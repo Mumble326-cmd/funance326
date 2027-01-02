@@ -146,6 +146,19 @@ Public: other people use it too, so never break signed-out behaviour.
 - It is a `<dialog>`. Its `close` event arrives late, so `onclose` checks that it is still shut.
 - New money in the panel needs `.m`, `.sh-amt` or `.sh-row b`, or privacy mode won't blur it.
 
+## Timeline (replaced the Trend bars)
+- `drawTrend()` draws it: `tlDays()` gives each day, a day's blocks add up to the day, and the days add up to Spent in
+  `reportSplit()`. Days over `top` are cut off with a break, so one big buy can't flatten the rest.
+- `tlPlace()` keeps the scroll position. A hidden page can't scroll, so `showPage('home')` calls it again.
+- `payWindow()` counts the days after pay (`isPay()`: a salary or a bonus). Regular costs are kept apart, and days nobody
+  logged are said out loud. State the figure only: no praise, no telling off.
+
+## Small questions
+- `addUsualSalary()` adds a late salary in one tap. `usualSalary()` picks the last one near payday, never a bonus.
+- `toAsk()` picks vague payments for "What was that?" on Spending. Skipping sets `noAsk:true` on the entry.
+- `neverTaken()` lists what you logged on this account that the statement doesn't explain. It never deletes by itself.
+- `rollTo()` animates the balance, then puts the plain text back. Always set the balance through it.
+
 ## PDF report
 - `buildReport()` writes a separate document into `#report`; the print styles hide the app and show
   only that. New cards on screen do NOT appear in the PDF unless added to `reportMonth()` or `reportAll()`.

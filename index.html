@@ -178,7 +178,7 @@
   body.privacy-on .goal-fig,
   body.privacy-on .pct,
   body.privacy-on #baselineInput { filter:blur(6px); user-select:none; }
-  body.privacy-on :is(.ins-split-txt, .ins li, .ins b, #chartView svg text, .bud-txt, .ql-card .a, .sort-row .meta,
+  body.privacy-on :is(.ins-split-txt, .ins li, .ins b, #chartView svg text, .tl-n, .tl-head span, .tl-key b, .ask-card b, .never-row b, .bud-txt, .ql-card .a, .sort-row .meta,
     .fx-row .amt, .fx-row .sub b, .rate-note, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .goal-edit input, .bud-tag, .imp-row .a, .payday .big-line, .payday .sub b, #peek .sh-amt, #peek .sh-row b, #peek .m) { filter:blur(6px); }
 
   .other-reveal { display:none; }
@@ -321,6 +321,21 @@
   button.pk { display:block; width:100%; min-height:44px; padding:7px 0; background:none; border:none; border-radius:0; color:inherit; font:inherit; letter-spacing:0; text-align:left; }
   button.mini { display:flex; flex-direction:column; align-items:flex-start; color:inherit; text-align:left; font-weight:400; letter-spacing:0; } button.hb-cat-row { width:100%; min-height:34px; background:none; border:none; border-radius:0; font-weight:400; letter-spacing:0; text-align:left; }
   .ins li:has(> .pk) { padding:0; } .ins-split-txt button { width:auto; min-height:40px; padding:0; background:none; color:inherit; font:inherit; letter-spacing:0; }
+  /* Timeline: one column a day, one block a payment. Sideways scrolling stays inside it. */
+  .tl { display:flex; gap:10px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; padding-bottom:6px; }
+  .tl-month { flex:none; } .tl-head { position:sticky; left:0; display:inline-flex; width:auto; min-height:44px; align-items:center; gap:8px; padding:0 8px 0 0; background:none; border:none; color:var(--ink); font:600 14px 'Spline Sans',system-ui,sans-serif; letter-spacing:0; }
+  .tl-head span { font-weight:400; color:var(--muted); } .tl-days { display:flex; align-items:stretch; }
+  .tl-day { position:relative; flex:none; width:32px; height:188px; padding:0 2px; display:flex; flex-direction:column; justify-content:flex-end; gap:2px; background:none; border:none; border-radius:0; color:var(--muted); font:400 11px/1.2 'Spline Sans',system-ui,sans-serif; letter-spacing:0; text-align:center; }
+  .tl-day:focus-visible { outline-offset:-2px; } .tl-day i { display:block; border-radius:3px; flex:none; } .tl-day .tl-n { color:var(--ink); white-space:nowrap; }
+  .tl-day .tl-d { flex:none; height:30px; padding-top:4px; border-top:1px solid var(--line); margin-top:1px; } .tl-day .tl-d b { display:block; font-weight:400; }
+  .tl-day.gap .tl-d { border-top:1px dashed var(--muted); } .tl-day.now .tl-d { color:var(--ink); font-weight:600; }
+  .tl-day.cut i:first-of-type { -webkit-mask:linear-gradient(transparent 0 2px,#000 2px 5px,transparent 5px 8px,#000 8px); mask:linear-gradient(transparent 0 2px,#000 2px 5px,transparent 5px 8px,#000 8px); }
+  .tl-pay { position:absolute; inset:0 auto 30px 0; width:2px; background:#ffcf3f; } .tl-pay::before { content:''; position:absolute; top:0; left:-3px; width:8px; height:8px; border-radius:50%; background:#ffcf3f; }
+  .tl-key { font-size:12px; line-height:1.5; color:var(--muted); margin-top:6px; } .tl-key i { display:inline-block; width:8px; height:8px; border-radius:50%; background:#ffcf3f; }
+  .ask-card h2 { margin-bottom:10px; } .ask-card .line { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:10px; } .ask-card .line button { width:auto; } .ask-card b { font-weight:600; }
+  .never-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--line-soft); font-size:13px; } .never-row small { display:block; font-size:12px; color:var(--muted); } .never-row button { width:auto; min-height:44px; } .never-row span { overflow-wrap:anywhere; } #impNever h3 { font-size:14px; margin:18px 0 4px; }
+  /* The balance rolls like an old mileage counter. steps() makes it move in chunks, like pixels. */
+  .roll { display:inline-block; position:relative; clip-path:inset(0 -2px); color:transparent; } .roll > span { position:absolute; left:0; right:0; top:0; color:#fff; animation:roll .7s steps(14) both; animation-delay:var(--d); } .negative .roll > span { color:#ffe2dc; } .roll i { display:flex; justify-content:center; font-style:normal; } @keyframes roll { from { transform:translateY(0); } to { transform:translateY(var(--to)); } }
   .legend-item .sw { width:10px; height:10px; border-radius:3px; }
   .bar-svg text { font-family:var(--mono); fill:var(--muted); font-size:20px; }
 
@@ -832,7 +847,7 @@ bootPlay();
   <div class="card">
     <h2><span>Insights</span></h2>
     <div class="chart-tabs">
-      <button id="tabTrend" class="active" onclick="showChart('trend')">Trend</button>
+      <button id="tabTrend" class="active" onclick="showChart('trend')">Timeline</button>
       <button id="tabPie" onclick="showChart('pie')">Breakdown</button>
     </div>
     <div class="chart-view" id="chartView"></div>
@@ -883,6 +898,7 @@ bootPlay();
       <div class="imp-tools"><button class="ghost" onclick="impFromPaste()">Read pasted text</button><button class="ghost" onclick="closeImport()">Close</button></div>
       <div class="imp-status" id="impStatus" role="status"></div>
       <div id="impPreview"></div>
+      <div id="impNever"></div>
     </div>
   </div>
 
@@ -909,6 +925,9 @@ bootPlay();
   </div>
 
   </div><!-- /two-col-grid -->
+  <!-- One question about a payment that says too little -->
+  <div class="card ask-card" id="askCard" hidden></div>
+
   <!-- Shops Funance can't place yet -->
   <div class="card" id="sortCard" hidden>
     <h2><span>Shops to sort</span><span class="card-sum" id="sortCount"></span></h2>
@@ -1440,7 +1459,31 @@ function sortShop(k,cat){
   if(!name) return;
   render(); save(); toast(canonName(name)+': '+cat+' ('+n+(n===1?' entry':' entries')+').', before);
 }
+/* ---- What was that? ----
+   Asks about one payment at a time, when its name or tag says too little. Your answer becomes its note.
+   Skipping marks the entry with noAsk, so the same question never comes back. */
+const ASK_DAYS=45;
+function toAsk(now=new Date()){
+  const from=qlDay(new Date(now-ASK_DAYS*864e5));
+  return allExpenses().filter(e=>!e.note&&!e.noAsk&&e.category!=='Savings'&&!isFixedExp(e)&&entryDay(e)>=from&&entryDay(e)<=qlDay(now)
+    &&(!cleanName(e.name)||/^(spend|rough estimate|unexplained)/.test(cleanName(e.name))||!e.category||e.category==='Other'||e.amount>=BIG)).sort((a,b)=>dateOf(b)-dateOf(a));
+}
+function drawAsk(){
+  const card=document.getElementById('askCard'); if(!card||!state) return; const list=toAsk(), e=list[0], box=document.getElementById('askNote');
+  if(e&&box&&box.dataset.id===e.id) return;   // don't wipe what you are typing
+  card.hidden=!e; if(!e){ card.innerHTML=''; return; }
+  card.innerHTML=`<h2><span>What was that?</span><span class="card-sum">${list.length>1?list.length+' to go':''}</span></h2>
+    <div><b>${esc(fmt(e.amount,state.viewCur))}</b> at ${esc(rPlace(e.name))} on ${esc(dayLabel(entryDay(e)))}</div>
+    <form class="line" onsubmit="event.preventDefault();answerAsk(${jsq(e.id)})"><input id="askNote" data-id="${esc(e.id)}" maxlength="${NOTE_MAX}" autocomplete="off" enterkeyhint="done" placeholder="Gift for a friend" aria-label="What was it for?"><button>Save</button></form>
+    <button class="ghost" style="margin-top:8px" onclick="skipAsk(${jsq(e.id)})">Skip this one</button>`;
+}
+function answerAsk(rid){
+  const n=cleanNote(document.getElementById('askNote').value), f=findEntry('expenses',rid); if(!n){ oops('Write a few words, or skip it.'); document.getElementById('askNote').focus(); return; } if(!f) return;
+  const before=JSON.stringify(state); f.e.note=n; render(); save(); sfx('coin'); toast('Saved as a note.', before); const next=document.getElementById('askNote'); if(next) next.focus({preventScroll:true});
+}
+function skipAsk(rid){ const f=findEntry('expenses',rid); if(!f) return; const before=JSON.stringify(state); f.e.noAsk=true; render(); save(); toast('Skipped. It won\'t ask again.', before); }
 function drawSort(){
+  drawAsk();
   const card=document.getElementById('sortCard'); if(!card||!state) return;
   const list=shopsToSort(); card.hidden=!list.length; if(!list.length){ document.getElementById('sortList').innerHTML=''; return; }
   document.getElementById('sortCount').textContent=list.length+(list.length===1?' shop':' shops');
@@ -1532,7 +1575,7 @@ async function loadPdfJs(){
   return window._pdfjs=lib;
 }
 function openImport(){ const p=document.getElementById('impPanel'); p.hidden=false; if(p.scrollIntoView) p.scrollIntoView({behavior:'smooth',block:'start'}); }
-function closeImport(){ document.getElementById('impPanel').hidden=true; impRows=[]; inboxShown=[]; document.getElementById('impPreview').innerHTML=''; impMsg(''); }
+function closeImport(){ document.getElementById('impPanel').hidden=true; impRows=[]; inboxShown=[]; impNever=[]; drawNever(); document.getElementById('impPreview').innerHTML=''; impMsg(''); }
 function impMsg(m){ const el=document.getElementById('impStatus'); if(el) el.textContent=m||''; }
 async function impFromFile(file){
   if(!file) return;
@@ -1590,6 +1633,7 @@ function reviewInbox(){
 function clearInbox(ids){ return clearLater('funance_inbox', ids); }
 function impFromPaste(){ inboxShown=[]; impShow(parseComBank(document.getElementById('impPaste').value.split(/\r?\n/))); }
 function impShow(rows, fromFile){
+  impNever=[]; drawNever();
   if(!rows.length){ impMsg('No ComBank transactions found. Is this a Commercial Bank statement?'); document.getElementById('impPreview').innerHTML=''; return; }
   // What is already in Funance. Each entry can explain one row only, so one logged bus fare
   // doesn't hide three. Deposits and moves between your accounts count too.
@@ -1623,7 +1667,26 @@ function impShow(rows, fromFile){
     // update files keep their exact names (e.g. two MintPay plans); statements get one clean name per merchant
     return {...r, name:fromFile?r.name:canonName(r.name), i, dup, late:late.get(r)||'', on:!dup, cat, type:okType||(rule&&rule.type?rule.type:(r.dir==='out'?'One-off':inType))};
   });
+  impNever=rows.some(r=>r.bal!==undefined)?neverTaken(impRows, used):[]; drawNever();
   impRender();
+}
+/* ---- Logged, but not on the statement ----
+   Banks text you when they approve a charge, and sometimes never take the money. These are the payments
+   you logged on this account, inside the statement's dates, that no line explains. Nothing is deleted
+   for you: a charge from the last few days can still turn up on the next statement. */
+const POST_LAG=6;   // days a bank may take to post a charge, with a weekend in between
+let impNever=[];
+function neverTaken(rows, used){
+  const days=rows.map(r=>r.date).sort(), from=days[0], to=days[days.length-1], spare=rows.filter(r=>!r.dup&&r.dir==='out'), got=new Set([...used].map(k=>k.e)), aid=quickAcctId();
+  const gap=(a,b)=>(Date.parse(b)-Date.parse(a))/864e5;
+  return allExpenses().filter(e=>!got.has(e)&&(!e.acctId||e.acctId===aid)&&e.bank!=='HNB'&&entryDay(e)>=from&&entryDay(e)<=to).sort((a,b)=>dateOf(a)-dateOf(b)).map(e=>{
+    // Perhaps the bank took a slightly different amount, or posted it late
+    const d=entryDay(e), i=spare.findIndex(r=>gap(d,r.date)>=0&&gap(d,r.date)<=7&&sameShop(e.name,r.name)&&Math.abs(r.amount-e.amount)<=e.amount*.25), r=i<0?null:spare.splice(i,1)[0];
+    return { id:e.id, soon:!r&&gap(d,to)<POST_LAG, like:r?{ date:r.date, amount:r.amount }:null }; });
+}
+function drawNever(){
+  const el=document.getElementById('impNever'); if(!el) return; const l=impNever.map(x=>({ ...x, f:findEntry('expenses',x.id) })).filter(x=>x.f);
+  el.innerHTML=!l.length?'':`<h3>Logged here, but not on the statement: ${l.length}</h3><div class="hint">The bank may have dropped these. Check before you delete one.</div>`+l.map(({f:{e},soon,like})=>`<div class="never-row"><span>${esc(e.name||'Rough estimate')}, <b>${esc(fmt(e.amount,'LKR'))}</b><small>${esc(dayLabel(entryDay(e)))}${like?`. The bank has <b>${esc(fmt(like.amount,'LKR'))}</b> on ${esc(dayLabel(like.date))}, listed as new. If it's the same one, delete this`:soon?'. Could still be on the next statement':e.acctId?'':'. Not tied to an account, so it may have been cash'}</small></span><button class="ghost" aria-label="Delete ${esc(e.name)}, ${esc(dayLabel(entryDay(e)))}" onclick="removeMonth('expenses',${jsq(e.id)});drawNever()">Delete</button></div>`).join('');
 }
 function impRender(){
   const el=document.getElementById('impPreview');
@@ -2340,6 +2403,7 @@ function showPage(p){
     const sec=document.getElementById('page-'+x); if(sec) sec.hidden=(x!==p);
     const t=document.getElementById('tab-'+x); if(t){ t.classList.toggle('on',x===p); t.setAttribute('aria-current',x===p?'page':'false'); }
   });
+  if(p==='home') tlPlace();
   const mn=document.getElementById('monthNav'); if(mn) mn.hidden=(p==='money');
   const fab=document.getElementById('fab'); if(fab) fab.hidden=(p!=='home');   // Spending opens with the form on top
   try{ sessionStorage.setItem('funance_page',p); }catch(e){}
@@ -2529,6 +2593,18 @@ function untilPayday(){
   const cash=toLkr(Number(a.amount)||0,a.cur||'LKR'), due=Math.max(0,dueBefore(next)-parked(a.id)), wait=waitingTexts(a.id), keep=planDue();
   return { acct:a.name, days, next, cash, due, wait, keep, free:cash-due-wait.sum-keep };
 }
+/* The pay to suggest: your last salary that came near payday, so a bonus in between isn't picked. */
+function usualSalary(){
+  const day=paydayDay(), old=salaries().filter(e=>dateOf(e)<=payPeriod().start-EARLY), near=e=>{ const d=Math.abs(dateOf(e).getDate()-day); return Math.min(d,30-d)<=4; };
+  return old.find(near)||old[0]||null;
+}
+function addUsualSalary(){
+  const was=usualSalary(), aid=quickAcctId(); if(!was||!salaryLate()||!needRate(acctCurOf(aid))) return;
+  const before=JSON.stringify(state), day=qlDay(payPeriod().start), d=new Date(day+'T12:00:00');
+  const e={ id:id(), name:was.name||'Salary', amount:was.amount, type:'Salary', date:d.toISOString(), day };
+  const old=keepIfOld(e,aid,day,'acctAdd'); if(!old) applyAcct(e,aid,'in'); ensureMonth(keyOf(d)).income.push(e);
+  render(); if(save()===false) return; sfx('coin'); toast('Added '+fmt(e.amount,'LKR')+' on '+dayLabel(day)+'.'+(old?keptNote(aid):''), before);
+}
 function logSalary(){ showPage('spend'); const t=document.getElementById('incType'); t.value='Salary'; toggleOtherInc('Salary'); const a=document.getElementById('incAmt'); a.scrollIntoView({block:'center'}); a.focus(); }
 function setPayday(v){ const n=parseInt(v,10); if(n>=1&&n<=31){ state.payday=n; render(); save(); } else drawPayday(); }
 function drawPayday(){
@@ -2539,8 +2615,8 @@ function drawPayday(){
   const big=document.getElementById('paydayBig'), sub=document.getElementById('paydaySub'), until=p.next.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
   const late=salaryLate(), arrived=late&&p.wait.salary;
   if(late){   // the old balance has to stretch to nowhere sensible, so ask for the one thing that fixes it
-    big.textContent=arrived?'Your salary text is here. Check and add it.':'Payday. Log your salary first.';
-    sub.innerHTML=arrived?'Then this shows how much has to last until '+until+'.':`<button class="ghost" style="margin-top:8px" onclick="logSalary()">Log salary</button>`;
+    big.textContent=arrived?'Your salary text is here. Check and add it.':'Did your salary land?';
+    sub.innerHTML=arrived?'Then this shows how much has to last until '+until+'.':(u=>`${qlDay(payPeriod().start)===todayISO()?'It\'s payday':'Payday was '+esc(dayLabel(qlDay(payPeriod().start)))} and it isn\'t logged yet.${u?`<button style="margin-top:10px" onclick="addUsualSalary()">Yes, add <b>${esc(fmt(u.amount,cur))}</b></button>`:''}<button class="ghost" style="margin-top:8px" onclick="logSalary()">${u?'A different amount':'Log salary'}</button>`)(usualSalary());
   } else {
     big.textContent=p.free<0 ? 'Short by '+fmt(-p.free,cur)+' until '+until : about(p.free)+' has to last until '+until;
     const less=[p.due?'<b>'+fmt(p.due,cur)+'</b> of regular costs':'', p.wait.sum?'<b>'+fmt(p.wait.sum,cur)+'</b> in texts you haven\'t checked':'', p.keep?'<b>'+fmt(p.keep,cur)+'</b> you\'re keeping':''].filter(Boolean);
@@ -3535,7 +3611,7 @@ function render(){
   const missing=noRateNote(activeLiquids), rn=document.getElementById("rateNote"); if(rn){ rn.textContent=missing; rn.hidden=!missing; }
   const all=noRateNote(state.liquids), ln=document.getElementById("liquidsNote"); if(ln){ ln.textContent=all; ln.hidden=!all; }
   const lb=document.getElementById("leftBig");
-  lb.textContent=fmt(cash,cur); lb.classList.toggle("negative",cash<0);
+  rollTo(lb,fmt(cash,cur)); lb.classList.toggle("negative",cash<0);
   document.getElementById("leftBreak").innerHTML = state.liquids.length
     ? state.liquids.map(a=>`<button class="acct-chip${excl.has(a.id)?" off":""}" onclick="toggleAcct(${jsq(a.id)})">${esc(a.name)}</button>`).join("")
     : `<button class="start" onclick="showPage('money');document.getElementById('liqName').scrollIntoView({block:'center'});document.getElementById('liqName').focus()">Add your first account</button>`;
@@ -3734,6 +3810,18 @@ function pkView(kind, mk, what, tag){
     return head(name,o.out,spent.length?`Spent${isNow?' so far':''}, in ${many(spent.length)}.`:'Nothing spent yet.')+rows(group(spent,e=>e.category),g=>['tag',mk,g.k])+
       `<div class="sh-list">${row('Came in','',o.inn,(m.income||[]).length?['income',mk]:null)}${row(o.kept<0?'More went out than came in':'Kept','',o.kept)}${o.saved?row(o.saved>0?'Put in savings':'Taken out of savings',o.saved>0?'Counted as kept':'',Math.abs(o.saved)):''}</div>`+
       (mk!==viewKey()?`<div class="sh-acts"><button onclick="pkOpen(${jsq(mk)})">Open ${esc(name.split(' ')[0])}</button></div>`:''); }
+  if(kind==='day'){ const on=e=>entryDay(e)===what, l=spent.filter(on), inn=(m.income||[]).filter(on), pay=inn.find(isPay), put=all.filter(e=>e.category==='Savings'&&on(e));
+    const date=new Date(what+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}); if(!l.length&&!inn.length) return '';
+    return head(date,sumAmt(l),l.length?many(l.length)+'.':'Nothing spent.')+(l.length?`<div class="sh-list">${[...l].sort((a,b)=>b.amount-a.amount).map(e=>row(rPlace(e.name),(e.category||'No tag')+(e.note?' · '+e.note:''),e.amount,['entry',mk,e.id],e.amount/Math.max(1,...l.map(x=>x.amount)))).join('')}</div>`:'')
+      +(inn.length||put.length?`<div class="sh-list">${inn.map(e=>row('Came in: '+(e.name||e.type||'Income'),'',e.amount,['entry',mk,e.id])).join('')}${put.map(e=>row('Put in savings',e.name,e.amount,['entry',mk,e.id])).join('')}</div>`:'')
+      +(pay?`<div class="sh-acts"><button onclick="${pkCall('pay',mk,pay.id)}">What happened after it landed</button></div>`:''); }
+  if(kind==='pay'){ const e=(m.income||[]).find(x=>x.id===what); if(!e) return ''; const w=[3,7,10].map(n=>({ n, ...payWindow(e,n) })), ten=w[2], tags=group(ten.free,x=>x.category).slice(0,4);
+    // The pay before this one, if that stretch is over and properly logged
+    const was=Object.values(state.months).flatMap(x=>x.income||[]).filter(x=>x.type===e.type&&x.id!==e.id&&isPay(x)&&entryDay(x)<entryDay(e)).sort((a,b)=>dateOf(b)-dateOf(a))[0], old=was&&payWindow(was,ten.seen);
+    return `<h2>After ${esc((e.name||e.type).toLowerCase()==='salary'?'payday':e.name||e.type)}, ${esc(dayLabel(entryDay(e)))}</h2><p class="sh-amt">${money(ten.spent)}</p><p>${ten.seen>=10?'Spent in the first 10 days':ten.seen===1?'Spent so far, in 1 day':'Spent so far, in '+ten.seen+' days'}${ten.pct===null?'':`, ${ten.pct}% of what came in`}. Regular costs are counted apart.</p>`
+      +`<div class="sh-list">${w.map((x,i)=>i&&w[i-1].seen<w[i-1].n?'':row(x.seen<x.n?`Up to today (day ${x.seen})`:'By day '+x.n,x.pct===null?'':x.pct+'% of that pay',x.spent,null,x.pct/100)).join('')}${ten.fixed?row('Regular costs','Same days, not counted above',ten.fixed):''}</div>`
+      +(tags.length?`<p>Most of it went here:</p><div class="sh-list">${tags.map(g=>row(g.k||'No tag',many(g.l.length),g.v,null,g.v/Math.max(1,ten.spent))).join('')}</div>`:'')
+      +(ten.empty?`<p>${ten.empty} of these days ${ten.empty===1?'has':'have'} nothing logged, so it may be more.</p>`:old&&!old.empty&&old.seen===ten.seen?`<p>After the one before, on ${esc(dayLabel(entryDay(was)))}: <span class="m">${money(old.spent)}</span> over the same number of days.</p>`:''); }
   if(kind==='income'){ const l=m.income||[];
     return head('Came in, '+name,sumAmt(l),l.length?'Tap one to edit it.':'Nothing logged yet.')+`<div class="sh-list">${[...l].sort((a,b)=>b.amount-a.amount).map(e=>row(e.name||e.type||'Income',day(e)+(e.note?' · '+e.note:''),e.amount,['entry',mk,e.id])).join('')}</div>`; }
   if(kind==='tag'){ const f=e=>(e.category||'')===(what||''), l=all.filter(f); return l.length?head(what||'No tag',sumAmt(l),`${many(l.length)} in ${name}.${before(f)}`)+places(l,what):''; }
@@ -3760,29 +3848,59 @@ function showChart(mode){ chartMode=mode;
 function drawChart(){ if(chartMode==="trend"){ drawTrend(); }
   else { drawPie(); } }
 
+/* ---- Timeline ----
+   The last six months, a column a day and a block a payment. A day's blocks add up to what you spent
+   that day, and a month's days add up to its Spent figure (savings left out, as everywhere else).
+   One huge day would flatten all the others, so the tallest ones are cut off and drawn with a break. */
+const TL_H=110;   // the tallest a day can be, in pixels
+let tlAt=null, tlFor='';   // where you had scrolled to, and for which month
+function tlMonths(){ return Object.keys(state.months).filter(k=>k===thisKey()||['expenses','income'].some(f=>(state.months[k][f]||[]).length)).sort().slice(-6); }
+function tlDays(k){
+  const m=state.months[k]||{}, dim=new Date(+k.slice(0,4),+k.slice(5,7),0).getDate(), days=Array.from({length:dim},(_,i)=>({ n:i+1, out:[], inn:[] }));
+  (m.expenses||[]).forEach(e=>{ if(e.category!=='Savings') days[dateOf(e).getDate()-1].out.push(e); });
+  (m.income||[]).forEach(e=>days[dateOf(e).getDate()-1].inn.push(e));
+  // This month stops at today, unless something is logged later
+  const last=k===thisKey()?Math.max(new Date().getDate(),...days.filter(d=>d.out.length||d.inn.length).map(d=>d.n)):dim;
+  return days.slice(0,last).map(d=>({ ...d, v:sumAmt(d.out) }));
+}
+/* Pay = a salary or a bonus. These are the days worth watching afterwards. */
+function isPay(e){ return e.type==='Salary'||/\bbonus\b/i.test((e.type||'')+' '+(e.name||'')); }
 function drawTrend(){
-  const view=document.getElementById("chartView"); const cur=state.viewCur;
-  const keys=Object.keys(state.months).sort().slice(-6);
-  if(!keys.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No months yet.</div>`; return; }
-  const vals=keys.map(k=>{
-    return reportSplit(k).out; // spend per month, savings left out
-  });
-  const W=560,H=210,pad=34, gap=(W-pad*2)/keys.length, bw=gap*0.6;
-  const hasNeg=vals.some(v=>v<0);
-  const maxV=Math.max(...vals.map(Math.abs),1);
-  const zeroY = hasNeg ? (H-pad - (maxV/(maxV*2))*(H-pad*2)) : H-pad;
-  const span = hasNeg ? maxV*2 : maxV;
-  const barFor=v=>{ const frac=Math.abs(v)/span; const h=frac*(H-pad*2);
-    const y = v>=0 ? zeroY-h : zeroY; return {h,y}; };
-  let bars="";
-  keys.forEach((k,i)=>{ const v=vals[i]; const {h,y}=barFor(v); const x=pad+i*gap+(gap-bw)/2;
-    bars+=`<g ${pkAttr('month',k)} aria-label="${labelOf(k)}, spent ${esc(fmt(v,cur))}"><rect x="${pad+i*gap}" y="0" width="${gap}" height="${H}" fill="transparent"/>`;   // the whole column is the button, not only the bar
-    bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="4" fill="var(--accent)" opacity="0.85"/>`;
-    bars+=`<text x="${x+bw/2}" y="${H-pad+14}" text-anchor="middle">${shortLabel(k)}</text>`;
-    const lblY = v>=0 ? y-5 : y+h+12;
-    bars+=`<text x="${x+bw/2}" y="${lblY}" text-anchor="middle" fill="var(--ink)">${Math.round(fromLkr(v,cur)/1000)}k</text></g>`; });
-  view.innerHTML=`<svg class="bar-svg" viewBox="0 0 ${W} ${H}" width="100%">${bars}</svg>
-    <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Spend per month. Tap a bar to see what was in it.</div>`;
+  const view=document.getElementById('chartView'), cur=state.viewCur, keys=tlMonths().map(k=>({ k, days:tlDays(k) }));
+  if(!keys.some(m=>m.days.some(d=>d.out.length||d.inn.length))){ view.innerHTML='<div class="empty" style="text-align:center;padding:40px 0">Your days appear here once you log something.</div>'; return; }
+  const all=keys.flatMap(m=>m.days.map(d=>d.v)).filter(v=>v>0).sort((a,b)=>a-b), top=all.length?Math.min(all[all.length-1], Math.max(1,all[Math.floor((all.length-1)*.9)]*1.3)):1;
+  const html=keys.map(({k,days})=>{ const gaps=rGaps(k,days.length), today=k===thisKey()?new Date().getDate():0;
+    return `<section class="tl-month" data-k="${k}"><button class="tl-head" onclick="${pkCall('month',k)}" aria-label="${labelOf(k)}, spent ${esc(fmt(reportSplit(k).out,cur))}">${esc(labelOf(k).split(' ')[0])} <span>${esc(fmt(reportSplit(k).out,cur))}</span></button><div class="tl-days">`+days.map(d=>{
+      const iso=k+'-'+String(d.n).padStart(2,'0'), wd=new Date(+k.slice(0,4),+k.slice(5,7)-1,d.n).toLocaleDateString('en-GB',{weekday:'short'}), pay=d.inn.some(isPay), cut=d.v>top, k1=TL_H*Math.min(1,d.v/top)/Math.max(d.v,1);
+      const cls='tl-day'+(gaps.has(d.n)?' gap':'')+(d.n===today?' now':'')+(cut?' cut':''), foot=`<span class="tl-d">${d.n}<b>${wd.slice(0,2)}</b></span>`;
+      if(!d.out.length&&!d.inn.length) return `<div class="${cls}" title="${gaps.has(d.n)?'Nothing logged':'Nothing spent'}">${foot}</div>`;
+      const said=`${wd} ${dayLabel(iso)}, ${d.out.length?d.out.length+(d.out.length===1?' payment':' payments')+', '+fmt(d.v,cur):'nothing spent'}${pay?', pay came in':d.inn.length?', money came in':''}`;
+      return `<button class="${cls}" tabindex="-1" data-day="${iso}" aria-label="${esc(said)}" onclick="${pkCall('day',k,iso)}">${pay?'<span class="tl-pay"></span>':''}${d.v?`<span class="tl-n">${rShort(d.v)}</span>`:''}${[...d.out].filter(e=>e.amount>0).sort((a,b)=>a.amount-b.amount).map(e=>`<i style="height:${Math.max(2,e.amount*k1).toFixed(1)}px;background:${catColor(e.category)}"></i>`).join('')}${foot}</button>`; }).join('')+'</div></section>'; }).join('');
+  const p=lastPay(), w=p&&payWindow(p.e,10);
+  view.innerHTML=`<div class="tl" role="group" aria-label="Your spending, day by day">${html}</div><div class="tl-key">Each block is a payment. <i></i> is pay coming in. Dashed days have nothing logged.</div>`
+    +(w?`<button class="pk tl-key" onclick="${pkCall('pay',p.k,p.e.id)}">Since ${isPay(p.e)&&p.e.type!=='Salary'?'your bonus':'payday'} on ${esc(dayLabel(entryDay(p.e)))}: <b>${esc(fmt(w.spent,cur))}</b>${w.pct===null?'':`, ${w.pct}% of it`}, ${w.seen>=10?'in the first 10 days':w.seen===1?'in 1 day':'in '+w.seen+' days'} ›</button>`:'');
+  const tl=view.querySelector('.tl'), btns=[...tl.querySelectorAll('button.tl-day')]; if(btns.length) btns[btns.length-1].tabIndex=0;   // one Tab stop, then arrow keys
+  tl.onkeydown=e=>{ const i=btns.indexOf(e.target), to=i<0?null:btns[i+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)]; if(to&&to!==e.target){ e.preventDefault(); e.target.tabIndex=-1; to.tabIndex=0; to.focus(); } };
+  tl.onscroll=()=>{ tlAt=tl.scrollLeft; };
+  if(tlFor!==viewKey()){ tlFor=viewKey(); tlAt=null; } tlPlace();
+}
+/* Put the timeline back where it was, or at the month you are looking at. A hidden page can't scroll, so showPage() asks again. */
+function tlPlace(){
+  const tl=document.querySelector('.tl'); if(!tl||!tl.clientWidth) return; if(tlAt!==null){ tl.scrollLeft=tlAt; return; }
+  const sec=tl.querySelector(`[data-k="${viewKey()}"]`)||tl.lastElementChild, x=sec.offsetLeft-tl.offsetLeft; tl.scrollLeft=viewKey()===thisKey()?tl.scrollWidth:x;
+}
+function lastPay(now=new Date()){
+  const all=Object.keys(state.months).flatMap(k=>(state.months[k].income||[]).filter(isPay).map(e=>({ k, e }))).filter(x=>entryDay(x.e)<=qlDay(now)&&x.e.amount>0).sort((a,b)=>dateOf(b.e)-dateOf(a.e));
+  return all[0]||null;
+}
+/* What left in the first `n` days after pay came in. Day 1 is the day it landed. Regular costs are kept
+   apart, because rent going out on payday says nothing about your habits. */
+function payWindow(e, n, now=new Date()){
+  const d=dateOf(e), from=new Date(d.getFullYear(),d.getMonth(),d.getDate()), day=i=>qlDay(new Date(from.getFullYear(),from.getMonth(),from.getDate()+i));
+  const days=Array.from({length:n},(_,i)=>day(i)).filter(x=>x<=qlDay(now)), has=new Set(days), on=Object.values(state.months).flatMap(m=>m.expenses||[]).filter(x=>x.category!=='Savings'&&has.has(entryDay(x)));
+  const free=on.filter(x=>!isFixedExp(x)), fixed=on.filter(isFixedExp), spent=sumAmt(free);
+  const empty=days.filter(x=>x!==qlDay(now)&&rGaps(x.slice(0,7),x.slice(0,7)===keyOf(now)?now.getDate():new Date(+x.slice(0,4),+x.slice(5,7),0).getDate()).has(+x.slice(8))).length;
+  return { seen:days.length, spent, free, fixed:sumAmt(fixed), pct:e.amount>0?Math.round(spent/e.amount*100):null, empty };
 }
 
 function drawPie(){
@@ -3800,6 +3918,20 @@ function drawPie(){
     <text x="${cx}" y="${cy-4}" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--muted)">${shortLabel(viewKey())} spend</text>
     <text x="${cx}" y="${cy+12}" text-anchor="middle" font-family="var(--display)" font-size="15" fill="var(--ink)">${Math.round(fromLkr(total,cur)/1000)}k</text>
     </svg><div class="legend">${legend}</div>`;
+}
+
+/* Roll the balance from the old number to the new one, then put the plain text back, so what stays on
+   the page is always the real number. Skipped for the first number, another currency or reduced motion. */
+let rollEnd=0;
+function rollTo(el, to){
+  const was=el.dataset.v; if(was===to) return; el.dataset.v=to; clearTimeout(rollEnd); el.removeAttribute('aria-label'); el.textContent=to;
+  const cut=t=>t.match(/^(\D*)(.*)$/), a=was&&cut(was), b=cut(to);
+  if(!a||a[1]!==b[1]||!el.offsetWidth||state.privacyMode||matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const old=a[2].padStart(b[2].length,' ').slice(-b[2].length), up=Number(a[2].replace(/[^\d.]/g,''))<Number(b[2].replace(/[^\d.]/g,'')); let n=0;
+  el.setAttribute('aria-label',to);
+  el.innerHTML=esc(b[1])+[...b[2]].map((c,i)=>{ if(!/\d/.test(c)||c===old[i]) return esc(c); const from=/\d/.test(old[i])?+old[i]:0, strip=[from]; while(strip[strip.length-1]!==+c) strip.push((strip[strip.length-1]+(up?1:9))%10);
+    return strip.length<2?c:`<span class="roll">${c}<span style="--to:${-(strip.length-1)/strip.length*100}%;--d:${n++*50}ms">${strip.map(x=>`<i>${x}</i>`).join('')}</span></span>`; }).join('');
+  rollEnd=setTimeout(()=>{ el.textContent=to; el.removeAttribute('aria-label'); },800+n*50);
 }
 
 /* Hero swipe */
@@ -3872,7 +4004,7 @@ function checkBackup(d, found={}){
   if(!d||typeof d!=="object"||!d.months||typeof d.months!=="object"||Array.isArray(d.months)) throw new Error("Not a valid Funance backup");
   const cur=c=>/^[A-Z]{2,5}$/.test(c)?c:"LKR";
   const list=(a,nums)=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==="object").map(x=>{ nums.forEach(k=>{ if(k in x){ const n=readNumber(x[k]); if(!isFinite(n) && k==="amount") found.zeroed++; x[k]=isFinite(n)?n:0; } }); if("cur" in x) x.cur=cur(x.cur); if("note" in x){ const n=typeof x.note==="string"?cleanNote(x.note):""; if(n) x.note=n; else delete x.note; }
-    if("savings" in x && x.savings!==true) delete x.savings;
+    if("savings" in x && x.savings!==true) delete x.savings; if("noAsk" in x && x.noAsk!==true) delete x.noAsk;
     if("time" in x && !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)) x.time=null;
     return x; });
   /* `day` must be a real day of the month it is filed under. An older version of Funance on another device
@@ -4011,7 +4143,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20270102202838';
+const BUILD = 'funance-20270102204144';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

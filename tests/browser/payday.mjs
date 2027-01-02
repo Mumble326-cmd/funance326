@@ -37,8 +37,8 @@ test('ticking rent asks first, and each answer does what it says', async () => {
 });
 test('payday with no salary asks for it, and Log salary opens the right form', async () => {
   const p = await open('2027-01-01T09:00:00+05:30', { ledger: ledger() });
-  assert.equal(await big(p), 'Payday. Log your salary first.'); await shot(p, '3-payday');
-  await p.getByRole('button', { name: 'Log salary' }).click(); assert.equal(await p.locator('#incType').inputValue(), 'Salary');
+  assert.equal(await big(p), 'Did your salary land?'); await shot(p, '3-payday');
+  await p.getByRole('button', { name: /A different amount|Log salary/ }).click(); assert.equal(await p.locator('#incType').inputValue(), 'Salary');
   await p.locator('#incAmt').fill('200000'); await p.evaluate(() => { document.getElementById('incAcct').value = 'a'; addIncome(); showPage('home'); });
   assert.match(await big(p), /has to last until 1 Feb/); assert.deepEqual(p.errors, []);
 });
