@@ -179,7 +179,7 @@
   body.privacy-on .pct,
   body.privacy-on #baselineInput { filter:blur(6px); user-select:none; }
   body.privacy-on :is(.ins-split-txt, .ins li, .ins b, #chartView svg text, .bud-txt, .ql-card .a, .sort-row .meta,
-    .fx-row .amt, .fx-row .sub b, .rate-note, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .goal-edit input, .bud-tag, .imp-row .a, .payday .big-line, .payday .sub b) { filter:blur(6px); }
+    .fx-row .amt, .fx-row .sub b, .rate-note, .fx-sum b, .bal-row .amts, .bal-row .gap, .edit-box input[type=number], .goal-edit input, .bud-tag, .imp-row .a, .payday .big-line, .payday .sub b, #peek .sh-amt, #peek .sh-row b, #peek .m) { filter:blur(6px); }
 
   .other-reveal { display:none; }
   .hero .cur-pick { background:rgba(0,0,0,.22); color:#fff; border:1px solid rgba(255,255,255,0.25);
@@ -315,6 +315,12 @@
   .chart-view { min-height:200px; }
   .legend { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:14px; justify-content:center; }
   .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+  .legend:has(button) { gap:0 14px; }
+  button.legend-item { width:auto; min-height:44px; padding:0 4px; background:none; border:none; font:400 12px var(--mono); letter-spacing:0; }
+  #chartView g[role=button] { cursor:pointer; -webkit-tap-highlight-color:transparent; } #chartView g[role=button]:active { opacity:.7; }
+  button.pk { display:block; width:100%; min-height:44px; padding:7px 0; background:none; border:none; border-radius:0; color:inherit; font:inherit; letter-spacing:0; text-align:left; }
+  button.mini { display:flex; flex-direction:column; align-items:flex-start; color:inherit; text-align:left; font-weight:400; letter-spacing:0; } button.hb-cat-row { width:100%; min-height:34px; background:none; border:none; border-radius:0; font-weight:400; letter-spacing:0; text-align:left; }
+  .ins li:has(> .pk) { padding:0; } .ins-split-txt button { width:auto; min-height:40px; padding:0; background:none; color:inherit; font:inherit; letter-spacing:0; }
   .legend-item .sw { width:10px; height:10px; border-radius:3px; }
   .bar-svg text { font-family:var(--mono); fill:var(--muted); font-size:20px; }
 
@@ -474,15 +480,22 @@
   /* What a square is: slides up when you tap one. */
   #story .st-sheet { position:absolute; left:0; right:0; bottom:0; max-height:62%; overflow-y:auto; overscroll-behavior:contain; background:#f6f4ec; color:#14201a; border-radius:20px 20px 0 0; padding:8px 20px calc(20px + env(safe-area-inset-bottom)); user-select:text; -webkit-user-select:text; animation:stUp .25s ease both; }
   #story .st-sheet[hidden] { display:none; }
-  #story .sh-bar { position:sticky; top:-8px; margin:0 -12px; display:flex; justify-content:space-between; background:#f6f4ec; z-index:1; }
-  #story .sh-bar button { min-width:44px; width:auto; height:44px; padding:0 12px; background:none; border:none; color:inherit; font:600 15px 'Spline Sans',system-ui,sans-serif; cursor:pointer; }
+  :is(#story,#peek) .sh-bar { position:sticky; top:-8px; margin:0 -12px; display:flex; justify-content:space-between; background:#f6f4ec; z-index:1; }
+  :is(#story,#peek) .sh-bar button { min-width:44px; width:auto; height:44px; padding:0 12px; background:none; border:none; color:inherit; font:600 15px 'Spline Sans',system-ui,sans-serif; cursor:pointer; }
   #story .st-sheet h2 { font:600 24px/1.15 var(--display); margin:0; color:inherit; overflow-wrap:anywhere; } 
   #story .st-sheet p { font-size:15px; overflow-wrap:anywhere; margin:6px 0 0; opacity:1; color:#3d4a43; } #story .st-sheet p.sh-amt { font:600 34px/1.15 var(--display); margin:4px 0 8px; color:#14201a; } #story .st-sheet p.note { color:#14201a; font-style:italic; }
-  #story .sh-row { position:relative; display:flex; gap:12px; align-items:center; width:100%; min-height:48px; padding:8px 0; background:none; border:none; border-top:1px solid #d9d8cd; border-radius:0; color:inherit; font:400 15px/1.3 'Spline Sans',system-ui,sans-serif; text-align:left; cursor:pointer; }
-  #story div.sh-row { cursor:default; } #story .sh-row span { flex:1; min-width:0; overflow-wrap:anywhere; } #story .sh-row small { display:block; font-size:13px; color:#55625b; } #story .sh-row b { font-weight:600; white-space:nowrap; }
-  #story .sh-row i { position:absolute; left:0; bottom:0; height:3px; background:#1a8f58; border-radius:2px; }
-  #story .sh-list { margin-top:14px; } #story .sh-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
-  #story .sh-acts button { min-height:44px; width:auto; padding:0 16px; border-radius:22px; border:1.5px solid #14201a; background:none; color:#14201a; font:600 15px 'Spline Sans',system-ui,sans-serif; cursor:pointer; }
+  :is(#story,#peek) .sh-row { position:relative; display:flex; gap:12px; align-items:center; width:100%; min-height:48px; padding:8px 0; background:none; border:none; border-top:1px solid #d9d8cd; border-radius:0; color:inherit; font:400 15px/1.3 'Spline Sans',system-ui,sans-serif; text-align:left; cursor:pointer; }
+  :is(#story,#peek) div.sh-row { cursor:default; } :is(#story,#peek) .sh-row span { flex:1; min-width:0; overflow-wrap:anywhere; } :is(#story,#peek) .sh-row small { display:block; font-size:13px; color:#55625b; } :is(#story,#peek) .sh-row b { font-weight:600; white-space:nowrap; }
+  :is(#story,#peek) .sh-row i { position:absolute; left:0; bottom:0; height:3px; background:#1a8f58; border-radius:2px; }
+  :is(#story,#peek) .sh-list { margin-top:14px; } :is(#story,#peek) .sh-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  :is(#story,#peek) .sh-acts button { min-height:44px; width:auto; padding:0 16px; border-radius:22px; border:1.5px solid #14201a; background:none; color:#14201a; font:600 15px 'Spline Sans',system-ui,sans-serif; cursor:pointer; }
+  /* The same panel on Home. A <dialog>, so the browser handles focus, Escape and the back button. */
+  #peek { position:fixed; inset:auto 0 0; width:100%; max-width:640px; max-height:72vh; margin:0 auto; border:none; overflow-y:auto; overscroll-behavior:contain; background:#f6f4ec; color:#14201a; border-radius:20px 20px 0 0; padding:8px 20px calc(20px + env(safe-area-inset-bottom)); font-family:'Spline Sans',system-ui,sans-serif; }
+  #peek[open] { animation:stUp .25s ease both; } #peek::backdrop { background:rgba(4,12,8,.6); }
+  #peek h2 { display:block; font:600 24px/1.15 var(--display); letter-spacing:0; text-transform:none; margin:0; color:inherit; overflow-wrap:anywhere; }
+  #peek p { font-size:15px; line-height:1.42; margin:6px 0 0; color:#3d4a43; overflow-wrap:anywhere; } #peek p.sh-amt { font:600 34px/1.15 var(--display); margin:4px 0 8px; color:#14201a; } #peek p.note { font-style:italic; color:#14201a; }
+  #peek :focus-visible { outline-color:#0e7c46 !important; }
+  @media (prefers-reduced-motion:reduce) { #peek[open] { animation:none; } }
   @keyframes stUp { from { opacity:0; transform:translateY(18px); } } @keyframes stIn { from { opacity:0; } }
   @media (min-width:900px) and (min-aspect-ratio:5/4) { #story .st-text { left:5vw; right:auto; width:32vw; top:22vh; } #story h1 { font-size:clamp(40px,4.3vw,76px); } #story .st-end { left:5vw; right:auto; bottom:12vh; } }
   @media (min-width:900px) and (min-aspect-ratio:5/4) and (max-height:520px) { #story .st-text { top:72px; } #story h1 { font-size:30px; } #story p { font-size:16px; } #story .st-end { bottom:20px; } }
@@ -779,13 +792,13 @@ bootPlay();
       </div>
 
       <!-- Slide 1: monthly breakdown -->
-      <div class="hero-panel">
+      <div class="hero-panel" inert>
         <div class="label" style="margin-bottom:14px"><span id="heroBreakTitle">This month</span></div>
         <div id="heroBreakContent"></div>
       </div>
 
       <!-- Slide 2: currency buckets -->
-      <div class="hero-panel">
+      <div class="hero-panel" inert>
         <div class="label" style="margin-bottom:14px"><span>Accounts by currency</span></div>
         <div id="heroCurContent"></div>
       </div>
@@ -810,8 +823,8 @@ bootPlay();
 
   <!-- Under-top: income + spent this month + goals -->
   <div class="undertop">
-    <div class="mini"><div class="l">Income this month</div><div class="v" style="color:var(--accent)" id="incomeMini">—</div><div class="s" id="incomeMiniSub">this month</div></div>
-    <div class="mini"><div class="l">Spent this month</div><div class="v cash" id="cashMini">—</div><div class="s" id="cashMiniSub">across all categories</div></div>
+    <button class="mini" onclick="peek('income',viewKey())"><div class="l">Income this month</div><div class="v" style="color:var(--accent)" id="incomeMini">—</div><div class="s" id="incomeMiniSub">this month</div></button>
+    <button class="mini" onclick="peek('month',viewKey())"><div class="l">Spent this month</div><div class="v cash" id="cashMini">—</div><div class="s" id="cashMiniSub">across all categories</div></button>
     <div class="mini"><div class="l">Goals</div><div class="v goal" id="goalMini">—</div><div class="s" id="goalMiniSub">saved toward targets</div></div>
   </div>
 
@@ -2371,18 +2384,18 @@ function drawMonthInsights(){
   const big=ex.filter(e=>!isFixedExp(e)&&e.amount>=BIG).sort((a,b)=>b.amount-a.amount).slice(0,3);
   const spent=ex.filter(e=>e.category!=='Savings'), fixed=sumAmt(spent.filter(isFixedExp)), all=sumAmt(spent), flexAmt=all-fixed;
   const vs=isNow?'this point last month':'last month';
-  const li=t=>`<li>${t}</li>`;
+  const li=(t,...to)=>`<li><button class="pk" onclick="${pkCall(...to)}">${t}</button></li>`;
   let h=`<div class="ins-bar" role="img" aria-label="Fixed versus flexible spending"><div style="width:${all?fixed/all*100:0}%"></div></div>
-    <div class="ins-split-txt"><span>Fixed ${fmt(fixed,cur)}</span><span>Flexible ${fmt(flexAmt,cur)}</span></div>
+    <div class="ins-split-txt"><span><button onclick="${pkCall('fixed',vk)}">Fixed ${fmt(fixed,cur)}</button></span><span><button onclick="${pkCall('flexible',vk)}">Flexible ${fmt(flexAmt,cur)}</button></span></div>
     <div class="hint" style="margin:8px 0 0">${cov.logged} of ${cov.days} days logged${cov.enough?'':', so nothing is compared or forecast yet'}</div>`;
   savedTwice(vk).forEach(e=>{ h+=`<div class="hint" style="margin:8px 0 0">${fmt(e.amount,cur)} of savings on ${dayLabel(qlDay(dateOf(e)))} looks logged twice, as an entry and under Move money. If it was one saving, delete the entry.</div>`; });
-  if(less.length) h+=`<h3>Spent less than ${vs}</h3><ul>`+less.map(x=>li(`${esc(x.c)} <b class="good">↓ ${fmt(-x.d,cur)}</b>`)).join('')+'</ul>';
-  if(more.length) h+=`<h3>Spent more than ${vs}</h3><ul>`+more.map(x=>li(`${esc(x.c)} <b class="bad">↑ ${fmt(x.d,cur)}</b>`)).join('')+'</ul>';
+  if(less.length) h+=`<h3>Spent less than ${vs}</h3><ul>`+less.map(x=>li(`${esc(x.c)} <b class="good">↓ ${fmt(-x.d,cur)}</b>`,'tag',vk,x.c)).join('')+'</ul>';
+  if(more.length) h+=`<h3>Spent more than ${vs}</h3><ul>`+more.map(x=>li(`${esc(x.c)} <b class="bad">↑ ${fmt(x.d,cur)}</b>`,'tag',vk,x.c)).join('')+'</ul>';
   if(trim.length) h+=`<h3>Worth trimming</h3><ul>`+trim.map(x=>li(
       `${esc(x.c)}: ${isNow?'heading for':'spent'} ${fmt(x.proj,cur)}`+
       (x.bud&&x.proj>x.bud?` against a ${fmt(x.bud,cur)} budget`:(x.avg?` against your usual ${fmt(x.avg,cur)}`:''))+
-      `. Pulling it back saves about <b class="good">${fmt(x.over,cur)}</b>.`)).join('')+'</ul>';
-  if(big.length) h+=`<h3>Big one-offs</h3><ul>`+big.map(e=>li(`${esc(e.name)} <span class="meta">${esc(e.category)}</span> <b>${fmt(e.amount,cur)}</b>`)).join('')+'</ul>';
+      `. Pulling it back saves about <b class="good">${fmt(x.over,cur)}</b>.`,'tag',vk,x.c)).join('')+'</ul>';
+  if(big.length) h+=`<h3>Big one-offs</h3><ul>`+big.map(e=>li(`${esc(e.name)} <span class="meta">${esc(e.category)}</span> <b>${fmt(e.amount,cur)}</b>`,'entry',vk,e.id)).join('')+'</ul>';
   if(cov.enough&&!less.length&&!more.length&&!trim.length) h+='<div class="hint" style="margin-top:12px">Not enough history to compare yet. This fills in as months go by.</div>';
   el.innerHTML=h;
 }
@@ -3682,6 +3695,63 @@ function drawGoals(){
   }).join("");
 }
 
+/* ============================================================
+   Tap a chart on Home to see what is behind it. Every panel is one line in `pkTrail`: what to show, and
+   for which month. pkView() builds it fresh from the ledger each time, so it can't show old numbers.
+     month -> tag -> place -> entry        Each step adds up to the number you tapped to get there.
+   Looking never changes the ledger. Only Edit and Open leave the panel.
+   ============================================================ */
+let pkTrail=[];
+const pkCall=(...to)=>`peek(${to.map(jsq).join(',')})`;
+const pkAttr=(...to)=>`role="button" tabindex="0" onclick="${pkCall(...to)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${pkCall(...to)}}"`;
+function peek(...to){ const d=document.getElementById('peek'); if(!d||!d.open) pkTrail=[]; pkTrail.push(to); pkDraw(); }
+function pkBack(){ pkTrail.pop(); pkDraw(); }
+function pkShut(){ const d=document.getElementById('peek'); if(d&&d.open) d.close(); }
+function pkDraw(){
+  let d=document.getElementById('peek');
+  if(!d){ d=document.createElement('dialog'); d.id='peek'; d.setAttribute('aria-label','What this is'); document.body.append(d);
+    d.onclose=()=>{ if(!d.open){ pkTrail=[]; d.innerHTML=''; } };   // this arrives late: a quick second tap may have opened it again
+    d.onclick=e=>{ if(e.target===d && e.clientY<d.getBoundingClientRect().top) d.close(); }; }   // a tap on the dark part
+  const to=pkTrail[pkTrail.length-1], html=to&&pkView(...to); if(!html){ pkShut(); return; }
+  d.innerHTML=`<div class="sh-bar"><button onclick="pkBack()"${pkTrail.length>1?'':' style="visibility:hidden"'}>‹ Back</button><button onclick="pkShut()" aria-label="Close this">✕</button></div>${html}`;
+  if(!d.open){ d.showModal(); sfx('hop',1); } d.scrollTop=0; d.querySelector('[aria-label="Close this"]').focus({preventScroll:true});
+}
+function pkView(kind, mk, what, tag){
+  const cur=state.viewCur, m=state.months[mk]||{}, all=m.expenses||[], spent=all.filter(e=>e.category!=='Savings'), name=labelOf(mk), isNow=mk===thisKey();
+  const many=n=>n+(n===1?' payment':' payments'), day=e=>dateOf(e).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}), money=v=>(v<0?'−':'')+fmt(Math.abs(v),cur);
+  const head=(h,v,sub)=>`<h2>${esc(h)}</h2><p class="sh-amt">${money(v)}</p><p>${sub}</p>`;
+  const row=(a,small,v,to,part)=>`<${to?'button':'div'} class="sh-row"${to?` onclick="${pkCall(...to)}"`:''}><span>${esc(a)}${small?`<small>${esc(small)}</small>`:''}</span><b>${money(v)}</b>${part>0?`<i style="width:${Math.max(1,Math.min(100,part*100))}%"></i>`:''}</${to?'button':'div'}>`;
+  const group=(l,f)=>{ const by=new Map(); l.forEach(e=>{ const k=f(e); by.set(k,[...(by.get(k)||[]),e]); }); return [...by].map(([k,l])=>({k,l,v:sumAmt(l)})).sort((a,b)=>b.v-a.v); };
+  const rows=(gs,to)=>{ const hi=Math.max(1,...gs.map(g=>g.v)); return `<div class="sh-list">${gs.map(g=>row(g.k||'No tag',g.small||many(g.l.length),g.v,to(g),g.v/hi)).join('')}</div>`; };
+  // One payment goes straight to it. Several from one place open as a list first.
+  const places=(l,t)=>rows(group(l,e=>rPlace(e.name)).map(g=>g.l.length>1?g:{...g,small:day(g.l[0])+(g.l[0].note?' · '+g.l[0].note:'')}),g=>g.l.length>1?['place',mk,g.k,t]:['entry',mk,g.l[0].id]);
+  const entries=l=>rows([...l].sort((a,b)=>dateOf(b)-dateOf(a)).map(e=>({k:rPlace(e.name),l:[e],v:e.amount,small:day(e)+(e.note?' · '+e.note:'')})),g=>['entry',mk,g.l[0].id]);
+  /* The same thing a month earlier, up to the same day if this month isn't over. Silent when either month is thinly logged. */
+  const before=f=>{ const pk=keyOf(new Date(+mk.slice(0,4),+mk.slice(5,7)-2,1)), pm=state.months[pk], to=new Date().getDate();
+    if(!pm||!loggedDays(mk).enough||!loggedDays(pk).enough) return ''; const l=(pm.expenses||[]).filter(e=>f(e)&&(!isNow||dateOf(e).getDate()<=to));
+    const when=labelOf(pk).split(' ')[0]+(isNow?', up to the same day':''); return l.length?` ${when}: ${l.length} for <span class="m">${money(sumAmt(l))}</span>.`:` None in ${when}.`; };
+  if(kind==='month'){ const o=reportSplit(mk);
+    return head(name,o.out,spent.length?`Spent${isNow?' so far':''}, in ${many(spent.length)}.`:'Nothing spent yet.')+rows(group(spent,e=>e.category),g=>['tag',mk,g.k])+
+      `<div class="sh-list">${row('Came in','',o.inn,(m.income||[]).length?['income',mk]:null)}${row(o.kept<0?'More went out than came in':'Kept','',o.kept)}${o.saved?row(o.saved>0?'Put in savings':'Taken out of savings',o.saved>0?'Counted as kept':'',Math.abs(o.saved)):''}</div>`+
+      (mk!==viewKey()?`<div class="sh-acts"><button onclick="pkOpen(${jsq(mk)})">Open ${esc(name.split(' ')[0])}</button></div>`:''); }
+  if(kind==='income'){ const l=m.income||[];
+    return head('Came in, '+name,sumAmt(l),l.length?'Tap one to edit it.':'Nothing logged yet.')+`<div class="sh-list">${[...l].sort((a,b)=>b.amount-a.amount).map(e=>row(e.name||e.type||'Income',day(e)+(e.note?' · '+e.note:''),e.amount,['entry',mk,e.id])).join('')}</div>`; }
+  if(kind==='tag'){ const f=e=>(e.category||'')===(what||''), l=all.filter(f); return l.length?head(what||'No tag',sumAmt(l),`${many(l.length)} in ${name}.${before(f)}`)+places(l,what):''; }
+  if(kind==='fixed'||kind==='flexible'){ const l=spent.filter(e=>isFixedExp(e)===(kind==='fixed'));
+    return head(kind==='fixed'?'Fixed':'Flexible',sumAmt(l),`${many(l.length)} in ${name}. ${kind==='fixed'?'Bills and anything marked as repeating.':'Everything that isn’t a regular cost.'}`)+(kind==='fixed'?entries(l):places(l,kind==='flexible'?' flexible':'')); }
+  if(kind==='place'){ const f=e=>rPlace(e.name)===what&&(tag===' flexible'?e.category!=='Savings'&&!isFixedExp(e):(e.category||'')===(tag||'')), l=all.filter(f);
+    return l.length?head(what,sumAmt(l),`${many(l.length)} in ${name}, about <span class="m">${money(sumAmt(l)/l.length)}</span> each.${before(f)}`)+entries(l):''; }
+  const inn=(m.income||[]).find(x=>x.id===what), e=inn||all.find(x=>x.id===what); if(!e) return '';
+  const acct=e.acctId&&(state.liquids.find(a=>a.id===e.acctId)||{}).name, same=inn?[]:all.filter(x=>rPlace(x.name)===rPlace(e.name));
+  return head(e.name||(inn?'Income':'Rough estimate'),e.amount,[day(e),inn?'Money in':e.category||'No tag',acct].filter(Boolean).map(esc).join(' · '))+(e.note?`<p class="note">${esc(e.note)}</p>`:'')+
+    (same.length>1?`<p>One of ${same.length} from here in ${esc(name)}, <span class="m">${money(sumAmt(same))}</span> in all.</p>`:'')+
+    `<div class="sh-acts"><button onclick="pkEdit(${jsq(inn?'income':'expenses')},${jsq(e.id)})">${e.note?'Edit':'Edit or add a note'}</button></div>`;
+}
+function pkGo(mk){ viewIndex=(+mk.slice(0,4)-new Date().getFullYear())*12+(+mk.slice(5,7)-1-new Date().getMonth()); }
+function pkOpen(mk){ pkShut(); pkGo(mk); render(); }
+function pkEdit(field,rid){ const f=findEntry(field,rid); pkShut(); if(!f) return; pkGo(f.mk);
+  expQuery=''; const s=document.getElementById('expSearch'); if(s) s.value=''; openCats.add(f.e.category); showPage('spend'); openEdit(field,rid); }
+
 /* Charts */
 function showChart(mode){ chartMode=mode;
   document.getElementById("tabTrend").classList.toggle("active",mode==="trend");
@@ -3706,12 +3776,13 @@ function drawTrend(){
     const y = v>=0 ? zeroY-h : zeroY; return {h,y}; };
   let bars="";
   keys.forEach((k,i)=>{ const v=vals[i]; const {h,y}=barFor(v); const x=pad+i*gap+(gap-bw)/2;
+    bars+=`<g ${pkAttr('month',k)} aria-label="${labelOf(k)}, spent ${esc(fmt(v,cur))}"><rect x="${pad+i*gap}" y="0" width="${gap}" height="${H}" fill="transparent"/>`;   // the whole column is the button, not only the bar
     bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="4" fill="var(--accent)" opacity="0.85"/>`;
     bars+=`<text x="${x+bw/2}" y="${H-pad+14}" text-anchor="middle">${shortLabel(k)}</text>`;
     const lblY = v>=0 ? y-5 : y+h+12;
-    bars+=`<text x="${x+bw/2}" y="${lblY}" text-anchor="middle" fill="var(--ink)">${Math.round(fromLkr(v,cur)/1000)}k</text>`; });
+    bars+=`<text x="${x+bw/2}" y="${lblY}" text-anchor="middle" fill="var(--ink)">${Math.round(fromLkr(v,cur)/1000)}k</text></g>`; });
   view.innerHTML=`<svg class="bar-svg" viewBox="0 0 ${W} ${H}" width="100%">${bars}</svg>
-    <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Spend per month across your tracked months.</div>`;
+    <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:6px">Spend per month. Tap a bar to see what was in it.</div>`;
 }
 
 function drawPie(){
@@ -3719,11 +3790,11 @@ function drawPie(){
   const entries=Object.entries(byCat).filter(([,v])=>v>0);
   if(!entries.length){ view.innerHTML=`<div class="empty" style="text-align:center;padding:40px 0">No spending this month yet.</div>`; return; }
   const total=entries.reduce((s,[,v])=>s+v,0); const cx=100,cy=100,r=80; let ang=-Math.PI/2,paths="",legend="";
-  entries.forEach(([cat,v])=>{ const frac=v/total,a2=ang+frac*Math.PI*2;
+  entries.forEach(([cat,v])=>{ const frac=v/total,a2=ang+Math.min(frac,.9999)*Math.PI*2;   // an arc can't close a full circle
     const x1=cx+r*Math.cos(ang),y1=cy+r*Math.sin(ang),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
     const large=frac>0.5?1:0; const color=catColor(cat);
-    paths+=`<path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large} 1 ${x2},${y2} Z" fill="${color}" stroke="var(--bg)" stroke-width="2"/>`;
-    legend+=`<div class="legend-item"><span class="sw" style="background:${color}"></span>${esc(cat)}<span style="color:var(--ink);margin-left:4px">${(frac*100).toFixed(0)}%</span></div>`; ang=a2; });
+    paths+=`<g ${pkAttr('tag',viewKey(),cat)} aria-label="${esc(cat)}, ${(frac*100).toFixed(0)}%"><path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large} 1 ${x2},${y2} Z" fill="${color}" stroke="var(--bg)" stroke-width="2"/></g>`;
+    legend+=`<button class="legend-item" onclick="${pkCall('tag',viewKey(),cat)}"><span class="sw" style="background:${color}"></span>${esc(cat)}<span style="color:var(--ink);margin-left:4px">${(frac*100).toFixed(0)}%</span></button>`; ang=a2; });
   view.innerHTML=`<svg viewBox="0 0 200 200" width="100%" style="max-height:220px">${paths}
     <circle cx="${cx}" cy="${cy}" r="42" fill="var(--panel)"/>
     <text x="${cx}" y="${cy-4}" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="var(--muted)">${shortLabel(viewKey())} spend</text>
@@ -3735,6 +3806,7 @@ function drawPie(){
 function heroGo(p){
   const track=document.getElementById('heroTrack');
   if(track) track.style.transform=`translateX(${-p*100}%)`;
+  if(track) [...track.children].forEach((x,i)=>{ x.inert=i!==p; });   // a slide you can't see can't be tapped or tabbed into
   ['dot0','dot1','dot2'].forEach((id,i)=>{
     const d=document.getElementById(id); if(d) d.classList.toggle('active',i===p);
   });
@@ -3763,8 +3835,8 @@ function drawHeroBreak(){
     ${pace?`<div class="hb-row"><span>At this pace, you keep</span><span class="hb-val ${pace.end>=0?"hb-in":"hb-out"}">${pace.end>=0?"+":"−"}${fmt(Math.abs(pace.end),cur)}</span></div>`:""}
     ${topCats.length?`<div class="hb-cats">`+topCats.map(([c,v])=>{
       const color=catColor(c);
-      return `<div class="hb-cat-row"><span class="hb-cat-dot" style="background:${color}"></span><span>${esc(c)}${delta(c,v)}</span><span class="hb-val">${fmt(v,cur)}</span></div>`;
-    }).join("")+(rest?`<div class="hb-cat-row"><span class="hb-cat-dot"></span><span>Everything else</span><span class="hb-val">${fmt(rest,cur)}</span></div>`:"")+`</div>`:""}`;
+      return `<button class="hb-cat-row" onclick="${pkCall('tag',vk,c)}"><span class="hb-cat-dot" style="background:${color}"></span><span>${esc(c)}${delta(c,v)}</span><span class="hb-val">${fmt(v,cur)}</span></button>`;
+    }).join("")+(rest?`<button class="hb-cat-row" onclick="${pkCall('month',vk)}"><span class="hb-cat-dot"></span><span>Everything else</span><span class="hb-val">${fmt(rest,cur)}</span></button>`:"")+`</div>`:""}`;
 }
 
 function drawHeroCur(){
@@ -3939,7 +4011,7 @@ function importJSON(){
 
 /* Build id — kept in sync with sw.js CACHE by .githooks/pre-commit.
    Shown in the footer so you can confirm which build the device is running. */
-const BUILD = 'funance-20270101170843';
+const BUILD = 'funance-20270102202838';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

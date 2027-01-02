@@ -140,6 +140,12 @@ Public: other people use it too, so never break signed-out behaviour.
 - Names and notes in a panel go through `esc()`. Buttons carry an index into `T`, never text.
 - The skip buttons change `skipN` for this viewing only. Nothing is saved.
 
+## Tapping Home's charts
+- `peek(kind, month, ...)` opens the panel on Home and `pkView()` draws it: month, tag, place, entry. Every step must
+  add up to the number tapped. It reads the ledger and never changes it.
+- It is a `<dialog>`. Its `close` event arrives late, so `onclose` checks that it is still shut.
+- New money in the panel needs `.m`, `.sh-amt` or `.sh-row b`, or privacy mode won't blur it.
+
 ## PDF report
 - `buildReport()` writes a separate document into `#report`; the print styles hide the app and show
   only that. New cards on screen do NOT appear in the PDF unless added to `reportMonth()` or `reportAll()`.
